@@ -16,6 +16,9 @@ public class Ajustes : BasePluginConfiguration
 {
     public bool SubtitulosEnEspanol { get; set; } = true;
 
+    /// <summary>Servicio de la papelera, visto desde Jellyfin. Por defecto, el propio equipo desde un contenedor de Docker.</summary>
+    public string PapeleraUrl { get; set; } = "http://172.17.0.1:9195";
+
     public Guid[] UsuariosRevisados { get; set; } = [];
 }
 
@@ -30,7 +33,7 @@ public class Complemento : BasePlugin<Ajustes>
 
     public override Guid Id => Guid.Parse("5a0c9b1e-6d0b-4c55-9f5e-1d2a7c0e38b4");
 
-    public override string Description => "Logos y subtítulos de Vidazmo en la web de Jellyfin.";
+    public override string Description => "Logos, subtítulos y papelera de Vidazmo en la web de Jellyfin.";
 }
 
 public class Registro : IPluginServiceRegistrator

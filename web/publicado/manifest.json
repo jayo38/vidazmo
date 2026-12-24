@@ -2,12 +2,20 @@
   {
     "guid": "5a0c9b1e-6d0b-4c55-9f5e-1d2a7c0e38b4",
     "name": "Vidazmo",
-    "description": "Logos y subtítulos de Vidazmo en la web de Jellyfin. No oficial.",
-    "overview": "Logos y subtítulos de Vidazmo en la web",
+    "description": "Logos, subtítulos y papelera de Vidazmo en la web de Jellyfin. No oficial.",
+    "overview": "Logos, subtítulos y papelera de Vidazmo en la web",
     "owner": "jayo38",
     "category": "General",
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
+      {
+        "version": "1.2.0.0",
+        "changelog": "Papelera: ver lo borrado y restaurarlo, solo para quien puede borrar.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.2.0.0.zip",
+        "checksum": "f363c8db9e5cc79e0093e5acdcdd878e",
+        "timestamp": "2026-12-24T15:53:22Z"
+      },
       {
         "version": "1.1.0.0",
         "changelog": "Subtítulos en español para los usuarios que no hayan elegido idioma.",

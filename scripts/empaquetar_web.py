@@ -20,8 +20,8 @@ catalogo = P / "manifest.json"
 datos = json.loads(catalogo.read_text(encoding="utf8")) if catalogo.exists() else [{
     "guid": "5a0c9b1e-6d0b-4c55-9f5e-1d2a7c0e38b4",
     "name": "Vidazmo",
-    "description": "Logos y subtítulos de Vidazmo en la web de Jellyfin. No oficial.",
-    "overview": "Logos y subtítulos de Vidazmo en la web",
+    "description": "Logos, subtítulos y papelera de Vidazmo en la web de Jellyfin. No oficial.",
+    "overview": "Logos, subtítulos y papelera de Vidazmo en la web",
     "owner": "jayo38",
     "category": "General",
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",

@@ -20,7 +20,7 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
     [GeneratedRegex(@"/web/(?:favicons/)?(icon-transparent|banner-light|banner-dark|favicon|notificationicon|touchicon\d*)(?:\.[0-9a-f]{8,})?\.(png|ico)$", RegexOptions.IgnoreCase)]
     private static partial Regex Imagen();
 
-    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css))$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js)$", RegexOptions.IgnoreCase)]
     private static partial Regex Propio();
 
     [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
@@ -78,7 +78,7 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
             return html;
         }
 
-        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script>";
+        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script>";
         return html.Insert(fin, extra)
             .Replace("<title>Jellyfin</title>", "<title>Vidazmo</title>", StringComparison.Ordinal)
             .Replace("name=\"application-name\" content=\"Jellyfin\"", "name=\"application-name\" content=\"Vidazmo\"", StringComparison.Ordinal);
