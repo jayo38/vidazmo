@@ -1,0 +1,185 @@
+name: Actualizar Vidazmo
+
+# Cada día mira si hay una versión estable nueva de jellyfin-android.
+# Si el parche encaja, compila y la app abre en un emulador, publica una versión preliminar.
+# Si algo falla no publica nada y abre una incidencia asignada al dueño.
+on:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión oficial (vacío = la última estable)"
+        required: false
+      provocar_fallo:
+        description: "Prueba: hacer que falle a propósito"
+        type: boolean
+        default: false
+
+concurrency:
+  group: actualizar
+
+permissions:
+  contents: read
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  mirar:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      etiqueta: ${{ steps.v.outputs.etiqueta }}
+      hacer: ${{ steps.v.outputs.hacer }}
+    steps:
+      - name: Evitar la pausa de 60 días de GitHub
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/actualizar.yml/enable"
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEDIDA: ${{ inputs.version }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version=${PEDIDA:-$(gh api repos/jellyfin/jellyfin-android/releases/latest --jq .tag_name)}
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión no válida"; exit 1; }
+          previas=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name' | grep -c "^$version-vidazmo\." || true)
+          hacer=true
+          if [ "$EVENTO" = schedule ] && [ "$previas" -gt 0 ]; then hacer=false; fi
+          {
+            echo "version=$version"
+            echo "etiqueta=$version-vidazmo.$((previas + 1))"
+            echo "hacer=$hacer"
+          } >> "$GITHUB_OUTPUT"
+
+  compilar:
+    needs: mirar
+    if: needs.mirar.outputs.hacer == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+      - name: Aplicar el parche
+        env:
+          VERSION: ${{ needs.mirar.outputs.version }}
+          FALLO: ${{ inputs.provocar_fallo }}
+        run: |
+          set -euo pipefail
+          if [ "$FALLO" = true ]; then
+            sed -i 's/^     defaultConfig {/     estoNoExiste {/' patches/android/0001-*.patch
+          fi
+          bash scripts/aplicar.sh trabajo/android "$VERSION" 2>&1 | tee registro.txt
+      - name: Compilar y firmar
+        working-directory: trabajo/android
+        env:
+          VERSION: ${{ needs.mirar.outputs.version }}
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: vidazmo
+          KEYSTORE_FILE: ${{ runner.temp }}/vidazmo.jks
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          printf %s "$KEYSTORE" | base64 -d > "$KEYSTORE_FILE"
+          JELLYFIN_VERSION=$VERSION ./gradlew assembleProprietaryRelease --console=plain 2>&1 | tee ../../registro.txt
+          mkdir -p ../../salida
+          cp app/build/outputs/apk/proprietary/release/*-release.apk ../../salida/Vidazmo.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs ../../salida/Vidazmo.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: salida/Vidazmo.apk
+          if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: registro-compilar
+          path: registro.txt
+
+  arranque:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+      - name: Permitir aceleración del emulador
+        run: sudo chmod 666 /dev/kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: bash -o pipefail -c "bash scripts/probar_arranque.sh Vidazmo.apk 2>&1 | tee registro.txt"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: registro-arranque
+          path: registro.txt
+
+  publicar:
+    needs: [mirar, compilar, arranque]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.mirar.outputs.version }}
+          ETIQUETA: ${{ needs.mirar.outputs.etiqueta }}
+        run: |
+          mv Vidazmo.apk "$ETIQUETA.apk"
+          gh release create "$ETIQUETA" "$ETIQUETA.apk" --prerelease --target "$GITHUB_SHA" \
+            --title "Vidazmo $ETIQUETA" \
+            --notes "Preliminar, basada en Jellyfin para Android $VERSION. App no oficial. Cuando la pruebes y vaya bien, quita la marca de preliminar."
+
+  avisar:
+    needs: [mirar, compilar, arranque, publicar]
+    if: failure()
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: registro-*
+          path: registros
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.mirar.outputs.version || 'desconocida' }}
+          DUENO: ${{ github.repository_owner }}
+          EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          titulo="Vidazmo no se pudo actualizar a $VERSION"
+          existe=$(gh issue list --state open --limit 200 --json title --jq '.[].title' | grep -cxF "$titulo" || true)
+          [ "$existe" -eq 0 ] || { echo "Ya hay un aviso abierto"; exit 0; }
+          {
+            echo "No se ha publicado nada. La app que tienes instalada sigue funcionando."
+            echo; echo "Detalles: $EJECUCION"
+            for f in registros/*/registro.txt; do
+              [ -f "$f" ] || continue
+              echo; echo "**$(basename "$(dirname "$f")")**"; echo '```'; tail -n 40 "$f" | cut -c1-300; echo '```'
+            done
+          } > cuerpo.md
+          gh issue create --title "$titulo" --body-file cuerpo.md --assignee "$DUENO"

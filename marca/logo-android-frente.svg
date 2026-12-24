@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+<linearGradient id="tallo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A2BD9"/><stop offset="1" stop-color="#8E3BEA"/></linearGradient>
+<linearGradient id="curva" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7A35E6"/><stop offset=".5" stop-color="#4B5BF0"/><stop offset="1" stop-color="#1FA2F5"/></linearGradient>
+<linearGradient id="diag" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5FA8"/><stop offset=".55" stop-color="#C64BEA"/><stop offset="1" stop-color="#7C4DFF"/></linearGradient>
+<linearGradient id="z" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C64BEA"/><stop offset="1" stop-color="#FF5FA8"/></linearGradient>
+<linearGradient id="zb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6E50FF"/><stop offset="1" stop-color="#22A7F6"/></linearGradient>
+<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="13" flood-color="#000" flood-opacity=".75"/></filter></defs><g transform="translate(256 256) scale(.62) translate(-256 -256)"><path d="M226 176H424V236H226Z" fill="url(#z)"/><path d="M226 372H424V432H226Z" fill="url(#zb)"/>
+<path d="M346 176H424V214L304 432H226V394Z" fill="url(#diag)" filter="url(#s)"/>
+<g filter="url(#s)"><path fill-rule="evenodd" d="M150 80H202A132 132 0 0 1 202 344H150V282H202A70 70 0 0 0 202 142H150Z" fill="url(#curva)"/><path d="M88 80H150V344H88Z" fill="url(#tallo)"/></g></g></svg>
