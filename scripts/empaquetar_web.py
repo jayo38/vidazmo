@@ -24,6 +24,7 @@ datos = json.loads(catalogo.read_text(encoding="utf8")) if catalogo.exists() els
     "overview": "Logos y subtítulos de Vidazmo en la web",
     "owner": "jayo38",
     "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [],
 }]
 versiones = datos[0]["versions"]
