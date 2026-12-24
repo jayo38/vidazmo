@@ -1,0 +1,23 @@
+/* Subtítulos de fábrica de Vidazmo. Si el usuario cambia algo en los ajustes de subtítulos, manda lo suyo. */
+.vidazmo-subtitulos .videoSubtitlesInner,
+.vidazmo-subtitulos .videoSecondarySubtitlesInner {
+    max-width: 90%;
+    background: none !important;
+    color: #fff !important;
+    font-size: min(5.3vh, 2.98vw) !important;
+    font-weight: 500 !important;
+    line-height: 1.25;
+    text-shadow:
+        0 .03em .07em #000,
+        0 .04em .16em #000,
+        0 .04em .30em #000 !important;
+}
+
+/* Las frases que el archivo pide arriba */
+.vidazmo-arriba {
+    position: fixed;
+    top: max(6vh, env(safe-area-inset-top));
+    left: 5%;
+    right: 5%;
+    text-align: center;
+}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vidazmo_vacio" translatable="false" />
+    <string name="vidazmo_ajustes" translatable="false">Vidazmo</string>
+    <string name="vidazmo_calidad_titulo" translatable="false">Calidad automática</string>
+    <string name="vidazmo_calidad_resumen" translatable="false">Sube y baja sola según la conexión. Si eliges una calidad en el reproductor, se respeta.</string>
+    <string name="vidazmo_sub_estilo" translatable="false">Estilo de los subtítulos</string>
+    <string name="vidazmo_sub_sombra" translatable="false">Sombra</string>
+    <string name="vidazmo_sub_sombra_resumen" translatable="false">Letra blanca con sombra suave</string>
+    <string name="vidazmo_sub_contorno" translatable="false">Contorno negro</string>
+    <string name="vidazmo_sub_contorno_resumen" translatable="false">Se lee mejor en escenas muy claras</string>
+    <string name="vidazmo_sub_sistema" translatable="false">Los del móvil</string>
+    <string name="vidazmo_sub_sistema_resumen" translatable="false">Usa los ajustes de subtítulos de Android</string>
+    <string name="vidazmo_sub_tamano" translatable="false">Tamaño de los subtítulos</string>
+    <string name="vidazmo_tam_pequeno" translatable="false">Pequeño</string>
+    <string name="vidazmo_tam_medio" translatable="false">Medio</string>
+    <string name="vidazmo_tam_grande" translatable="false">Grande</string>
+    <string name="vidazmo_tam_muy_grande" translatable="false">Muy grande</string>
+    <string name="vidazmo_dir_local" translatable="false">Dirección en casa</string>
+    <string name="vidazmo_dir_tailscale" translatable="false">Dirección de Tailscale</string>
+    <string name="vidazmo_dir_publica" translatable="false">Dirección pública</string>
+    <string name="vidazmo_dir_resumen" translatable="false">Se usa la primera que responda, en este orden. Se aplica al volver a abrir la app.</string>
+    <string name="vidazmo_reintentar" translatable="false">Sin conexión con el servidor. Reintentar</string>
+    <string name="vidazmo_sigue_sin_conexion" translatable="false">El servidor sigue sin responder</string>
+    <string name="vidazmo_lleno" translatable="false">Servidor lleno, prueba en un rato</string>
+    <string name="vidazmo_acerca" translatable="false">Basada en Jellyfin para Android. App no oficial.</string>
+</resources>

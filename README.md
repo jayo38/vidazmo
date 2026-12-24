@@ -2,20 +2,31 @@
 
 Parche pequeño sobre la app oficial de [Jellyfin para Android](https://github.com/jellyfin/jellyfin-android). **No es una app oficial de Jellyfin** ni está respaldada por el proyecto Jellyfin.
 
-## Qué cambia ahora
-- Nombre, icono y logo propios.
-- Identificador propio (`io.github.jayo38.vidazmo`), para poder tenerla instalada junto a la oficial.
+## Instalar
+- **Android:** descarga el APK de [la última versión](https://github.com/jayo38/vidazmo/releases/latest). Para que avise de las siguientes, añade este repositorio en [Obtainium](https://github.com/ImranR98/Obtainium).
+- **Web (navegador y app de escritorio oficial):** en el panel de Jellyfin 12.4 o posterior, *Complementos → Repositorios*, añade `https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/manifest.json`, instala **Vidazmo** y reinicia el servidor.
 
 Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 
-## Previsto
-Actualización automática cuando salga una versión oficial, abrir Descargas sin conexión, varias direcciones del servidor, calidad automática y un complemento para la web.
+## Qué cambia
+**En Android**
+- Nombre, icono y logos propios. Se puede tener junto a la oficial.
+- Si el servidor no responde, abre Descargas y se reconecta sola.
+- Hasta tres direcciones del mismo servidor (casa, Tailscale, pública): usa la primera que responda, sin volver a iniciar sesión. Nunca cambia a mitad de un vídeo.
+- Calidad automática: si el servidor convierte el vídeo, sube y baja sin cortes; si se ve el original y se para, pasa a convertirlo.
+- Subtítulos con sombra, tamaño a elegir, varias frases a la vez y respeto de las que van arriba.
+
+**En la web**
+- Logos, nombre y los mismos subtítulos. Los cambios se hacen al servir la página; si algo falla, se envía la original.
+
+Cada día se comprueba si hay versión nueva de Jellyfin; si la hay, se aplica el parche, se compila, se prueba que abre y se publica sola.
 
 ## Cómo está organizado
 | Carpeta | Contenido |
 |---|---|
 | `patches/android/` | Cambios en archivos de Jellyfin (los mínimos) |
 | `extra/android/` | Archivos nuevos que se añaden encima |
+| `web/` | Complemento de Jellyfin para la web |
 | `marca/` | Logos originales |
 | `scripts/` | Preparar el código y generar los iconos |
 

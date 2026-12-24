@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="activity_name_settings">Ajustes de Vidazmo</string>
+    <string name="music_notification_channel">Reproductor de Música Vidazmo</string>
+    <string name="battery_optimizations_message">Desactiva el ahorro de energía para Vidazmo en los ajustes del sistema a fin de poder reproducir contenido mientras la pantalla está apagada.</string>
+    <string name="bluetooth_permission_message">La aplicación necesita acceso Bluetooth para detectar cuándo los auriculares o altavoces inalámbricos están desconectados. En Android, este permiso se describe como acceso a dispositivos cercanos, y advierte que los dispositivos Bluetooth podrían ser usados para inferir la localización actual. Sin embargo, la aplicación Vidazmo nunca usará este permiso para detectar su ubicación.</string>
+</resources>

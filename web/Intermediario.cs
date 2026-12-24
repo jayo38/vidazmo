@@ -1,0 +1,168 @@
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace Vidazmo.Web;
+
+/// <summary>
+/// Cambia al vuelo lo que sirve la web de Jellyfin, sin tocar sus archivos. Si algo falla se envía el original.
+/// </summary>
+public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> logger)
+{
+    private const int MaximoBytes = 20_000_000;
+
+    private static readonly Dictionary<string, byte[]> Archivos = Cargar();
+    private static readonly string Version = typeof(Intermediario).Assembly.GetName().Version!.ToString();
+
+    // Los nombres llevan una huella que cambia en cada versión: banner-light.b113d4d1c6c07fcb73f0.png
+    [GeneratedRegex(@"/web/(?:favicons/)?(icon-transparent|banner-light|banner-dark|favicon|notificationicon|touchicon\d*)(?:\.[0-9a-f]{8,})?\.(png|ico)$", RegexOptions.IgnoreCase)]
+    private static partial Regex Imagen();
+
+    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css))$", RegexOptions.IgnoreCase)]
+    private static partial Regex Propio();
+
+    [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex Portada();
+
+    [GeneratedRegex(@"/web/manifest\.json$", RegexOptions.IgnoreCase)]
+    private static partial Regex Manifiesto();
+
+    [GeneratedRegex(@"/Videos/[^/]+/[^/]+/Subtitles/\d+/(?:\d+/)?Stream\.js$", RegexOptions.IgnoreCase)]
+    private static partial Regex Subtitulo();
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var ruta = context.Request.Path.Value ?? string.Empty;
+        if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+        {
+            var propio = Propio().Match(ruta);
+            var imagen = Imagen().Match(ruta);
+            var nombre = propio.Success ? propio.Groups[1].Value.ToLowerInvariant()
+                : imagen.Success ? $"{imagen.Groups[1].Value}.{imagen.Groups[2].Value}".ToLowerInvariant()
+                : null;
+            if (nombre is not null && Archivos.TryGetValue(nombre, out var datos))
+            {
+                await EnviarArchivo(context, nombre, datos).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        if (HttpMethods.IsGet(context.Request.Method))
+        {
+            Func<string, string>? cambio = Portada().IsMatch(ruta) ? CambiarPortada
+                : Manifiesto().IsMatch(ruta) ? CambiarManifiesto
+                : Subtitulo().IsMatch(ruta) ? Subtitulos.Unir
+                : null;
+            if (cambio is not null)
+            {
+                await Transformar(context, cambio).ConfigureAwait(false);
+                return;
+            }
+        }
+
+        await next(context).ConfigureAwait(false);
+    }
+
+    internal static string CambiarPortada(string html)
+    {
+        if (html.Contains("vidazmo.js", StringComparison.Ordinal))
+        {
+            return html;
+        }
+
+        var fin = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+        if (fin < 0)
+        {
+            return html;
+        }
+
+        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script>";
+        return html.Insert(fin, extra)
+            .Replace("<title>Jellyfin</title>", "<title>Vidazmo</title>", StringComparison.Ordinal)
+            .Replace("name=\"application-name\" content=\"Jellyfin\"", "name=\"application-name\" content=\"Vidazmo\"", StringComparison.Ordinal);
+    }
+
+    private static string CambiarManifiesto(string json) => json
+        .Replace("name\": \"Jellyfin\"", "name\": \"Vidazmo\"", StringComparison.Ordinal)
+        .Replace("name\":\"Jellyfin\"", "name\":\"Vidazmo\"", StringComparison.Ordinal);
+
+    private static async Task EnviarArchivo(HttpContext context, string nombre, byte[] datos)
+    {
+        var respuesta = context.Response;
+        respuesta.ContentType = Path.GetExtension(nombre) switch
+        {
+            ".js" => "text/javascript; charset=utf-8",
+            ".css" => "text/css; charset=utf-8",
+            ".ico" => "image/x-icon",
+            _ => "image/png"
+        };
+        respuesta.ContentLength = datos.Length;
+        respuesta.Headers.CacheControl = "public, max-age=86400";
+        if (HttpMethods.IsGet(context.Request.Method))
+        {
+            await respuesta.Body.WriteAsync(datos, context.RequestAborted).ConfigureAwait(false);
+        }
+    }
+
+    private async Task Transformar(HttpContext context, Func<string, string> cambio)
+    {
+        // Sin comprimir y entero, para poder cambiarlo
+        context.Request.Headers.Remove("Accept-Encoding");
+        context.Request.Headers.Remove("If-None-Match");
+        context.Request.Headers.Remove("If-Modified-Since");
+        context.Request.Headers.Remove("Range");
+
+        var salida = context.Response.Body;
+        using var copia = new MemoryStream();
+        context.Response.Body = copia;
+        try
+        {
+            await next(context).ConfigureAwait(false);
+        }
+        finally
+        {
+            context.Response.Body = salida;
+        }
+
+        var datos = copia.ToArray();
+        if (context.Response.StatusCode == StatusCodes.Status200OK && datos.Length is > 0 and < MaximoBytes
+            && string.IsNullOrEmpty(context.Response.Headers.ContentEncoding))
+        {
+            try
+            {
+                datos = Encoding.UTF8.GetBytes(cambio(Encoding.UTF8.GetString(datos)));
+                if (!context.Response.HasStarted)
+                {
+                    context.Response.ContentLength = datos.Length;
+                    context.Response.Headers.Remove("ETag");
+                    context.Response.Headers.Remove("Last-Modified");
+                }
+            }
+#pragma warning disable CA1031 // Pase lo que pase, la web oficial tiene que seguir funcionando
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                logger.LogWarning(e, "Vidazmo: se envía el original");
+            }
+        }
+
+        if (datos.Length > 0)
+        {
+            await salida.WriteAsync(datos, context.RequestAborted).ConfigureAwait(false);
+        }
+    }
+
+    private static Dictionary<string, byte[]> Cargar()
+    {
+        var a = Assembly.GetExecutingAssembly();
+        return a.GetManifestResourceNames().ToDictionary(n => n, n =>
+        {
+            using var s = a.GetManifestResourceStream(n)!;
+            using var m = new MemoryStream();
+            s.CopyTo(m);
+            return m.ToArray();
+        });
+    }
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "5a0c9b1e-6d0b-4c55-9f5e-1d2a7c0e38b4",
+    "name": "Vidazmo",
+    "description": "Logos y subtítulos de Vidazmo en la web de Jellyfin. No oficial.",
+    "overview": "Logos y subtítulos de Vidazmo en la web",
+    "owner": "jayo38",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Primera versión: logos, nombre y subtítulos.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.0.0.0.zip",
+        "checksum": "98c9c12f55b9e50d95c59c0c56950587",
+        "timestamp": "2026-12-24T14:22:57Z"
+      }
+    ]
+  }
+]
