@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Subtítulos en español para los usuarios que no hayan elegido idioma.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.1.0.0.zip",
+        "checksum": "7b9865157870893e782b9a07124cd1d7",
+        "timestamp": "2026-12-24T14:38:42Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Primera versión: logos, nombre y subtítulos.",
         "targetAbi": "12.4.0.0",
