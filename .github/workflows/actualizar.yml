@@ -177,9 +177,9 @@ jobs:
           {
             echo "No se ha publicado nada. La app que tienes instalada sigue funcionando."
             echo; echo "Detalles: $EJECUCION"
-            for f in registros/*/registro.txt; do
-              [ -f "$f" ] || continue
-              echo; echo "**$(basename "$(dirname "$f")")**"; echo '```'; tail -n 40 "$f" | cut -c1-300; echo '```'
+            # Con un solo registro no se crea subcarpeta: se busca en todas partes
+            find registros -name registro.txt 2>/dev/null | while read -r f; do
+              echo; echo '```'; tail -n 40 "$f" | cut -c1-300; echo '```'
             done
           } > cuerpo.md
           gh issue create --title "$titulo" --body-file cuerpo.md --assignee "$DUENO"
