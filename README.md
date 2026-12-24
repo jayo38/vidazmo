@@ -3,7 +3,7 @@
 Parche pequeño sobre la app oficial de [Jellyfin para Android](https://github.com/jellyfin/jellyfin-android). **No es una app oficial de Jellyfin** ni está respaldada por el proyecto Jellyfin.
 
 ## Instalar
-- **Android:** descarga el APK de [la última versión](https://github.com/jayo38/vidazmo/releases/latest). Para que avise de las siguientes, añade este repositorio en [Obtainium](https://github.com/ImranR98/Obtainium).
+- **Android:** descarga el APK de [la última versión](https://github.com/jayo38/vidazmo/releases/latest). Desde la V3, la propia app avisa de las siguientes y las instala.
 - **Web (navegador y app de escritorio oficial):** en el panel de Jellyfin 12.4 o posterior, *Complementos → Repositorios*, añade `https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/manifest.json`, instala **Vidazmo** y reinicia el servidor.
 
 Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
@@ -14,6 +14,8 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Si el servidor no responde, abre Descargas y se reconecta sola.
 - Hasta tres direcciones del mismo servidor (casa, Tailscale, pública): usa la primera que responda, sin volver a iniciar sesión. Nunca cambia a mitad de un vídeo.
 - Calidad automática: si el servidor convierte el vídeo, sube y baja sin cortes; si se ve el original y se para, pasa a convertirlo.
+- Si un vídeo no está en el servidor o no se puede abrir, cierra el reproductor y lo dice.
+- Se actualiza sola desde este repositorio: pregunta al abrir, descarga, comprueba el archivo y abre el instalador. También en *Ajustes → Versión*.
 - Subtítulos con sombra, tamaño a elegir, varias frases a la vez y respeto de las que van arriba.
 
 **En la web**

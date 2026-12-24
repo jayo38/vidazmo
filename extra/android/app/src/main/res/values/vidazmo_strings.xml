@@ -22,6 +22,29 @@
     <string name="vidazmo_dir_resumen" translatable="false">Se usa la primera que responda, en este orden. Se aplica al volver a abrir la app.</string>
     <string name="vidazmo_reintentar" translatable="false">Sin conexión con el servidor. Reintentar</string>
     <string name="vidazmo_sigue_sin_conexion" translatable="false">El servidor sigue sin responder</string>
+    <string name="vidazmo_no_disponible" translatable="false">Vídeo no disponible: no está en el servidor</string>
+    <string name="vidazmo_no_se_puede" translatable="false">No se ha podido reproducir el vídeo</string>
+    <string name="vidazmo_cortado" translatable="false">Se ha cortado el vídeo. Comprueba la conexión</string>
     <string name="vidazmo_lleno" translatable="false">Servidor lleno, prueba en un rato</string>
     <string name="vidazmo_acerca" translatable="false">Basada en Jellyfin para Android. App no oficial.</string>
+    <string name="vidazmo_act_apartado" translatable="false">Versión</string>
+    <string name="vidazmo_act_comprobar" translatable="false">Comprobar actualizaciones</string>
+    <string name="vidazmo_act_avisar" translatable="false">Avisar al abrir la app</string>
+    <string name="vidazmo_act_avisar_resumen" translatable="false">Si hay una versión nueva, pregunta si quieres instalarla</string>
+    <string name="vidazmo_act_sin_comprobar" translatable="false">Toca para buscar una versión nueva</string>
+    <string name="vidazmo_act_buscando" translatable="false">Buscando…</string>
+    <string name="vidazmo_act_al_dia" translatable="false">Tienes la última versión</string>
+    <string name="vidazmo_act_disponible" translatable="false">Hay una versión nueva: V%1$d. Toca para actualizar</string>
+    <string name="vidazmo_act_progreso" translatable="false">Descargando la V%1$d… %2$d %%</string>
+    <string name="vidazmo_act_sin_instalar" translatable="false">V%1$d descargada, falta instalarla. Toca para instalar</string>
+    <string name="vidazmo_act_descargada" translatable="false">La V%1$d ya está descargada. Falta instalarla.</string>
+    <string name="vidazmo_act_error_busqueda" translatable="false">No se ha podido comprobar. Revisa la conexión y toca para reintentar</string>
+    <string name="vidazmo_act_error_descarga" translatable="false">No se ha podido descargar. Revisa la conexión y vuelve a intentarlo.</string>
+    <string name="vidazmo_act_titulo" translatable="false">Hay una versión nueva</string>
+    <string name="vidazmo_act_pregunta" translatable="false">%1$s\n\n%2$s\n\nTienes la V%3$d. ¿Quieres actualizar ahora?</string>
+    <string name="vidazmo_act_actualizar" translatable="false">Actualizar</string>
+    <string name="vidazmo_act_instalar" translatable="false">Instalar</string>
+    <string name="vidazmo_act_reintentar" translatable="false">Reintentar</string>
+    <string name="vidazmo_act_mas_tarde" translatable="false">Más tarde</string>
+    <string name="vidazmo_act_ocultar" translatable="false">Ocultar</string>
 </resources>

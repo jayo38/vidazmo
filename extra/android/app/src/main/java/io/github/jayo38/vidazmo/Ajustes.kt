@@ -3,14 +3,20 @@ package io.github.jayo38.vidazmo
 import android.content.Context
 import android.content.SharedPreferences
 import android.text.InputType
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import de.Maxr1998.modernpreferences.PreferenceScreen
 import de.Maxr1998.modernpreferences.helpers.categoryHeader
 import de.Maxr1998.modernpreferences.helpers.checkBox
 import de.Maxr1998.modernpreferences.helpers.editText
+import de.Maxr1998.modernpreferences.helpers.onClick
 import de.Maxr1998.modernpreferences.helpers.pref
 import de.Maxr1998.modernpreferences.helpers.singleChoice
 import de.Maxr1998.modernpreferences.preferences.choice.SelectionItem
+import io.github.jayo38.vidazmo.Actualizaciones.Estado
+import kotlinx.coroutines.launch
 import org.jellyfin.mobile.BuildConfig
+import org.jellyfin.mobile.MainActivity
 import org.jellyfin.mobile.R
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -23,6 +29,7 @@ object Ajustes : KoinComponent {
     private const val SUBTITULOS_ESTILO = "vidazmo_subtitulos_estilo"
     private const val SUBTITULOS_TAMANO = "vidazmo_subtitulos_tamano"
     private const val CALIDAD_AUTOMATICA = "vidazmo_calidad_automatica"
+    private const val AVISAR_ACTUALIZACIONES = "vidazmo_avisar_actualizaciones"
 
     const val ESTILO_SOMBRA = "sombra"
     const val ESTILO_CONTORNO = "contorno"
@@ -54,6 +61,9 @@ object Ajustes : KoinComponent {
 
     val calidadAutomatica: Boolean
         get() = prefs.getBoolean(CALIDAD_AUTOMATICA, true)
+
+    val avisarActualizaciones: Boolean
+        get() = prefs.getBoolean(AVISAR_ACTUALIZACIONES, true)
 
     /** Completa lo que falte: http:// para IP o puerto, https:// para un dominio. */
     fun normalizar(texto: String): String? {
@@ -108,9 +118,53 @@ object Ajustes : KoinComponent {
                 textInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             }
         }
+    }
+
+    /** Al final de los ajustes: versión instalada y actualizaciones. */
+    fun anadirVersion(pantalla: PreferenceScreen.Builder, fragment: Fragment) = with(pantalla) {
+        categoryHeader("vidazmo_version") { titleRes = R.string.vidazmo_act_apartado }
         pref("vidazmo_acerca") {
             title = "Vidazmo V${BuildConfig.VERSION_NAME}"
             summaryRes = R.string.vidazmo_acerca
         }
+        val comprobar = pref("vidazmo_comprobar") {
+            titleRes = R.string.vidazmo_act_comprobar
+            onClick {
+                val activity = fragment.requireActivity() as MainActivity
+                when (val estado = Actualizaciones.estado.value) {
+                    is Estado.Disponible, is Estado.Descargando, is Estado.Descargada -> VentanaActualizacion.abrir(activity)
+                    is Estado.Error -> when (estado.version) {
+                        null -> Actualizaciones.buscar(activity, aMano = true)
+                        else -> VentanaActualizacion.abrir(activity)
+                    }
+                    else -> Actualizaciones.buscar(activity, aMano = true)
+                }
+                false
+            }
+        }
+        checkBox(AVISAR_ACTUALIZACIONES) {
+            titleRes = R.string.vidazmo_act_avisar
+            summaryRes = R.string.vidazmo_act_avisar_resumen
+            defaultValue = true
+        }
+        fragment.lifecycleScope.launch {
+            Actualizaciones.estado.collect { estado ->
+                comprobar.summary = resumen(estado)
+                comprobar.requestRebind()
+            }
+        }
+    }
+
+    private fun resumen(estado: Estado): String = when (estado) {
+        Estado.SinComprobar -> context.getString(R.string.vidazmo_act_sin_comprobar)
+        Estado.Buscando -> context.getString(R.string.vidazmo_act_buscando)
+        Estado.AlDia -> context.getString(R.string.vidazmo_act_al_dia)
+        is Estado.Disponible -> context.getString(R.string.vidazmo_act_disponible, estado.version.numero)
+        is Estado.Descargando ->
+            context.getString(R.string.vidazmo_act_progreso, estado.version.numero, estado.porcentaje)
+        is Estado.Descargada -> context.getString(R.string.vidazmo_act_sin_instalar, estado.version.numero)
+        is Estado.Error -> context.getString(
+            if (estado.version == null) R.string.vidazmo_act_error_busqueda else R.string.vidazmo_act_error_descarga,
+        )
     }
 }

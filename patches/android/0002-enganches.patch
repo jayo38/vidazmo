@@ -2,39 +2,42 @@ From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: vidazmo <vidazmo@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 15:19:55 +0100
 Subject: [PATCH] =?UTF-8?q?Enganches=20de=20Vidazmo:=20direcciones,=20sin?=
- =?UTF-8?q?=20conexi=C3=B3n,=20subt=C3=ADtulos=20y=20calidad?=
+ =?UTF-8?q?=20conexi=C3=B3n,=20subt=C3=ADtulos,=20calidad,=20avisos=20y=20?=
+ =?UTF-8?q?actualizaciones?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- app/src/main/java/org/jellyfin/mobile/MainActivity.kt      | 3 +++
- .../java/org/jellyfin/mobile/app/ApiClientController.kt    | 7 ++++---
- .../java/org/jellyfin/mobile/player/PlayerViewModel.kt     | 5 +++++
- .../java/org/jellyfin/mobile/player/queue/QueueManager.kt  | 5 +++--
- .../jellyfin/mobile/player/source/MediaSourceResolver.kt   | 2 ++
- .../java/org/jellyfin/mobile/player/ui/PlayerFragment.kt   | 5 ++++-
- .../java/org/jellyfin/mobile/settings/SettingsFragment.kt  | 2 ++
- .../java/org/jellyfin/mobile/webapp/WebViewFragment.kt     | 7 ++++++-
- 8 files changed, 29 insertions(+), 7 deletions(-)
+ app/src/main/java/org/jellyfin/mobile/MainActivity.kt  |  5 +++++
+ .../org/jellyfin/mobile/app/ApiClientController.kt     |  7 ++++---
+ .../java/org/jellyfin/mobile/player/PlayerViewModel.kt | 10 +++++++++-
+ .../org/jellyfin/mobile/player/queue/QueueManager.kt   |  5 +++--
+ .../mobile/player/source/MediaSourceResolver.kt        |  2 ++
+ .../org/jellyfin/mobile/player/ui/PlayerFragment.kt    |  7 +++++--
+ .../org/jellyfin/mobile/settings/SettingsFragment.kt   |  3 +++
+ .../java/org/jellyfin/mobile/webapp/WebViewFragment.kt |  7 ++++++-
+ 8 files changed, 37 insertions(+), 9 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-index e655ecb4..dff08eb8 100644
+index e655ecb4..1550969e 100644
 --- a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-@@ -20,6 +20,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+@@ -20,6 +20,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import androidx.lifecycle.withStarted
++import io.github.jayo38.vidazmo.Actualizaciones
 +import io.github.jayo38.vidazmo.Direcciones
  import kotlinx.coroutines.flow.collectLatest
  import kotlinx.coroutines.launch
  import org.jellyfin.mobile.events.ActivityEventHandler
-@@ -139,6 +140,8 @@ class MainActivity : AppCompatActivity() {
+@@ -139,6 +141,9 @@ class MainActivity : AppCompatActivity() {
              }
          }
  
 +        Direcciones.vigilar(this)
++        Actualizaciones.vigilar(this)
 +
          // Handle back presses
          onBackPressedDispatcher.addCallback(this, onBackPressed = onBackPressedCallback)
@@ -78,34 +81,37 @@ index 56f5a3f4..62ed9cb7 100644
              deviceInfo = baseDeviceInfo.copy(id = baseDeviceInfo.id + serverUser.user.userId),
          )
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
-index 0083d486..b1b7837c 100644
+index 0083d486..66b8fe4c 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
-@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+@@ -27,6 +27,8 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  import androidx.media3.exoplayer.source.MediaSource
  import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
  import androidx.media3.exoplayer.util.EventLogger
 +import io.github.jayo38.vidazmo.Calidad
++import io.github.jayo38.vidazmo.NoDisponible
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.Job
-@@ -110,6 +111,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -110,6 +112,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      // Media source handling
      private val trackSelector = DefaultTrackSelector(getApplication())
      val trackSelectionHelper = TrackSelectionHelper(this, trackSelector)
 +    val calidad = Calidad(this)
++    val noDisponible = NoDisponible(this)
      val queueManager = QueueManager(this)
      val mediaSourceOrNull: JellyfinMediaSource?
          get() = queueManager.getCurrentMediaSourceOrNull()
-@@ -283,6 +285,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -283,6 +287,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
          }.build().apply {
              addListener(this@PlayerViewModel)
              applyDefaultAudioAttributes(C.AUDIO_CONTENT_TYPE_MOVIE)
 +            calidad.vigilar(this)
++            noDisponible.vigilar(this)
          }
      }
  
-@@ -511,6 +514,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -511,6 +517,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
  
      suspend fun stopTranscoding(mediaSource: RemoteJellyfinMediaSource) {
          if (mediaSource.playMethod == PlayMethod.TRANSCODE) {
@@ -113,7 +119,7 @@ index 0083d486..b1b7837c 100644
              withContext(Dispatchers.IO) {
                  hlsSegmentApi.stopEncodingProcess(
                      deviceId = apiClient.deviceInfo.id,
-@@ -665,6 +669,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -665,6 +672,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      }
  
      suspend fun changeBitrate(bitrate: Int?): Boolean {
@@ -121,6 +127,15 @@ index 0083d486..b1b7837c 100644
          return queueManager.changeBitrate(bitrate)
      }
  
+@@ -789,7 +797,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+             fallbackRetryJob = viewModelScope.launch {
+                 val retried = queueManager.restartPlaybackWithFallback(startPosition)
+                 if (!retried) {
+-                    _error.postValue(error.localizedMessage.orEmpty())
++                    noDisponible.sinRemedio()
+                 }
+             }
+         }
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt b/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt
 index c8443809..424073e8 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt
@@ -164,7 +179,7 @@ index 90e5ba3d..5663cdcc 100644
  
              response.mediaSources.let { sources ->
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
-index c307fd62..47a6dd04 100644
+index c307fd62..5d26b8f0 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
 @@ -27,6 +27,8 @@ import androidx.fragment.app.viewModels
@@ -184,8 +199,12 @@ index c307fd62..47a6dd04 100644
              // Automatically close fragment, unless we're in PiP mode
              if (player == null && !(AndroidVersion.isAtLeastN && requireActivity().isInPictureInPictureMode)) {
                  parentFragmentManager.popBackStack()
-@@ -142,7 +145,7 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
-             when (viewModel.queueManager.initializePlaybackQueue(playOptions, preferences)) {
+@@ -139,10 +142,10 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+                 context.toast(R.string.player_error_invalid_play_options)
+                 return@launch
+             }
+-            when (viewModel.queueManager.initializePlaybackQueue(playOptions, preferences)) {
++            when (viewModel.noDisponible.alEmpezar(viewModel.queueManager.initializePlaybackQueue(playOptions, preferences))) {
                  is PlayerException.InvalidPlayOptions -> context.toast(R.string.player_error_invalid_play_options)
                  is PlayerException.NetworkFailure -> context.toast(R.string.player_error_network_failure)
 -                is PlayerException.UnsupportedContent -> context.toast(R.string.player_error_unsupported_content)
@@ -194,7 +213,7 @@ index c307fd62..47a6dd04 100644
              }
          }
 diff --git a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt b/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
-index 12753cc4..c50a82ec 100644
+index 12753cc4..f5923215 100644
 --- a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
 @@ -22,6 +22,7 @@ import de.Maxr1998.modernpreferences.helpers.screen
@@ -213,6 +232,14 @@ index 12753cc4..c50a82ec 100644
          categoryHeader(PREF_CATEGORY_MUSIC_PLAYER) {
              titleRes = R.string.pref_category_music_player
          }
+@@ -289,6 +291,7 @@ class SettingsFragment : Fragment(), BackPressInterceptor {
+                 false
+             }
+         }
++        Ajustes.anadirVersion(this, this@SettingsFragment)
+     }
+ 
+     companion object {
 diff --git a/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt b/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt
 index 2d4dcc5a..d76bb2b7 100644
 --- a/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt
