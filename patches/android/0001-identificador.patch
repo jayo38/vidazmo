@@ -1,17 +1,20 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: jayo38 <jayo38@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 13:54:56 +0100
-Subject: [PATCH] Identificador propio de Vidazmo
+Subject: [PATCH] =?UTF-8?q?Identificador=20y=20versi=C3=B3n=20de=20Vidazmo?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
 
 ---
- app/build.gradle.kts | 1 +
- 1 file changed, 1 insertion(+)
+ app/build.gradle.kts | 2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 396dbe27..2fb260db 100644
+index 396dbe27..2f82882f 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
-@@ -31,6 +31,7 @@ android {
+@@ -31,10 +31,12 @@ android {
      compileSdk = libs.versions.android.compileSdk.get().toInt()
  
      defaultConfig {
@@ -19,6 +22,11 @@ index 396dbe27..2fb260db 100644
          minSdk = libs.versions.android.minSdk.get().toInt()
          targetSdk = libs.versions.android.targetSdk.get().toInt()
          versionName = project.getVersionName()
+         versionCode = getVersionCode(versionName!!)
++        project.getProperty("vidazmo.version")?.let { versionName = it; versionCode = 10_000_000 + it.toInt() }
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+         vectorDrawables.useSupportLibrary = true
+     }
 -- 
 2.56.1.windows.2
 

@@ -6,7 +6,7 @@ Parche pequeño sobre la app oficial de [Jellyfin para Android](https://github.c
 - Nombre, icono y logo propios.
 - Identificador propio (`io.github.jayo38.vidazmo`), para poder tenerla instalada junto a la oficial.
 
-Todo lo demás es la app oficial, versión indicada en [`UPSTREAM`](UPSTREAM).
+Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 
 ## Previsto
 Actualización automática cuando salga una versión oficial, abrir Descargas sin conexión, varias direcciones del servidor, calidad automática y un complemento para la web.

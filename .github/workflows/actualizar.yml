@@ -1,7 +1,7 @@
 name: Actualizar Vidazmo
 
 # Cada día mira si hay una versión estable nueva de jellyfin-android.
-# Si el parche encaja, compila y la app abre en un emulador, publica una versión preliminar.
+# Si el parche encaja, compila y la app abre en un emulador, publica la siguiente Vidazmo (V1, V2...).
 # Si algo falla no publica nada y abre una incidencia asignada al dueño.
 on:
   schedule:
@@ -10,6 +10,9 @@ on:
     inputs:
       version:
         description: "Versión oficial (vacío = la última estable)"
+        required: false
+      cambios:
+        description: "Qué cambia (sale en la página de la versión)"
         required: false
       provocar_fallo:
         description: "Prueba: hacer que falle a propósito"
@@ -33,7 +36,7 @@ jobs:
       actions: write
     outputs:
       version: ${{ steps.v.outputs.version }}
-      etiqueta: ${{ steps.v.outputs.etiqueta }}
+      numero: ${{ steps.v.outputs.numero }}
       hacer: ${{ steps.v.outputs.hacer }}
     steps:
       - name: Evitar la pausa de 60 días de GitHub
@@ -50,12 +53,13 @@ jobs:
           set -euo pipefail
           version=${PEDIDA:-$(gh api repos/jellyfin/jellyfin-android/releases/latest --jq .tag_name)}
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión no válida"; exit 1; }
-          previas=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name' | grep -c "^$version-vidazmo\." || true)
+          publicadas=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | [.tag_name, .name] | @tsv')
+          ultima=$(cut -f1 <<< "$publicadas" | sed -n 's/^v\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
           hacer=true
-          if [ "$EVENTO" = schedule ] && [ "$previas" -gt 0 ]; then hacer=false; fi
+          if [ "$EVENTO" = schedule ] && grep -qF "basada en Jellyfin ${version#v})" <<< "$publicadas"; then hacer=false; fi
           {
             echo "version=$version"
-            echo "etiqueta=$version-vidazmo.$((previas + 1))"
+            echo "numero=$((${ultima:-0} + 1))"
             echo "hacer=$hacer"
           } >> "$GITHUB_OUTPUT"
 
@@ -85,6 +89,7 @@ jobs:
         working-directory: trabajo/android
         env:
           VERSION: ${{ needs.mirar.outputs.version }}
+          VIDAZMO_VERSION: ${{ needs.mirar.outputs.numero }}
           KEYSTORE: ${{ secrets.KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -144,12 +149,15 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.mirar.outputs.version }}
-          ETIQUETA: ${{ needs.mirar.outputs.etiqueta }}
+          NUMERO: ${{ needs.mirar.outputs.numero }}
+          CAMBIOS: ${{ inputs.cambios }}
         run: |
-          mv Vidazmo.apk "$ETIQUETA.apk"
-          gh release create "$ETIQUETA" "$ETIQUETA.apk" --prerelease \
-            --title "Vidazmo $ETIQUETA" \
-            --notes "Preliminar, basada en Jellyfin para Android $VERSION. App no oficial. Cuando la pruebes y vaya bien, quita la marca de preliminar."
+          mv Vidazmo.apk "Vidazmo-V$NUMERO.apk"
+          gh release create "v$NUMERO" "Vidazmo-V$NUMERO.apk" --latest \
+            --title "Vidazmo V$NUMERO (basada en Jellyfin ${VERSION#v})" \
+            --notes "${CAMBIOS:-Actualizada a Jellyfin para Android ${VERSION#v}.}
+
+          App no oficial, basada en Jellyfin para Android ${VERSION#v}."
 
   avisar:
     needs: [mirar, compilar, arranque, publicar]
