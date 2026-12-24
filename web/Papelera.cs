@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -42,6 +43,35 @@ public class PapeleraController(IUserManager usuarios, ILogger<PapeleraControlle
     [HttpGet]
     public Task<IActionResult> Lista(CancellationToken cancelar) => Pedir(HttpMethod.Get, "papelera", null, cancelar);
 
+    [HttpGet("Portada/{id}")]
+    public async Task<IActionResult> Portada(string id, CancellationToken cancelar)
+    {
+        if (id.Length > 300 || id is "." or "..")
+        {
+            return Error(StatusCodes.Status400BadRequest, "Portada no válida");
+        }
+
+        var (respuesta, error) = await Enviar(HttpMethod.Get, "papelera/portada/" + Uri.EscapeDataString(id), null, cancelar).ConfigureAwait(false);
+        using (respuesta)
+        {
+            var tipo = respuesta?.Content.Headers.ContentType?.MediaType;
+            if (error is not null)
+            {
+                return error;
+            }
+
+            if (respuesta!.StatusCode != HttpStatusCode.OK || tipo is not ("image/jpeg" or "image/png" or "image/webp"))
+            {
+                return NotFound();
+            }
+
+            Response.Headers.CacheControl = "private, max-age=3600";
+            Response.Headers.XContentTypeOptions = "nosniff";
+            // Ya está entera en memoria
+            return File(await respuesta.Content.ReadAsByteArrayAsync(cancelar).ConfigureAwait(false), tipo);
+        }
+    }
+
     [HttpPost("Restaurar")]
     public Task<IActionResult> Devolver([FromBody] Restaurar pedido, CancellationToken cancelar)
         => pedido.Ids is not { Count: > 0 and <= MaximoIds }
@@ -51,36 +81,24 @@ public class PapeleraController(IUserManager usuarios, ILogger<PapeleraControlle
 
     private async Task<IActionResult> Pedir(HttpMethod metodo, string ruta, HttpContent? cuerpo, CancellationToken cancelar)
     {
-        // Las claves de API no llevan usuario: se quedan fuera
-        var usuario = Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) && id != Guid.Empty
-            ? usuarios.GetUserById(id)
-            : null;
-        if (usuario is null || !usuario.HasPermission(PermissionKind.EnableContentDeletion))
+        var (respuesta, error) = await Enviar(metodo, ruta, cuerpo, cancelar).ConfigureAwait(false);
+        using (respuesta)
         {
-            return Error(StatusCodes.Status403Forbidden, "Tu cuenta no puede usar la papelera");
-        }
+            if (error is not null)
+            {
+                return error;
+            }
 
-        var cabecera = Request.Headers.Authorization.ToString();
-        if (cabecera.Length == 0)
-        {
-            return Error(StatusCodes.Status401Unauthorized, "Vuelve a iniciar sesión");
-        }
-
-        if (!Uri.TryCreate(Complemento.Instancia?.Configuration.PapeleraUrl, UriKind.Absolute, out var servicio))
-        {
-            return Error(StatusCodes.Status503ServiceUnavailable, "Este servidor no tiene papelera");
-        }
-
-        try
-        {
-            using var pedido = new HttpRequestMessage(metodo, new Uri(servicio, "/" + ruta)) { Content = cuerpo };
-            pedido.Headers.TryAddWithoutValidation("Authorization", cabecera);
-            pedido.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            using var respuesta = await Cliente.SendAsync(pedido, cancelar).ConfigureAwait(false);
-            var texto = await respuesta.Content.ReadAsStringAsync(cancelar).ConfigureAwait(false);
-            using (JsonDocument.Parse(texto))
+            var texto = await respuesta!.Content.ReadAsStringAsync(cancelar).ConfigureAwait(false);
+            try
             {
                 // Solo se deja pasar JSON válido
+                using var json = JsonDocument.Parse(texto);
+            }
+            catch (JsonException e)
+            {
+                logger.LogWarning(e, "Vidazmo: respuesta rara de la papelera");
+                return Error(StatusCodes.Status503ServiceUnavailable, "La papelera no responde. Prueba en un rato");
             }
 
             Response.Headers.CacheControl = "no-store";
@@ -92,10 +110,41 @@ public class PapeleraController(IUserManager usuarios, ILogger<PapeleraControlle
                 StatusCode = Array.IndexOf(Codigos, codigo) >= 0 ? codigo : StatusCodes.Status500InternalServerError
             };
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !cancelar.IsCancellationRequested)
+    }
+
+    private async Task<(HttpResponseMessage? Respuesta, IActionResult? Error)> Enviar(HttpMethod metodo, string ruta, HttpContent? cuerpo, CancellationToken cancelar)
+    {
+        // Las claves de API no llevan usuario: se quedan fuera
+        var usuario = Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) && id != Guid.Empty
+            ? usuarios.GetUserById(id)
+            : null;
+        if (usuario is null || !usuario.HasPermission(PermissionKind.EnableContentDeletion))
+        {
+            return (null, Error(StatusCodes.Status403Forbidden, "Tu cuenta no puede usar la papelera"));
+        }
+
+        var cabecera = Request.Headers.Authorization.ToString();
+        if (cabecera.Length == 0)
+        {
+            return (null, Error(StatusCodes.Status401Unauthorized, "Vuelve a iniciar sesión"));
+        }
+
+        if (!Uri.TryCreate(Complemento.Instancia?.Configuration.PapeleraUrl, UriKind.Absolute, out var servicio))
+        {
+            return (null, Error(StatusCodes.Status503ServiceUnavailable, "Este servidor no tiene papelera"));
+        }
+
+        try
+        {
+            using var pedido = new HttpRequestMessage(metodo, new Uri(servicio, "/" + ruta)) { Content = cuerpo };
+            pedido.Headers.TryAddWithoutValidation("Authorization", cabecera);
+            pedido.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
+            return (await Cliente.SendAsync(pedido, cancelar).ConfigureAwait(false), null);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !cancelar.IsCancellationRequested))
         {
             logger.LogWarning(e, "Vidazmo: la papelera no responde");
-            return Error(StatusCodes.Status503ServiceUnavailable, "La papelera no responde. Prueba en un rato");
+            return (null, Error(StatusCodes.Status503ServiceUnavailable, "La papelera no responde. Prueba en un rato"));
         }
     }
 

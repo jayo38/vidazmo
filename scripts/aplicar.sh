@@ -12,4 +12,6 @@ git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --config c
 git -C "$destino" -c user.name=vidazmo -c user.email=vidazmo@users.noreply.github.com \
     am -3 "$raiz"/patches/android/*.patch
 cp -r "$raiz/extra/android/." "$destino/"
+# Los textos que se ven en la app, en todos los idiomas
+sed -i 's/Jellyfin/Vidazmo/g' "$destino"/app/src/main/res/values*/strings.xml
 echo "Vidazmo preparado sobre jellyfin-android $version en $destino"

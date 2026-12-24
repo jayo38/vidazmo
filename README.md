@@ -22,6 +22,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Logos, nombre y los mismos subtítulos. Los cambios se hacen al servir la página; si algo falla, se envía la original.
 - Subtítulos en español para los usuarios que no hayan elegido idioma; si tenían el modo de fábrica, pasan a «Inteligente» (salen cuando el audio está en otro idioma). Se hace una vez por usuario y después se respeta lo que elija.
 - Papelera en el menú de usuario, solo para las cuentas que pueden borrar: ver lo borrado y restaurarlo. Necesita un servicio aparte en el servidor (`PapeleraUrl` en la configuración del complemento); sin él no aparece.
+- El complemento se actualiza solo: instala la versión nueva y **reinicia Jellyfin** cuando nadie lo está usando (sin nada reproduciéndose, descargándose ni tareas en marcha). Se quita con `ActualizarSolo` en `false` en su configuración.
 
 Cada día se comprueba si hay versión nueva de Jellyfin; si la hay, se aplica el parche, se compila, se prueba que abre y se publica sola.
 

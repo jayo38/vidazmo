@@ -27,6 +27,49 @@
         } catch (e) { console.debug('Vidazmo', e); }
     }
 
+    /* Sin sesión, la web no sabe el nombre del servidor y pone "Jellyfin" en el título, junto al logo y en el menú.
+       Se cambia antes de que llegue a pintarse. */
+    function nombre() {
+        if (/^jellyfin$/i.test(document.title)) document.title = 'Vidazmo';
+        document.querySelectorAll('header .MuiButton-root, .MuiDrawer-root .MuiListItemText-primary').forEach(function (e) {
+            e.childNodes.forEach(function (n) {
+                if (n.nodeType === 3 && /^jellyfin$/i.test(n.nodeValue)) n.nodeValue = 'Vidazmo';
+            });
+        });
+    }
+
+    /* En la app, cerrar sesión abre la lista de servidores. Aquí vuelve al inicio de sesión del mismo servidor,
+       que ya trae su propio botón para cambiar de servidor. */
+    function cerrarSesion() {
+        var app = window.NativeShell;
+        if (!app || !app.selectServer || app.vidazmo) return;
+        app.vidazmo = true;
+        var cerrada = 0;
+        var elegir = app.selectServer;
+        var antes = app.onLocalUserSignedOut;
+        app.onLocalUserSignedOut = function () {
+            cerrada = Date.now();
+            if (antes) return antes.apply(app, arguments);
+        };
+        app.selectServer = function () {
+            var alSalir = Date.now() - cerrada < 5000;
+            cerrada = 0;
+            if (alSalir) location.replace('#/login');
+            else elegir.apply(app, arguments);
+        };
+    }
+
+    try {
+        document.addEventListener('DOMContentLoaded', function () {
+            nombre();
+            new MutationObserver(nombre).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+        });
+    } catch (e) { console.debug('Vidazmo', e); }
+
     subtitulos();
-    setInterval(subtitulos, 3000);
+    setInterval(function () {
+        subtitulos();
+        // La app define lo suyo después de cargar la página
+        cerrarSesion();
+    }, 3000);
 })();

@@ -19,6 +19,11 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Servicio de la papelera, visto desde Jellyfin. Por defecto, el propio equipo desde un contenedor de Docker.</summary>
     public string PapeleraUrl { get; set; } = "http://172.17.0.1:9195";
 
+    /// <summary>Instalar las versiones nuevas y reiniciar Jellyfin cuando nadie lo esté usando.</summary>
+    public bool ActualizarSolo { get; set; } = true;
+
+    public string ReiniciadoPara { get; set; } = string.Empty;
+
     public Guid[] UsuariosRevisados { get; set; } = [];
 }
 
@@ -42,6 +47,7 @@ public class Registro : IPluginServiceRegistrator
     {
         serviceCollection.AddTransient<IStartupFilter, Filtro>();
         serviceCollection.AddHostedService<SubtitulosEspanol>();
+        serviceCollection.AddHostedService<Actualizacion>();
         serviceCollection.AddScoped<IEventConsumer<UserCreatedEventArgs>, SubtitulosEspanol>();
     }
 }

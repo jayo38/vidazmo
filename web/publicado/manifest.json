@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.3.0.0",
+        "changelog": "Portadas en la Papelera, cerrar sesión vuelve al mismo servidor, nombre de Vidazmo en toda la web y actualizaciones automáticas: reinicia Jellyfin cuando nadie lo usa.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.3.0.0.zip",
+        "checksum": "9cbffa534d67aea332b5f9a14bc3f03b",
+        "timestamp": "2026-12-24T17:38:27Z"
+      },
+      {
         "version": "1.2.0.0",
         "changelog": "Papelera: ver lo borrado y restaurarlo, solo para quien puede borrar.",
         "targetAbi": "12.4.0.0",

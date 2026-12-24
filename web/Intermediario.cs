@@ -26,8 +26,16 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
     [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Portada();
 
+    // Lo que no se debe cortar con un reinicio
+    [GeneratedRegex(@"/(?:Videos|Audio|LiveTv|Vidazmo/Papelera)/|/(?:Download|File)$|/Vidazmo/Papelera$", RegexOptions.IgnoreCase)]
+    private static partial Regex Ocupa();
+
     [GeneratedRegex(@"/web/manifest\.json$", RegexOptions.IgnoreCase)]
     private static partial Regex Manifiesto();
+
+    // Los textos de cada idioma van en su archivo: es-json.a88be5075063eb0230fe.chunk.js
+    [GeneratedRegex(@"/web/[a-z0-9_-]+-json\.[0-9a-f]+\.chunk\.js$", RegexOptions.IgnoreCase)]
+    private static partial Regex Textos();
 
     [GeneratedRegex(@"/Videos/[^/]+/[^/]+/Subtitles/\d+/(?:\d+/)?Stream\.js$", RegexOptions.IgnoreCase)]
     private static partial Regex Subtitulo();
@@ -53,16 +61,31 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
         {
             Func<string, string>? cambio = Portada().IsMatch(ruta) ? CambiarPortada
                 : Manifiesto().IsMatch(ruta) ? CambiarManifiesto
+                : Textos().IsMatch(ruta) ? CambiarTextos
                 : Subtitulo().IsMatch(ruta) ? Subtitulos.Unir
                 : null;
             if (cambio is not null)
             {
-                await Transformar(context, cambio).ConfigureAwait(false);
+                await Transformar(context, cambio, Textos().IsMatch(ruta)).ConfigureAwait(false);
                 return;
             }
         }
 
-        await next(context).ConfigureAwait(false);
+        if (!Ocupa().IsMatch(ruta))
+        {
+            await next(context).ConfigureAwait(false);
+            return;
+        }
+
+        Actualizacion.Empieza();
+        try
+        {
+            await next(context).ConfigureAwait(false);
+        }
+        finally
+        {
+            Actualizacion.Termina();
+        }
     }
 
     internal static string CambiarPortada(string html)
@@ -88,6 +111,8 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
         .Replace("name\": \"Jellyfin\"", "name\": \"Vidazmo\"", StringComparison.Ordinal)
         .Replace("name\":\"Jellyfin\"", "name\":\"Vidazmo\"", StringComparison.Ordinal);
 
+    private static string CambiarTextos(string js) => js.Replace("Jellyfin", "Vidazmo", StringComparison.Ordinal);
+
     private static async Task EnviarArchivo(HttpContext context, string nombre, byte[] datos)
     {
         var respuesta = context.Response;
@@ -106,7 +131,7 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
         }
     }
 
-    private async Task Transformar(HttpContext context, Func<string, string> cambio)
+    private async Task Transformar(HttpContext context, Func<string, string> cambio, bool guardar)
     {
         // Sin comprimir y entero, para poder cambiarlo
         context.Request.Headers.Remove("Accept-Encoding");
@@ -138,6 +163,10 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
                     context.Response.ContentLength = datos.Length;
                     context.Response.Headers.Remove("ETag");
                     context.Response.Headers.Remove("Last-Modified");
+                    if (guardar)
+                    {
+                        context.Response.Headers.CacheControl = "public, max-age=86400";
+                    }
                 }
             }
 #pragma warning disable CA1031 // Pase lo que pase, la web oficial tiene que seguir funcionando

@@ -4,11 +4,12 @@
     var ICONO = 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z';
     var permitido = null; // usuario comprobado con permiso
     var mirado = null;
+    var intentos = 0;
     var panel = null;
 
     function api() { return window.ApiClient; }
 
-    function pedir(ruta, ids) {
+    function enviar(ruta, ids) {
         var a = api();
         return fetch(a.getUrl('Vidazmo/Papelera' + ruta), {
             method: ids ? 'POST' : 'GET',
@@ -18,7 +19,11 @@
                 'Content-Type': 'application/json'
             },
             body: ids ? JSON.stringify({ ids: ids }) : undefined
-        }).then(function (r) {
+        });
+    }
+
+    function pedir(ruta, ids) {
+        return enviar(ruta, ids).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (d) {
                 if (r.ok) return d;
                 var e = new Error(d.error || 'La papelera no responde. Prueba en un rato');
@@ -33,6 +38,45 @@
         if (clase) e.className = clase;
         if (texto) e.textContent = texto;
         return e;
+    }
+
+    /* La portada pide la sesión en una cabecera, así que no vale un <img> con la dirección */
+    var portadas = {};
+    function portada(x) {
+        var caja = el('div', 'vidazmo-papelera-portada');
+        caja.appendChild(el('span', 'material-icons ' + (x.tipo === 'serie' ? 'tv' : 'movie')));
+        if (!x.portada) return caja;
+        function pintarla() {
+            portadas[x.id] = portadas[x.id] || enviar('/Portada/' + encodeURIComponent(x.id)).then(function (r) {
+                if (!r.ok) throw new Error('Portada ' + r.status);
+                return r.blob();
+            }).then(function (b) { return URL.createObjectURL(b); });
+            var esta = portadas;
+            portadas[x.id].then(function (url) {
+                if (esta !== portadas) return URL.revokeObjectURL(url);
+                var i = el('img');
+                i.alt = '';
+                i.onload = function () { caja.textContent = ''; caja.appendChild(i); };
+                i.src = url;
+            }).catch(function (e) {
+                delete esta[x.id];
+                console.debug('Vidazmo', e);
+            });
+        }
+        // Son grandes: solo las que se van viendo
+        if (!window.IntersectionObserver) { pintarla(); return caja; }
+        var o = new IntersectionObserver(function (v) {
+            if (v.some(function (y) { return y.isIntersecting; })) { o.disconnect(); pintarla(); }
+        }, { root: panel, rootMargin: '300px' });
+        o.observe(caja);
+        return caja;
+    }
+
+    function soltarPortadas() {
+        Object.keys(portadas).forEach(function (k) {
+            portadas[k].then(function (url) { URL.revokeObjectURL(url); }).catch(function () { /* no se bajó */ });
+        });
+        portadas = {};
     }
 
     function boton(texto, clase, accion) {
@@ -85,6 +129,7 @@
     function cerrar() {
         if (!panel) return;
         panel.remove();
+        soltarPortadas();
         panel = null;
         window.removeEventListener('popstate', cerrar);
         // Vuelve a valer el de la app, que está en su clase
@@ -149,6 +194,7 @@
             tamano(x.tamano), 'borrado el ' + fecha(x.borrado)
         ].join(' · ')));
         datos.appendChild(el('span', '', 'Se elimina del todo el ' + fecha(x.se_elimina)));
+        fila.appendChild(portada(x));
         fila.appendChild(datos);
         fila.appendChild(restaurar(videos.length > 1 ? 'Restaurar todo' : 'Restaurar', x.id, x.nombre));
         f.appendChild(fila);
@@ -252,7 +298,10 @@
                 localStorage.setItem(clave, '1');
                 permitido = id;
             }).catch(function (e) {
-                if (e.codigo !== 401 && e.codigo !== 403 && localStorage.getItem(clave)) permitido = id;
+                if (e.codigo === 401 || e.codigo === 403) return;
+                if (localStorage.getItem(clave)) { permitido = id; return; }
+                // Puede ser un fallo de un momento: se prueba otra vez, cada vez más espaciado
+                if (intentos++ < 6) setTimeout(function () { mirado = null; comprobar(); }, 5000 * intentos * intentos);
             });
         }).then(poner).catch(function (e) {
             mirado = null;
