@@ -147,7 +147,7 @@ jobs:
           ETIQUETA: ${{ needs.mirar.outputs.etiqueta }}
         run: |
           mv Vidazmo.apk "$ETIQUETA.apk"
-          gh release create "$ETIQUETA" "$ETIQUETA.apk" --prerelease --target "$GITHUB_SHA" \
+          gh release create "$ETIQUETA" "$ETIQUETA.apk" --prerelease \
             --title "Vidazmo $ETIQUETA" \
             --notes "Preliminar, basada en Jellyfin para Android $VERSION. App no oficial. Cuando la pruebes y vaya bien, quita la marca de preliminar."
 
