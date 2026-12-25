@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.6.0.0",
+        "changelog": "Calidad más estable en la tele, mando con calidad y saltar intro, aviso de versión nueva, pase temporal para la tele y reinicio solo desde Tailscale",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.6.0.0.zip",
+        "checksum": "c8dffee6a90e500a20359b1b58960dc0",
+        "timestamp": "2026-12-25T10:44:05Z"
+      },
+      {
         "version": "1.5.0.0",
         "changelog": "Chromecast: la tele baja de calidad sola aunque el vídeo empiece en original, y vuelve al original cuando mejora la conexión. El complemento busca versiones nuevas cada hora.",
         "targetAbi": "12.4.0.0",
