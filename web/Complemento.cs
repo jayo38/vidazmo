@@ -19,6 +19,12 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Servicio de la papelera, visto desde Jellyfin. Por defecto, el propio equipo desde un contenedor de Docker.</summary>
     public string PapeleraUrl { get; set; } = "http://172.17.0.1:9195";
 
+    /// <summary>Que el Chromecast cambie de calidad solo cuando la conexión va justa.</summary>
+    public bool CalidadEnTele { get; set; } = true;
+
+    /// <summary>Dirección del servidor para la tele cuando el móvil está en Tailscale. Vacía: la misma que el móvil.</summary>
+    public string DireccionTele { get; set; } = string.Empty;
+
     /// <summary>Instalar las versiones nuevas y reiniciar Jellyfin cuando nadie lo esté usando.</summary>
     public bool ActualizarSolo { get; set; } = true;
 
@@ -48,6 +54,8 @@ public class Registro : IPluginServiceRegistrator
         serviceCollection.AddTransient<IStartupFilter, Filtro>();
         serviceCollection.AddHostedService<SubtitulosEspanol>();
         serviceCollection.AddHostedService<Actualizacion>();
+        serviceCollection.AddSingleton<Tele>();
+        serviceCollection.AddHostedService(s => s.GetRequiredService<Tele>());
         serviceCollection.AddScoped<IEventConsumer<UserCreatedEventArgs>, SubtitulosEspanol>();
     }
 }

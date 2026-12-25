@@ -59,6 +59,34 @@
         };
     }
 
+    /* La tele no está en Tailscale: si el móvil entra por ahí, se le manda la dirección que diga el servidor */
+    var direccionTele = null;
+    function tele() {
+        var sesion = window.chrome && window.chrome.cast && window.chrome.cast.Session;
+        var a = window.ApiClient;
+        if (!sesion || !a || !a.accessToken() || !/^https?:\/\/(100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|[^/:]+\.ts\.net)/i.test(a.serverAddress())) return;
+        if (direccionTele === null) {
+            direccionTele = '';
+            a.getJSON(a.getUrl('Vidazmo/Tele')).then(function (r) {
+                direccionTele = (r.direccion || '').replace(/\/+$/, '');
+            }).catch(function () { direccionTele = null; });
+        }
+        if (sesion.prototype.vidazmo) return;
+        sesion.prototype.vidazmo = true;
+        var enviar = sesion.prototype.sendMessage;
+        sesion.prototype.sendMessage = function (canal, mensaje) {
+            var todo = [].slice.call(arguments);
+            try {
+                var m = typeof mensaje === 'string' ? JSON.parse(mensaje) : mensaje;
+                if (direccionTele && m.serverAddress) {
+                    m.serverAddress = direccionTele;
+                    todo[1] = typeof mensaje === 'string' ? JSON.stringify(m) : m;
+                }
+            } catch (e) { console.debug('Vidazmo', e); }
+            return enviar.apply(this, todo);
+        };
+    }
+
     try {
         document.addEventListener('DOMContentLoaded', function () {
             nombre();
@@ -71,5 +99,6 @@
         subtitulos();
         // La app define lo suyo después de cargar la página
         cerrarSesion();
+        try { tele(); } catch (e) { console.debug('Vidazmo', e); }
     }, 3000);
 })();

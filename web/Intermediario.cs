@@ -9,7 +9,7 @@ namespace Vidazmo.Web;
 /// <summary>
 /// Cambia al vuelo lo que sirve la web de Jellyfin, sin tocar sus archivos. Si algo falla se envía el original.
 /// </summary>
-public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> logger)
+public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Intermediario> logger)
 {
     private const int MaximoBytes = 20_000_000;
 
@@ -25,6 +25,15 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
 
     [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Portada();
+
+    [GeneratedRegex(@"/Items/[^/]+/PlaybackInfo$", RegexOptions.IgnoreCase)]
+    private static partial Regex Reproducir();
+
+    [GeneratedRegex(@"/Videos/[^/]+/master\.m3u8$", RegexOptions.IgnoreCase)]
+    private static partial Regex Lista();
+
+    [GeneratedRegex(@"/Videos/[^/]+/hls1/[^/]+/\d+\.[a-z0-9]+$", RegexOptions.IgnoreCase)]
+    private static partial Regex Trozo();
 
     // Lo que no se debe cortar con un reinicio
     [GeneratedRegex(@"/(?:Videos|Audio|LiveTv|Vidazmo/Papelera)/|/(?:Download|File)$|/Vidazmo/Papelera$", RegexOptions.IgnoreCase)]
@@ -71,6 +80,19 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
             }
         }
 
+        if (HttpMethods.IsPost(context.Request.Method) && Reproducir().IsMatch(ruta) && Tele.EsTele(context.Request))
+        {
+            await PrepararTele(context).ConfigureAwait(false);
+            return;
+        }
+
+        if (HttpMethods.IsGet(context.Request.Method) && Lista().IsMatch(ruta))
+        {
+            var sesion = context.Request.Query["PlaySessionId"].ToString();
+            await Transformar(context, l => tele.Lista(l, sesion), false).ConfigureAwait(false);
+            return;
+        }
+
         if (!Ocupa().IsMatch(ruta))
         {
             await next(context).ConfigureAwait(false);
@@ -81,11 +103,42 @@ public partial class Intermediario(RequestDelegate next, ILogger<Intermediario> 
         try
         {
             await next(context).ConfigureAwait(false);
+            if (Trozo().IsMatch(ruta) && context.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status206PartialContent)
+            {
+                await tele.Servido(context.Request.Query["PlaySessionId"].ToString()).ConfigureAwait(false);
+            }
         }
         finally
         {
             Actualizacion.Termina();
         }
+    }
+
+    private async Task PrepararTele(HttpContext context)
+    {
+        var fijada = true;
+        using var original = new MemoryStream();
+        await context.Request.Body.CopyToAsync(original, context.RequestAborted).ConfigureAwait(false);
+        var datos = original.ToArray();
+        try
+        {
+            (var cuerpo, fijada) = Tele.Pedido(Encoding.UTF8.GetString(datos));
+            datos = Encoding.UTF8.GetBytes(cuerpo);
+        }
+#pragma warning disable CA1031 // Si no se entiende, se deja como lo ha pedido
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            logger.LogWarning(e, "Vidazmo: petición de la tele sin cambios");
+        }
+
+        using var nuevo = new MemoryStream(datos);
+        context.Request.Body = nuevo;
+        context.Request.ContentLength = datos.Length;
+        await Transformar(
+            context,
+            r => tele.Respuesta(r, fijada),
+            false).ConfigureAwait(false);
     }
 
     internal static string CambiarPortada(string html)
