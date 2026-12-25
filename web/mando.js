@@ -5,7 +5,13 @@
     'use strict';
     var GUARDADA = 'vidazmoTele';
     var SEG = 10000000;
-    var pm, eventos, rutas, servidores;
+    var pm, eventos, rutas;
+    var iniciado = false;
+    // Hasta que la web pase lo suyo (o si no llega a hacerlo), vale la conexión que deja a la vista
+    var servidores = {
+        getApiClient: function () { return window.ApiClient; },
+        currentApiClient: function () { return window.ApiClient; }
+    };
     var cast = null; // reproductor de Chromecast de la web
     var actual = null; // el que se escucha ahora: el Chromecast u otro equipo con Jellyfin
     var estado = null; // lo último que ha contado la tele
@@ -979,10 +985,12 @@
 
     /* ---- Arranque ---- */
     function iniciar(d) {
+        if (iniciado || !d || !d.playbackManager) return;
+        iniciado = true;
         pm = d.playbackManager;
         eventos = d.events;
         rutas = d.appRouter;
-        servidores = d.ServerConnections;
+        servidores = d.ServerConnections || servidores;
         engancharApp();
         engancharReproducir();
 
@@ -1059,4 +1067,27 @@
     }
 
     window.vidazmoMando = function () { return Promise.resolve(Mando); };
+
+    /* Si config.json no llega, la web usa una lista suya en la que no está el mando. La app añade otra lista
+       (NativeShell.getPlugins) que no depende de la conexión: se pone también ahí. Cargarlo dos veces no hace nada */
+    function anadirALaApp(app) {
+        if (!app || !app.getPlugins || app.vidazmoMando) return;
+        var antes = app.getPlugins;
+        app.vidazmoMando = true;
+        app.getPlugins = function () {
+            var lista = antes.apply(this, arguments) || [];
+            return lista.indexOf('vidazmoMando') < 0 ? lista.concat('vidazmoMando') : lista;
+        };
+    }
+    sinRomper(function () {
+        var app = window.NativeShell;
+        anadirALaApp(app);
+        // La app lo define después de esto
+        Object.defineProperty(window, 'NativeShell', {
+            configurable: true,
+            enumerable: true,
+            get: function () { return app; },
+            set: function (nueva) { app = nueva; sinRomper(anadirALaApp)(nueva); }
+        });
+    })();
 })();
