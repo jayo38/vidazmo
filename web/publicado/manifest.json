@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.5.0.0",
+        "changelog": "Chromecast: la tele baja de calidad sola aunque el vídeo empiece en original, y vuelve al original cuando mejora la conexión. El complemento busca versiones nuevas cada hora.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.5.0.0.zip",
+        "checksum": "ad75f7d18d70c82c8db26188f7cb64e6",
+        "timestamp": "2026-12-25T09:41:46Z"
+      },
+      {
         "version": "1.4.0.0",
         "changelog": "Chromecast: reproductor pequeño abajo, mando grande, avisos al conectar, pasar a la tele lo que se está viendo y calidad automática.",
         "targetAbi": "12.4.0.0",

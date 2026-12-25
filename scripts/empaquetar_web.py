@@ -31,7 +31,7 @@ versiones = datos[0]["versions"]
 if any(v["version"] == version for v in versiones):
     sys.exit(f"La versión {version} ya está publicada: sube <Version>")
 with tempfile.TemporaryDirectory() as t:
-    subprocess.run([sys.argv[1], "build", str(R / "web"), "-c", "Release", "-o", t], check=True)
+    subprocess.run([sys.argv[1], "build", str(R / "web"), "-c", "Release", "-p:DebugType=none", "-t:Rebuild", "-o", t], check=True)
     destino = P / f"vidazmo-web_{version}.zip"
     with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(Path(t) / "Vidazmo.Web.dll", "Vidazmo.Web.dll")
