@@ -182,18 +182,92 @@
         else avisar('Conectando con la tele…', { espera: true });
     }
 
-    function fallo() {
-        var c = conexion;
+    function fallo(anterior) {
+        var c = anterior || conexion;
         if (!c) return;
+        c.fallida = true;
         c.fin(false);
         pendiente = null;
         if (c.silencio || !c.ruta) return avisar();
         avisar('No se ha podido conectar con ' + c.nombre, {
-            dibujo: 'error_outline', dura: 9000, boton: 'Reintentar', accion: function () { conectar(c.ruta, false); }
+            dibujo: 'error_outline', dura: 9000, boton: 'Reintentar', accion: function () { conectar(c.ruta, false, c.seguir); }
         });
     }
 
-    function conectar(ruta, silencio) {
+    /* ---- De lo que se está viendo en el móvil a la tele ----
+       Jellyfin espera a conectar para parar el móvil, de una lista manda siempre el primero y, con el reproductor
+       de la app, empieza desde cero. Se hace aquí: el móvil para ya y la tele sigue por el mismo punto. */
+    var ultimoMovil = null;
+
+    function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    function llevarseLoDelMovil() {
+        var local = pm.getCurrentPlayer();
+        if (!local || local.id === 'exoplayer') return llevarseLoUltimo();
+        if (!local.isLocalPlayer) return Promise.resolve(null);
+        var s = pm.getPlayerState(local);
+        var item = s.NowPlayingItem;
+        if (!item || !item.Id) return Promise.resolve(null);
+        var p = s.PlayState || {};
+        pm.pause(local);
+        return pm.getPlaylist(local).then(function (lista) {
+            var sitio = lista.map(function (i) { return i.Id; }).indexOf(item.Id);
+            var seguir = {
+                items: sitio < 0 ? [item] : lista.slice(),
+                serverId: item.ServerId,
+                startIndex: Math.max(sitio, 0),
+                startPositionTicks: Math.floor(p.PositionTicks || 0)
+            };
+            if (p.MediaSourceId) seguir.mediaSourceId = p.MediaSourceId;
+            if (p.AudioStreamIndex != null) seguir.audioStreamIndex = p.AudioStreamIndex;
+            if (p.SubtitleStreamIndex != null) seguir.subtitleStreamIndex = p.SubtitleStreamIndex;
+            return Promise.resolve(pm.stop(local)).then(function () { return seguir; });
+        });
+    }
+
+    /* El reproductor de la app no le cuenta a la web por dónde va, ni si se ha cerrado: se pregunta al servidor */
+    function llevarseLoUltimo() {
+        if (!ultimoMovil) return Promise.resolve(null);
+        var app = window.NativePlayer && window.NativePlayer.isEnabled() ? window.NativePlayer : null;
+        var a = servidores.getApiClient(ultimoMovil.servidor) || servidores.currentApiClient();
+        var yo = a.getCurrentUserId();
+        return Promise.all([a.getJSON(a.getUrl('Sessions')), a.getJSON(a.getUrl('GetUtcTime'))]).then(function (r) {
+            var mias = r[0].filter(function (s) { return s.UserId === yo && (app ? s.DeviceName === a.deviceName() : s.DeviceId === a.deviceId()); });
+            var viendo = app && mias.filter(function (s) { return s.NowPlayingItem && s.NowPlayingItem.MediaType === 'Video'; })[0];
+            if (viendo) {
+                app.stopPlayer();
+                // Al parar, la app apunta el sitio exacto
+                return espera(900).then(function () { return [viendo.NowPlayingItem.Id, viendo.PlayState && viendo.PlayState.PositionTicks]; });
+            }
+            var ahora = Date.parse(r[1].RequestReceptionTime);
+            // Lo normal: se sale del vídeo para buscar el botón. Pasado un rato ya no se quiere seguir con eso
+            var hacePoco = mias.some(function (s) { return ahora - Date.parse(s.LastPlaybackCheckIn) < 120000; });
+            return hacePoco ? [ultimoMovil.id, 0] : null;
+        }).then(function (v) {
+            if (!v) return null;
+            return a.getItem(yo, v[0]).then(function (item) {
+                if (item.MediaType !== 'Video') return null;
+                var punto = item.UserData && item.UserData.PlaybackPositionTicks || v[1];
+                return punto ? { items: [item], serverId: item.ServerId, startPositionTicks: punto } : null;
+            });
+        });
+    }
+
+    function seguirEnTele(c) {
+        c.buscando = true;
+        var turno = pendiente;
+        Promise.resolve().then(llevarseLoDelMovil).then(function (seguir) {
+            c.buscando = false;
+            ultimoMovil = null;
+            // Si mientras tanto se ha elegido otra cosa, manda eso
+            if (!seguir || pendiente !== turno || estado || tituloAbriendo) return;
+            c.seguir = seguir;
+            if (conexion === c || actual) pm.play(seguir);
+            else if (c.fallida) fallo(c);
+        }).catch(function (e) { c.buscando = false; console.debug('Vidazmo', e); });
+    }
+
+    function conectar(ruta, silencio, seguir) {
         pm.getTargets().then(function (destinos) {
             var d = destinos.filter(function (t) { return t.playerName === (cast && cast.name); })[0];
             if (!d) {
@@ -202,7 +276,8 @@
             }
             // Jellyfin pone aquí el nombre antes de saberlo, y su botón de arriba se quedaba en "Google Cast"
             if (ruta) d.deviceName = ruta.name;
-            conectando({ nombre: ruta && ruta.name, ruta: ruta, silencio: silencio, destino: d });
+            var c = conectando({ nombre: ruta && ruta.name, ruta: ruta, silencio: silencio, destino: d, seguir: seguir });
+            if (seguir) pm.play(seguir); else if (!silencio) seguirEnTele(c);
             pm.trySetActivePlayer(d.playerName, d);
         }).catch(function (e) { console.debug('Vidazmo', e); });
     }
@@ -398,7 +473,7 @@
         OIR.forEach(function (n) { eventos.on(nuevo, n, alAvanzar); });
         eventos.on(nuevo, 'playbackstop', alParar);
         if (nuevo.getPlayerState) anotar(nuevo.getPlayerState());
-        if (!estado) avisar('Conectado a ' + nombreTele() + '. Elige qué ver', { dura: 6000 });
+        if (!estado && !conexion) avisar('Conectado a ' + nombreTele() + '. Elige qué ver', { dura: 6000 });
     });
 
     /* La web saluda a la tele al conectar y al empezar cada vídeo, y la tele contesta "parado" aunque siga
@@ -443,6 +518,12 @@
     }
 
     /* ---- Reproducir: nunca en el móvil si se está conectando con la tele ---- */
+    function apuntarMovil(o) {
+        var n = o.startIndex || 0;
+        var item = o.items && o.items[n];
+        ultimoMovil = { id: item ? item.Id : (o.ids || [])[n], servidor: item ? item.ServerId : o.serverId };
+    }
+
     function engancharReproducir() {
         ['play', 'shuffle', 'instantMix'].forEach(function (nombre) {
             var antes = pm[nombre];
@@ -451,11 +532,12 @@
                 var datos = arguments;
                 function ya() {
                     if (actual && nombre === 'play') abriendo(datos[0]);
+                    if (!actual && nombre === 'play') apuntarMovil(datos[0] || {});
                     return antes.apply(esto, datos);
                 }
                 if (!conexion || conexion.silencio) return ya();
                 var turno = pendiente = {};
-                avisar('Conectando con ' + (conexion.nombre || 'la tele') + '… Empezará allí', { espera: true });
+                avisar('Conectando con ' + (conexion.nombre || 'la tele') + '… ' + (datos[0] && datos[0] === conexion.seguir ? 'Seguirá allí' : 'Empezará allí'), { espera: true });
                 return conexion.promesa.then(function () {
                     // Si se ha tocado otra cosa mientras tanto, manda la última
                     if (pendiente !== turno) return;
@@ -718,6 +800,12 @@
             var c = conexion;
             if (!c) return;
             if (c.ruta) ultimaRuta = c.ruta;
+            var local = pm.getCurrentPlayer();
+            if (c.destino && local && local.isLocalPlayer) {
+                // Sin esto, Jellyfin haría además su propio traspaso
+                pm.endPlayerUpdates(local);
+                pm._currentPlayer = null;
+            }
             var s = sesionCast();
             if (c.destino && s && s.receiver && s.receiver.friendlyName) c.destino.deviceName = s.receiver.friendlyName;
             // La web cambia de reproductor justo después de este aviso
@@ -728,7 +816,7 @@
         alCambiarReproductor();
 
         function avisoConectado(c) {
-            if (c.silencio || pendiente || estado || tituloAbriendo) return;
+            if (c.silencio || c.buscando || pendiente || estado || tituloAbriendo) return;
             avisar('Conectado a ' + nombreTele() + '. Elige qué ver', { dura: 6000 });
         }
 
