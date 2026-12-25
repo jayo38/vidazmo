@@ -25,6 +25,9 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Dirección del servidor para la tele cuando el móvil está en Tailscale. Vacía: la misma que el móvil.</summary>
     public string DireccionTele { get; set; } = string.Empty;
 
+    /// <summary>Código que da Google al registrar nuestro reproductor para la tele. Vacío: se usa el de Jellyfin.</summary>
+    public string ReceptorTele { get; set; } = string.Empty;
+
     /// <summary>Instalar las versiones nuevas y reiniciar Jellyfin cuando nadie lo esté usando.</summary>
     public bool ActualizarSolo { get; set; } = true;
 

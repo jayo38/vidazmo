@@ -553,6 +553,8 @@
             try {
                 var m = typeof mensaje === 'string' ? JSON.parse(mensaje) : mensaje;
                 oido = Date.now();
+                // Nuestro reproductor de la tele dice qué calidad tiene puesta: puede haberse elegido allí
+                if (m.data && typeof m.data.VidazmoCalidad === 'number') calidad = m.data.VidazmoCalidad;
                 if (m.type === 'playbackstop') {
                     if (Date.now() - saludo < 5000) {
                         m.type = 'playbackprogress';

@@ -25,6 +25,14 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js|actualizar\.js)$", RegexOptions.IgnoreCase)]
     private static partial Regex Propio();
 
+    // La página que abre el Chromecast
+    [GeneratedRegex(@"/Vidazmo/Receptor/([a-z0-9_.-]+)$", RegexOptions.IgnoreCase)]
+    private static partial Regex Receptor();
+
+    // El código que da Google: ocho cifras y letras
+    [GeneratedRegex("^[0-9A-F]{8}$")]
+    private static partial Regex Codigo();
+
     [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Portada();
 
@@ -91,6 +99,11 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             var nombre = propio.Success ? propio.Groups[1].Value.ToLowerInvariant()
                 : imagen.Success ? $"{imagen.Groups[1].Value}.{imagen.Groups[2].Value}".ToLowerInvariant()
                 : null;
+            if (Receptor().Match(ruta) is { Success: true } receptor)
+            {
+                nombre = receptor.Groups[1].Value.Equals("logo.png", StringComparison.OrdinalIgnoreCase) ? "banner-light.png" : "receptor/" + receptor.Groups[1].Value;
+            }
+
             if (nombre is not null && Archivos.TryGetValue(nombre, out var datos))
             {
                 await EnviarArchivo(context, nombre, datos).ConfigureAwait(false);
@@ -211,7 +224,9 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             return html;
         }
 
-        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script><script src=\"actualizar.js?v={Version}\"></script>"
+        // Va delante: vidazmo.js lo mira nada más cargar
+        var extra = (Complemento.Instancia?.Configuration.ReceptorTele is { } codigo && Codigo().IsMatch(codigo) ? $"<script>window.vidazmoReceptor='{codigo}'</script>" : string.Empty)
+            + $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script><script src=\"actualizar.js?v={Version}\"></script>"
             // Si el mando no llega, la web sigue cargando los demás complementos
             + "<script>window.vidazmoMando=window.vidazmoMando||function(){return Promise.resolve(function(){this.id=this.name=this.type='vidazmo-mando'})}</script>";
         return html.Insert(fin, extra)
@@ -246,10 +261,12 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             ".js" => "text/javascript; charset=utf-8",
             ".css" => "text/css; charset=utf-8",
             ".ico" => "image/x-icon",
+            ".svg" => "image/svg+xml",
+            ".html" => "text/html; charset=utf-8",
             _ => "image/png"
         };
         respuesta.ContentLength = datos.Length;
-        respuesta.Headers.CacheControl = "public, max-age=86400";
+        respuesta.Headers.CacheControl = nombre.EndsWith(".html", StringComparison.Ordinal) ? "no-cache" : "public, max-age=86400";
         if (HttpMethods.IsGet(context.Request.Method))
         {
             await respuesta.Body.WriteAsync(datos, context.RequestAborted).ConfigureAwait(false);
@@ -316,7 +333,10 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             using var s = a.GetManifestResourceStream(n)!;
             using var m = new MemoryStream();
             s.CopyTo(m);
-            return m.ToArray();
-        });
+            // La página de la tele pide sus archivos con la versión, para no quedarse con los de antes
+            return n == "receptor/index.html"
+                ? Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(m.ToArray()).Replace("{version}", a.GetName().Version!.ToString(), StringComparison.Ordinal))
+                : m.ToArray();
+        }, StringComparer.OrdinalIgnoreCase);
     }
 }

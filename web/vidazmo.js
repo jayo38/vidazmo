@@ -87,6 +87,27 @@
         };
     }
 
+    /* Con nuestro reproductor registrado en Google, la tele abre ese en vez del de Jellyfin */
+    function receptor() {
+        var c = window.chrome && window.chrome.cast;
+        if (!window.vidazmoReceptor || !c || !c.SessionRequest) return false;
+        if (c.SessionRequest.vidazmo) return true;
+        var antes = c.SessionRequest;
+        var nuevo = function (id) {
+            var todo = [].slice.call(arguments);
+            todo[0] = window.vidazmoReceptor;
+            return new (Function.prototype.bind.apply(antes, [null].concat(todo)))();
+        };
+        nuevo.prototype = antes.prototype;
+        nuevo.vidazmo = true;
+        c.SessionRequest = nuevo;
+        return true;
+    }
+    if (window.vidazmoReceptor) {
+        var mirar = setInterval(function () { if (receptor()) clearInterval(mirar); }, 50);
+        document.addEventListener('chromecastloaded', function () { receptor(); });
+    }
+
     try {
         document.addEventListener('DOMContentLoaded', function () {
             nombre();

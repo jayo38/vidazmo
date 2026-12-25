@@ -47,6 +47,10 @@ public sealed partial class Pases(ILibraryManager biblioteca)
     [GeneratedRegex("^/(?:Items|Songs|Albums|Artists|Playlists)/(?<id>[0-9a-f-]{32,36})/InstantMix$", RegexOptions.IgnoreCase)]
     private static partial Regex Mezcla();
 
+    // Dónde están la intro y los créditos
+    [GeneratedRegex("^/MediaSegments/(?<id>[0-9a-f-]{32,36})$", RegexOptions.IgnoreCase)]
+    private static partial Regex Trozos();
+
     [GeneratedRegex("^/Sessions/Playing(?<que>/Progress|/Stopped|/Ping)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Aviso();
 
@@ -103,7 +107,7 @@ public sealed partial class Pases(ILibraryManager biblioteca)
         var leer = HttpMethods.IsGet(pedido.Method) || HttpMethods.IsHead(pedido.Method);
         if (leer)
         {
-            return Vale(pase, Ficha().Match(ruta)) || Vale(pase, Imagen().Match(ruta)) || Vale(pase, Mezcla().Match(ruta))
+            return Vale(pase, Ficha().Match(ruta)) || Vale(pase, Imagen().Match(ruta)) || Vale(pase, Mezcla().Match(ruta)) || Vale(pase, Trozos().Match(ruta))
                 || (Capitulos().Match(ruta) is { Success: true } c && Guid.TryParse(c.Groups["id"].Value, out var serie) && pase.Series.ContainsKey(serie))
                 || Es(ruta, "/Playback/BitrateTest") || Es(ruta, "/Users/Me") || (Es(ruta, "/Items") && Busqueda(pase, pedido.Query));
         }

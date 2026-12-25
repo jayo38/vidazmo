@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8" />
+        <title>Vidazmo</title>
+        <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+        <!-- oficial.js y oficial.css son el receptor de Jellyfin sin cambios (ver LEEME.md). tele.js va antes: escucha lo que se dicen -->
+        <script src="tele.js?v={version}"></script>
+        <script type="module" src="oficial.js?v={version}"></script>
+        <link rel="stylesheet" href="oficial.css?v={version}" />
+        <link rel="stylesheet" href="tele.css?v={version}" />
+    </head>
+    <body>
+        <div id="waiting-container-backdrop"></div>
+        <div id="waiting-container">
+            <div class="waitingContent"><img class="logo" src="logo.png" /> Elige en el móvil qué ver</div>
+            <div id="waiting-description" class="waitingDescription"></div>
+        </div>
+        <cast-media-player id="video-player" crossorigin="anonymous" preload="auto"></cast-media-player>
+        <div class="detailContent">
+            <div class="detailImage">
+                <div id="played-indicator-ok" class="playedIndicator"><img src="check-aiAEg55s.svg" /></div>
+                <div id="played-indicator-value" class="playedIndicator d-none"></div>
+                <div class="detailImageProgressContainer"><progress class="itemProgressBar" max="100"></progress></div>
+            </div>
+            <div class="detailInfo">
+                <p class="displayNameContainer"><span class="displayName"></span><span id="miscInfo"></span></p>
+                <div class="detailRating">
+                    <div id="star-rating" class="starRating"></div>
+                    <div id="star-rating-value" class="starRatingValue"></div>
+                    <div id="critic-rating" class="rottentomatoesicon"></div>
+                    <div id="critic-rating-value" class="criticRating"></div>
+                </div>
+                <p class="genres"></p>
+                <p class="overview"></p>
+            </div>
+        </div>
+        <div class="detailLogo"></div>
+    </body>
+</html>

@@ -1,0 +1,38 @@
+/* Sin nada moderno: hay teles con navegadores viejos. Las medidas van con el ancho de la pantalla */
+#vt { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 100; font-family: Figtree, Roboto, Arial, sans-serif; font-size: 1.45vw; font-weight: 400; color: #fff; pointer-events: none; }
+#vt * { box-sizing: border-box; }
+#vt-capa { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; transition: opacity .2s; background: linear-gradient(to bottom, rgba(0,0,0,.75), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 55%, rgba(0,0,0,.9)); }
+#vt.visible #vt-capa { opacity: 1; }
+#vt.visible #vt-capa, #vt-saltar { pointer-events: auto; }
+#vt-arriba { position: absolute; left: 5%; right: 5%; top: 6%; }
+#vt-titulo { font-size: 2.6vw; font-weight: 700; }
+#vt-detalle { margin-top: .3em; opacity: .8; }
+#vt-abajo { position: absolute; left: 5%; right: 5%; bottom: 6%; }
+#vt-barra { position: relative; padding: .9em 0; cursor: pointer; }
+#vt-riel { position: relative; height: .35em; border-radius: .2em; background: rgba(255,255,255,.35); }
+#vt-lleno { width: 0; height: 100%; border-radius: .2em; background: #00a4dc; }
+#vt-bola { position: absolute; top: 50%; left: 0; width: 1em; height: 1em; margin: -.5em 0 0 -.5em; border-radius: 50%; background: #00a4dc; }
+#vt-barra.foco #vt-riel { height: .6em; margin: -.125em 0; }
+#vt-barra.foco #vt-bola { width: 1.7em; height: 1.7em; margin: -.85em 0 0 -.85em; background: #fff; box-shadow: 0 0 0 .2em #00a4dc; }
+#vt-tiempos { display: flex; justify-content: space-between; margin-bottom: 1em; opacity: .9; }
+#vt-tiempos.buscando { font-size: 1.9vw; opacity: 1; }
+#vt-botones { white-space: nowrap; }
+.vt-b { display: inline-block; padding: .6em 1em; margin-right: .6em; border-radius: .4em; background: rgba(255,255,255,.16); cursor: pointer; vertical-align: top; }
+.vt-b svg { width: 1.5em; height: 1.5em; vertical-align: middle; fill: currentColor; }
+.vt-b svg + span { margin-left: .5em; }
+.vt-b span { vertical-align: middle; }
+.vt-b.foco, .vt-op.foco { background: #fff; color: #000; }
+#vt-saltar { display: none; position: absolute; right: 5%; bottom: 27%; margin: 0; background: rgba(20,20,20,.85); border: .12em solid #fff; }
+#vt-saltar.foco { background: #fff; }
+#vt-menu { display: none; position: absolute; right: 5%; bottom: 25%; min-width: 22em; max-width: 45%; max-height: 62%; overflow: hidden; padding: 1em; border-radius: .6em; background: rgba(24,24,24,.97); }
+#vt-menu h2 { margin: 0 0 .6em .6em; font-size: 1.7vw; }
+.vt-op { position: relative; padding: .55em 1em .55em 2.4em; border-radius: .3em; cursor: pointer; }
+.vt-op.puesta:before { content: '\2713'; position: absolute; left: .9em; }
+.vt-op small { display: block; font-size: 1.1vw; opacity: .7; }
+#vt.menu #vt-saltar { visibility: hidden; }
+#vt.menu #vt-menu { display: block; }
+/* Controles táctiles de Google: hacen falta para que lleguen las teclas, pero los botones son los nuestros */
+touch-controls { display: none !important; }
+#waiting-container .logo { width: auto; height: 4vw; }
+body { --playback-logo-image: url(logo.png); }
+cast-media-player { --watermark-image: none; }

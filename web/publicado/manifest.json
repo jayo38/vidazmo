@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.7.0.0",
+        "changelog": "Reproductor propio para la tele con botones para la cruceta (apagado hasta registrarlo en Google) y la calidad elegida en la tele se ve en el móvil",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.7.0.0.zip",
+        "checksum": "ba3f0bf30fff5531c259b23819eceb32",
+        "timestamp": "2026-12-25T12:03:18Z"
+      },
+      {
         "version": "1.6.0.0",
         "changelog": "Calidad más estable en la tele, mando con calidad y saltar intro, aviso de versión nueva, pase temporal para la tele y reinicio solo desde Tailscale",
         "targetAbi": "12.4.0.0",
