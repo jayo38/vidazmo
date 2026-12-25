@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.7.1.0",
+        "changelog": "Arreglado: a veces la tele no hacía caso al cambiar el audio o la calidad",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.7.1.0.zip",
+        "checksum": "f67fd1209b90cb25b022128c6bd2f9aa",
+        "timestamp": "2026-12-25T12:19:59Z"
+      },
+      {
         "version": "1.7.0.0",
         "changelog": "Reproductor propio para la tele con botones para la cruceta (apagado hasta registrarlo en Google) y la calidad elegida en la tele se ve en el móvil",
         "targetAbi": "12.4.0.0",

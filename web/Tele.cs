@@ -85,6 +85,14 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     public static (string Cuerpo, long? Medido) Pedido(string cuerpo)
     {
         var raiz = JsonNode.Parse(cuerpo)!.AsObject();
+        // El receptor de Jellyfin manda a veces la posición con decimales (325607060.00000006) y el servidor la rechaza:
+        // el cambio de audio o de calidad no hacía nada
+        if (raiz["StartTimeTicks"] is JsonValue inicio && !inicio.TryGetValue<long>(out _) && inicio.TryGetValue<double>(out var posicion)
+            && posicion is >= 0 and < 1e17)
+        {
+            raiz["StartTimeTicks"] = (long)Math.Round(posicion);
+        }
+
         var medido = Numero(raiz, "MaxStreamingBitrate");
         // Lo que se elige en los ajustes es redondo; lo medido, no
         var fijada = medido is null || medido % 1000 == 0;
