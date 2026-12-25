@@ -518,13 +518,20 @@
             if (g.pase && !ids.length && m.command !== 'Identify' && Date.now() - g.visto < 600000) return Promise.resolve(g.pase);
             if (!nuevo && estado && estado.NowPlayingItem) ids.push(estado.NowPlayingItem.Id);
             var a = servidores.getApiClient(m.serverId) || servidores.currentApiClient();
-            return a.ajax({
+            var pedido = a.ajax({
                 type: 'POST', url: a.getUrl('Vidazmo/Tele/Pase'), contentType: 'application/json', dataType: 'json',
                 data: JSON.stringify({ Ids: ids, Anterior: g.pase || null, Sumar: !nuevo })
             }).then(function (r) {
                 localStorage.setItem('vidazmo-pase', JSON.stringify({ pase: r.pase, sesion: sesion, servidor: m.serverId, usuario: m.userId, visto: Date.now() }));
                 return r.pase;
             });
+            // Con el móvil sin conexión se puede seguir mandando en la tele: vale el que ya tenía
+            return Promise.race([pedido, new Promise(function (_, mal) { setTimeout(function () { mal(new Error('sin respuesta')); }, 8000); })])
+                .catch(function (e) {
+                    if (nuevo || ANADEN.test(m.command)) throw e;
+                    if (g.pase || m.command === 'Stop') return g.pase || 'sin-pase';
+                    throw e;
+                });
         }
         c.sendMessageInternal = function (m) {
             var esto = this;

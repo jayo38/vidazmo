@@ -1,3 +1,4 @@
+using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -53,9 +54,36 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     [GeneratedRegex(@"/Videos/[^/]+/[^/]+/Subtitles/\d+/(?:\d+/)?Stream\.js$", RegexOptions.IgnoreCase)]
     private static partial Regex Subtitulo();
 
+    [GeneratedRegex(@"/System/+Restart/*$", RegexOptions.IgnoreCase)]
+    private static partial Regex Reinicio();
+
+    // Solo IPv4: por la IPv6 de Tailscale, Jellyfin lo daría por red de casa y no pediría contraseña
+    private static readonly IPNetwork Tailscale = IPNetwork.Parse("100.64.0.0/10");
+
+    /// <summary>
+    /// Jellyfin deja reiniciar sin contraseña desde la red de casa. Aquí, solo desde Tailscale, y además sigue
+    /// haciendo falta ser administrador. Se mira quién conecta de verdad, no lo que diga una cabecera.
+    /// </summary>
+    internal static bool PorTailscale(IPAddress? ip)
+    {
+        if (ip is { IsIPv4MappedToIPv6: true })
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        return ip is not null && Tailscale.Contains(ip);
+    }
+
     public async Task InvokeAsync(HttpContext context)
     {
         var ruta = context.Request.Path.Value ?? string.Empty;
+        if (Reinicio().IsMatch(ruta) && !PorTailscale(context.Connection.RemoteIpAddress))
+        {
+            logger.LogWarning("Vidazmo: solo se puede reiniciar desde Tailscale");
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
         if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
         {
             var propio = Propio().Match(ruta);
