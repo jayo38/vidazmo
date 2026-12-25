@@ -91,6 +91,12 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             return;
         }
 
+        if (HttpMethods.IsGet(context.Request.Method) && ruta.EndsWith("/Playback/BitrateTest", StringComparison.OrdinalIgnoreCase) && Tele.EsTele(context.Request))
+        {
+            await tele.Medir(context.Request, () => next(context)).ConfigureAwait(false);
+            return;
+        }
+
         if (HttpMethods.IsGet(context.Request.Method) && Lista().IsMatch(ruta))
         {
             var sesion = context.Request.Query["PlaySessionId"].ToString();
@@ -114,6 +120,12 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             }
 
             var sesion = context.Request.Query["PlaySessionId"].ToString();
+            if (!tele.Cabe(sesion))
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
             if (ruta.EndsWith("/-1.mp4", StringComparison.OrdinalIgnoreCase))
             {
                 await tele.EsperarTrozo(sesion, context.RequestAborted).ConfigureAwait(false);
@@ -139,13 +151,13 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
 
     private async Task PrepararTele(HttpContext context)
     {
-        var fijada = true;
+        long? medido = null;
         using var original = new MemoryStream();
         await context.Request.Body.CopyToAsync(original, context.RequestAborted).ConfigureAwait(false);
         var datos = original.ToArray();
         try
         {
-            (var cuerpo, fijada) = Tele.Pedido(Encoding.UTF8.GetString(datos));
+            (var cuerpo, medido) = Tele.Pedido(Encoding.UTF8.GetString(datos));
             datos = Encoding.UTF8.GetBytes(cuerpo);
         }
 #pragma warning disable CA1031 // Si no se entiende, se deja como lo ha pedido
@@ -160,7 +172,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
         context.Request.ContentLength = datos.Length;
         await Transformar(
             context,
-            r => tele.Respuesta(r, fijada),
+            r => tele.Respuesta(r, tele.Real(context.Request, medido)),
             false).ConfigureAwait(false);
     }
 

@@ -2,9 +2,15 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Common.Plugins;
+using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
 using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.Configuration;
+using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Session;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -15,15 +21,23 @@ using Microsoft.Extensions.Logging;
 namespace Vidazmo.Web;
 
 /// <summary>
-/// Calidad automática en el Chromecast. Con conexión de sobra, la tele recibe la imagen original, como siempre.
-/// Si va justa, el servidor convierte y se le ofrecen varias calidades: su reproductor cambia solo entre ellas.
+/// Calidad automática en el Chromecast. Se le ofrecen a la vez la imagen original y varias convertidas, y su reproductor
+/// cambia solo entre ellas, sin pararse y aunque el móvil esté apagado. Solo se convierte la que pide.
 /// </summary>
-public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesiones, ILogger<Tele> logger) : IHostedService
+public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesiones, IServerConfigurationManager ajustes, IPluginManager complementos, ILogger<Tele> logger) : IHostedService
 {
     private const int Audio = 200_000;
     private const int MaximoConvertido = 20_000_000;
     private const double Separacion = 0.75;
     private const int TrozosParaCambiar = 3;
+
+    // La tele supone 10 Mb/s hasta que mide; por encima de esto empezaría en una convertida aun con buena conexión
+    private const int MaximoAlEmpezar = 9_300_000;
+
+    // Pudiendo bajar sobre la marcha basta con algo de holgura, y la tele ya descuenta un 20 % al medir
+    private const double MargenAlEmpezar = 1.15;
+
+    private static readonly Guid Tope = Guid.Parse("b7d0c1e4-5a3f-4c58-9e0b-2f6d8a417c33");
 
     private static readonly int[] Escalones = [10_000_000, 6_000_000, 4_000_000, 2_500_000, 1_500_000, 700_000];
 
@@ -35,7 +49,12 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         "AudioBitDepthNotSupported", "AudioBitrateNotSupported", "UnknownAudioStreamInfo", "SubtitleCodecNotSupported"
     };
 
+    // Con estos, la tele puede con el original y lo que falta es conexión
+    private static readonly HashSet<string> PorConexion = new(StringComparer.OrdinalIgnoreCase) { "ContainerBitrateExceedsLimit", "VideoBitrateNotSupported" };
+
     private readonly ConcurrentDictionary<string, Emision> _emisiones = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly ConcurrentDictionary<string, Medicion> _mediciones = new(StringComparer.Ordinal);
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -55,8 +74,43 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         => Complemento.Instancia?.Configuration.CalidadEnTele == true
             && pedido.Headers.Authorization.ToString().Contains("Client=\"Chromecast\"", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>La tele cuenta lo que ha medido. Se deja margen: el original solo si cabe dos veces.</summary>
-    public static (string Cuerpo, bool Fijada) Pedido(string cuerpo)
+    /// <summary>
+    /// La tele mide la conexión al conectar y otra vez al empezar. Si coinciden, cada una solo ve la mitad: se apunta
+    /// para tenerlo en cuenta.
+    /// </summary>
+    public async Task Medir(HttpRequest pedido, Func<Task> seguir)
+    {
+        foreach (var vieja in _mediciones.Where(m => m.Value.Visto < DateTime.UtcNow.AddHours(-1)).ToList())
+        {
+            _mediciones.TryRemove(vieja);
+        }
+
+        var medicion = _mediciones.GetOrAdd(pedido.Headers.Authorization.ToString(), _ => new Medicion());
+        lock (medicion)
+        {
+            medicion.Visto = DateTime.UtcNow;
+            medicion.Coinciden = ++medicion.Ahora > 1;
+        }
+
+        try
+        {
+            await seguir().ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (medicion)
+            {
+                medicion.Ahora--;
+            }
+        }
+    }
+
+    /// <summary>Lo que da de verdad la conexión, según lo que ha contado la tele.</summary>
+    public long? Real(HttpRequest pedido, long? medido)
+        => _mediciones.TryGetValue(pedido.Headers.Authorization.ToString(), out var medicion) && medicion.Coinciden ? medido * 2 : medido;
+
+    /// <summary>La tele cuenta lo que ha medido (null si la calidad se ha elegido a mano). Se deja margen: el original solo si cabe dos veces.</summary>
+    public static (string Cuerpo, long? Medido) Pedido(string cuerpo)
     {
         var raiz = JsonNode.Parse(cuerpo)!.AsObject();
         var medido = Numero(raiz, "MaxStreamingBitrate");
@@ -72,12 +126,13 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
             }
         }
 
-        return (raiz.ToJsonString(), fijada);
+        return (raiz.ToJsonString(), fijada ? null : medido);
     }
 
     /// <summary>Apunta lo que va a ver la tele, si hay que convertir la imagen, y devuelve la respuesta para ella.</summary>
-    public string Respuesta(string cuerpo, bool fijada)
+    public string Respuesta(string cuerpo, long? medido)
     {
+        var fijada = medido is null;
         var raiz = JsonNode.Parse(cuerpo);
         var sesion = (string?)raiz?["PlaySessionId"];
         if (sesion is null || raiz!["MediaSources"] is not JsonArray { Count: > 0 } fuentes || fuentes[0] is not JsonObject fuente
@@ -90,13 +145,40 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         var datos = QueryHelpers.ParseQuery(url[url.IndexOf('?', StringComparison.Ordinal)..]);
         var motivos = datos.GetValueOrDefault("TranscodeReasons").ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var pegados = string.Equals(datos.GetValueOrDefault("SubtitleMethod"), "Encode", StringComparison.OrdinalIgnoreCase);
-        if (!int.TryParse(datos.GetValueOrDefault("VideoBitrate"), CultureInfo.InvariantCulture, out var pedido)
-            || (!pegados && motivos.All(SinConvertir.Contains)))
+        if (!int.TryParse(datos.GetValueOrDefault("VideoBitrate"), CultureInfo.InvariantCulture, out var pedido))
         {
             return cuerpo;
         }
 
+        var dispositivo = datos.GetValueOrDefault("DeviceId").ToString();
         var video = (fuente["MediaStreams"] as JsonArray)?.FirstOrDefault(s => (string?)s?["Type"] == "Video") as JsonObject;
+        var descartado = motivos.Any(PorConexion.Contains);
+        if (!pegados && motivos.All(m => SinConvertir.Contains(m) || PorConexion.Contains(m)))
+        {
+            // Con la calidad elegida a mano no se toca
+            if (!fijada && video is not null && Mezclable(video, datos.GetValueOrDefault("SegmentContainer").ToString()) is { } codec
+                && (Numero(video, "BitRate") ?? Numero(fuente, "Bitrate")) is > 0 and < int.MaxValue / 2 and { } imagen)
+            {
+                int[] todas = [(int)imagen, .. Escalones.Where(e => e <= imagen * Separacion)];
+                if (descartado && todas.Length > 1)
+                {
+                    // Jellyfin ya había descartado el original por la conexión: se le deja copiarlo
+                    datos["VideoCodec"] = codec;
+                    datos["VideoBitrate"] = (imagen * 2).ToString(CultureInfo.InvariantCulture);
+                    datos["TranscodeReasons"] = "ContainerNotSupported";
+                    fuente["TranscodingUrl"] = QueryHelpers.AddQueryString(url[..url.IndexOf('?', StringComparison.Ordinal)], datos);
+                }
+
+                Apuntar(sesion, dispositivo, todas, codec, medido < imagen * MargenAlEmpezar);
+                return descartado && todas.Length > 1 ? raiz.ToJsonString() : cuerpo;
+            }
+
+            if (!descartado)
+            {
+                return cuerpo;
+            }
+        }
+
         var original = (video is null ? null : Numero(video, "BitRate")) ?? Numero(fuente, "Bitrate") ?? pedido;
         var tope = fijada ? pedido : (int)Math.Max(pedido, Math.Min(original, MaximoConvertido));
         // Anunciar más de lo que tiene el original solo confunde a la tele. Los códecs modernos ocupan la mitad
@@ -107,14 +189,7 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
             return cuerpo;
         }
 
-        var dispositivo = datos.GetValueOrDefault("DeviceId").ToString();
-        foreach (var vieja in _emisiones.Where(e => e.Value.Dispositivo == dispositivo || e.Value.Visto < DateTime.UtcNow.AddHours(-12)).ToList())
-        {
-            Olvidar(vieja.Key);
-        }
-
-        _emisiones[sesion] = new Emision(dispositivo, calidades);
-        logger.LogInformation("Vidazmo: la tele puede elegir entre {Numero} calidades, hasta {Tope} b/s", calidades.Length, tope);
+        Apuntar(sesion, dispositivo, calidades, null, false);
 
         // Tienen que ser trozos mp4: con ts, el reproductor de la tele (Shaka 4.15) da por distintas las calidades que aún
         // no ha abierto y se queda siempre en la primera. H.264 con AAC lo admiten todas
@@ -127,6 +202,63 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         fuente["TranscodingUrl"] = QueryHelpers.AddQueryString(ruta, datos);
         fuente["TranscodingContainer"] = "mp4";
         return raiz.ToJsonString();
+    }
+
+    /// <summary>
+    /// El códec con el que convertir para poder alternar con el original, o null si no se puede. Tiene que ser el mismo:
+    /// la tele no mezcla códecs. Tampoco HDR con imagen convertida, que no lo sería.
+    /// </summary>
+    private string? Mezclable(JsonObject video, string envase)
+    {
+        var codec = (string?)video["Codec"];
+        if (!envase.Equals("mp4", StringComparison.OrdinalIgnoreCase) || (string?)video["VideoRange"] != "SDR")
+        {
+            return null;
+        }
+
+        var opciones = ajustes.GetConfiguration<EncodingOptions>("encoding");
+        return codec == "h264" || (codec == "hevc" && opciones.AllowHevcEncoding && opciones.HardwareAccelerationType != HardwareAccelerationType.none)
+            ? codec
+            : null;
+    }
+
+    private void Apuntar(string sesion, string dispositivo, int[] calidades, string? codec, bool justa)
+    {
+        foreach (var vieja in _emisiones.Where(e => e.Value.Dispositivo == dispositivo || e.Value.Visto < DateTime.UtcNow.AddHours(-12)).ToList())
+        {
+            Olvidar(vieja.Key);
+        }
+
+        if (calidades.Length > 1)
+        {
+            _emisiones[sesion] = new Emision(dispositivo, calidades, codec) { Justa = justa };
+            logger.LogInformation("Vidazmo: la tele puede elegir entre {Numero} calidades, hasta {Tope} b/s{Original}", calidades.Length, calidades[0], codec is null ? string.Empty : " (original)");
+        }
+    }
+
+    /// <summary>
+    /// Falso si la tele está con el original y ya hay demasiadas conversiones. Con el error, su reproductor aparta esa
+    /// calidad medio minuto y sigue con las demás. El límite lo pone el complemento Tope, si está.
+    /// </summary>
+    public bool Cabe(string sesion)
+    {
+        if (Buscar(sesion) is not var (_, emision, numero) || emision.Codec is null || numero == 0 || emision.Actual > 0
+            || complementos.GetPlugin(Tope)?.Instance is not IHasPluginConfiguration { Configuration: { } configuracion }
+            || configuracion.GetType().GetProperty("Conversiones")?.GetValue(configuracion) is not int limite)
+        {
+            return true;
+        }
+
+        var otras = sesiones.Sessions
+            .Where(s => s.DeviceId != emision.Dispositivo && s.NowPlayingItem is not null && s.TranscodingInfo is { IsVideoDirect: false })
+            .Select(s => s.DeviceId).Distinct().Count();
+        if (otras < limite)
+        {
+            return true;
+        }
+
+        logger.LogInformation("Vidazmo: hay {Otras} conversiones; la tele sigue con el original", otras);
+        return false;
     }
 
     /// <summary>De una sola calidad a varias. Lo demás de la lista (subtítulos, miniaturas) se queda igual.</summary>
@@ -150,7 +282,20 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         var salida = new StringBuilder().AppendJoin('\n', lineas[..i]).Append('\n');
         for (var n = 0; n < emision.Calidades.Length; n++)
         {
-            var ancho = (emision.Calidades[n] + Audio).ToString(CultureInfo.InvariantCulture);
+            var ancho = (n == 0 && emision.Codec is not null ? Anunciado(emision) : emision.Calidades[n] + Audio).ToString(CultureInfo.InvariantCulture);
+            if (n == 0 && emision.Codec is not null)
+            {
+                salida.Append(CultureInfo.InvariantCulture, $"#EXT-X-STREAM-INF:BANDWIDTH={ancho},AVERAGE-BANDWIDTH={ancho}")
+                    .Append(ficha.Length > 0 ? "," + ficha : string.Empty).Append('\n')
+                    .Append(lineas[i + 1]).Append('\n');
+                continue;
+            }
+
+            if (emision.Codec is not null)
+            {
+                consulta["VideoCodec"] = emision.Codec;
+            }
+
             consulta["VideoBitrate"] = emision.Calidades[n].ToString(CultureInfo.InvariantCulture);
             // Cada calidad es una conversión aparte: el servidor la distingue por la sesión
             consulta["PlaySessionId"] = Nombre(sesion, n);
@@ -224,6 +369,7 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         }
 
         emision.Visto = DateTime.UtcNow;
+        Contar(emision, numero);
         lock (emision)
         {
             if (emision.Actual != numero)
@@ -240,6 +386,35 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         }
 
         await Parar(principal, emision, numero).ConfigureAwait(false);
+        Contar(emision, numero);
+    }
+
+    /// <summary>Al parar una conversión, Jellyfin olvida que hay otra: se le recuerda, para que el panel y Tope la cuenten.</summary>
+    private void Contar(Emision emision, int numero)
+    {
+        var original = numero == 0 && emision.Codec is not null;
+        if (sesiones.Sessions.Any(s => s.DeviceId == emision.Dispositivo && s.TranscodingInfo?.IsVideoDirect != original))
+        {
+            sesiones.ReportTranscodingInfo(emision.Dispositivo, new TranscodingInfo
+            {
+                Bitrate = emision.Calidades[numero],
+                Container = "mp4",
+                IsVideoDirect = original,
+                VideoCodec = emision.Codec ?? "h264"
+            });
+        }
+    }
+
+    /// <summary>
+    /// El original tiene escenas que ocupan más que su media: se anuncia algo mayor para bajar antes de que se pare.
+    /// Si al medir la conexión iba justa, más todavía: se empieza en una convertida y solo se sube al original si sobra.
+    /// </summary>
+    private static int Anunciado(Emision emision)
+    {
+        var original = emision.Calidades[0];
+        return emision.Justa
+            ? Math.Max((int)(original * 1.2), MaximoAlEmpezar + 300_000)
+            : Math.Max(original + Audio, Math.Min((int)(original * 1.2), MaximoAlEmpezar));
     }
 
     private static string Nombre(string sesion, int numero) => numero == 0 ? sesion : $"{sesion}v{numero.ToString(CultureInfo.InvariantCulture)}";
@@ -338,13 +513,27 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         }
     }
 
-    private sealed class Emision(string dispositivo, int[] calidades)
+    private sealed class Medicion
+    {
+        public DateTime Visto { get; set; } = DateTime.UtcNow;
+
+        public int Ahora { get; set; }
+
+        public bool Coinciden { get; set; }
+    }
+
+    private sealed class Emision(string dispositivo, int[] calidades, string? codec)
     {
         public int Actual = -1;
 
         public int Seguidos;
 
         public string Dispositivo { get; } = dispositivo;
+
+        public bool Justa { get; init; }
+
+        /// <summary>Si la primera calidad es el original sin convertir, el códec que comparten todas.</summary>
+        public string? Codec { get; } = codec;
 
         public int[] Calidades { get; } = calidades;
 
