@@ -17,6 +17,13 @@
     var nativo = false;
     var enviarApp = null;
     var tituloAbriendo = '';
+    // null: lo que mida la tele. 0: automática. Si no, el máximo elegido
+    var calidad = null;
+    // Lo elegido a mano es redondo; con otra cosa, el servidor entiende que puede subir y bajar solo
+    var AUTOMATICA = 99999999;
+    var ORIGINAL = 100000000;
+    var CALIDADES = [20, 10, 6, 4, 2.5, 1.5, 0.7];
+    var saltables = { id: '', trozos: [] }; // intro, créditos… de lo que se ve
 
     function el(tipo, clase, texto) {
         var e = document.createElement(tipo);
@@ -437,6 +444,7 @@
         raiz.classList.toggle('vidazmo-cartel', !!cartel);
         raiz.style.setProperty('--vidazmo-cartel', cartel ? 'url(' + JSON.stringify(cartel) + ')' : 'none');
         if (empieza) avisar();
+        buscarSaltables(nuevo.NowPlayingItem);
         pintarMando();
     }
 
@@ -482,20 +490,74 @@
         var c = reproductor._castPlayer;
         var saludo = 0;
         var visto = 0;
+        var oido = 0;
+        var comprobando = 0;
+        var preguntado = 0;
         var oir = c.messageListener;
         var enviar = c.sendMessage;
         c.sendMessage = function (m) {
             if (m && m.command === 'Identify') saludo = Date.now();
+            // Si se para desde aquí, el "parado" que llegue es de verdad y no la respuesta al saludo
+            if (m && m.command === 'Stop') saludo = 0;
             return enviar.apply(this, arguments);
+        };
+        /* La tele no recibe la sesión del móvil, sino un pase que solo vale para lo que se le manda y caduca al acabar.
+           Si no se consigue, no se envía nada: nunca la sesión */
+        var ANADEN = /^(PlayNext|PlayLast|DisplayContent)$/;
+        var EMPIEZAN = /^(PlayNow|Shuffle|InstantMix)$/;
+        var cola = Promise.resolve();
+        var mandar = c.sendMessageInternal;
+        function pase(m) {
+            var sesion = c.session && c.session.sessionId;
+            var g = {};
+            try { g = JSON.parse(localStorage.getItem('vidazmo-pase') || '{}'); } catch (e) { /* se pide otro */ }
+            if (g.sesion !== sesion || g.servidor !== m.serverId || g.usuario !== m.userId) g = {};
+            var nuevo = EMPIEZAN.test(m.command);
+            var o = m.options || {};
+            var ids = nuevo || ANADEN.test(m.command) ? (o.items || []).map(function (i) { return i.Id; }).concat(o.ItemId || []) : [];
+            if (g.pase && !ids.length && m.command !== 'Identify' && Date.now() - g.visto < 600000) return Promise.resolve(g.pase);
+            if (!nuevo && estado && estado.NowPlayingItem) ids.push(estado.NowPlayingItem.Id);
+            var a = servidores.getApiClient(m.serverId) || servidores.currentApiClient();
+            return a.ajax({
+                type: 'POST', url: a.getUrl('Vidazmo/Tele/Pase'), contentType: 'application/json', dataType: 'json',
+                data: JSON.stringify({ Ids: ids, Anterior: g.pase || null, Sumar: !nuevo })
+            }).then(function (r) {
+                localStorage.setItem('vidazmo-pase', JSON.stringify({ pase: r.pase, sesion: sesion, servidor: m.serverId, usuario: m.userId, visto: Date.now() }));
+                return r.pase;
+            });
+        }
+        c.sendMessageInternal = function (m) {
+            var esto = this;
+            if (calidad !== null) m.maxBitrate = calidad || AUTOMATICA;
+            // Sin decirle nada, la tele pone los subtítulos sobre un fondo negro
+            if (m.subtitleAppearance) m.subtitleAppearance = Object.assign({}, { textBackground: 'transparent', dropShadow: '' }, m.subtitleAppearance);
+            var turno = cola.then(function () { return pase(m); }).then(function (p) {
+                m.accessToken = p;
+                return mandar.call(esto, m);
+            });
+            cola = turno.catch(function (e) {
+                console.warn('Vidazmo', e);
+                if (EMPIEZAN.test(m.command)) { tituloAbriendo = ''; avisar('No se ha podido enviar a la tele. Prueba otra vez', { dura: 6000 }); }
+            });
+            return cola;
         };
         c.messageListener = function (canal, mensaje) {
             var todo = [].slice.call(arguments);
             try {
                 var m = typeof mensaje === 'string' ? JSON.parse(mensaje) : mensaje;
+                oido = Date.now();
                 if (m.type === 'playbackstop') {
                     if (Date.now() - saludo < 5000) {
                         m.type = 'playbackprogress';
                         saludo = 0;
+                        // Podría haber terminado justo ahora: si luego no dice nada más, se le vuelve a preguntar
+                        if (!comprobando) {
+                            var ultimo = Date.now();
+                            comprobando = setTimeout(function () {
+                                comprobando = 0;
+                                if (oido <= ultimo + 1500) reproductor.vidazmoPreguntar(true);
+                            }, 7000);
+                        }
                     } else visto = Date.now();
                 }
                 if (m.type === 'playbackerror' || m.type === 'connectionerror') { tituloAbriendo = ''; avisar(); }
@@ -507,14 +569,24 @@
             return oir.apply(this, todo);
         };
         // Con el móvil guardado no llegan los avisos: al volver se pregunta, y si nadie contesta es que ha terminado
-        reproductor.vidazmoPreguntar = function () {
+        reproductor.vidazmoPreguntar = function (otraVez) {
             if (!c.session || !estado) return;
             var desde = Date.now();
+            if (otraVez) { clearTimeout(comprobando); comprobando = setTimeout(function () { comprobando = 0; }, 8000); }
             c.sendMessage({ options: {}, command: 'Identify' });
             setTimeout(function () {
-                if (esCast() && estado && recibido < desde) eventos.trigger(c, 'playbackstop', [estado]);
+                // Sin el siguiente capítulo: si no contesta, ya no hay nada que siga
+                if (esCast() && estado && recibido < desde) eventos.trigger(c, 'playbackstop', [Object.assign({}, estado, { NextMediaType: null })]);
             }, 8000);
         };
+        // Reproduciendo, la tele da señales cada pocos segundos. Si calla, se comprueba que sigue ahí
+        setInterval(function () {
+            if (document.hidden || !esCast() || !estado || comprobando) return;
+            var callada = Date.now() - Math.max(oido, preguntado);
+            if (callada < ((estado.PlayState || {}).IsPaused ? 60000 : 30000)) return;
+            preguntado = Date.now();
+            reproductor.vidazmoPreguntar(true);
+        }, 5000);
     }
 
     /* ---- Reproducir: nunca en el móvil si se está conectando con la tele ---- */
@@ -635,6 +707,79 @@
         });
     }
 
+    function mbps(n) { return String(Math.round(n / 100000) / 10).replace('.', ',') + ' Mb/s'; }
+
+    /* La tele no atiende la orden de cambiar de calidad. Sí toma el máximo que venga en cualquier otra, y al pedirle el
+       audio que ya tiene puesto vuelve a abrir el vídeo por donde iba */
+    function ponerCalidad(nueva) {
+        if (!esCast() || !estado) return;
+        calidad = nueva;
+        var t = posicion();
+        actual.setAudioStreamIndex((estado.PlayState || {}).AudioStreamIndex);
+        estado.PlayState = Object.assign({}, estado.PlayState, { PositionTicks: t });
+        recibido = Date.now();
+        avisar('Cambiando la calidad…', { espera: true, dura: 4000 });
+    }
+
+    function elegirCalidad() {
+        var video = pistas('Video')[0] || {};
+        var lista = hoja('Calidad');
+        function fila(texto, valor, detalle) {
+            var marcada = (calidad || 0) === valor;
+            var b = opcion(lista, marcada ? 'check' : 'vidazmo-hueco', texto, function () {
+                cerrarCapa(function () { if (!marcada) ponerCalidad(valor); });
+            }, detalle);
+            if (marcada) b.setAttribute('aria-current', 'true');
+            return b;
+        }
+        var auto = fila('Automática', 0, 'Baja y sube sola según la conexión');
+        fila('Original', ORIGINAL, (video.BitRate ? mbps(video.BitRate) + ' · ' : '') + 'No baja aunque se pare');
+        CALIDADES.forEach(function (c) {
+            var n = Math.round(c * 1000000);
+            if (!video.BitRate || n < video.BitRate * 0.95) fila('Hasta ' + mbps(n), n);
+        });
+        // Lo que está llegando ahora, que solo lo sabe el servidor
+        var item = estado.NowPlayingItem;
+        var a = servidores.getApiClient(item.ServerId) || servidores.currentApiClient();
+        a.getJSON(a.getUrl('Sessions')).then(function (todas) {
+            var s = todas.filter(function (x) { return x.Client === 'Chromecast' && x.NowPlayingItem && x.NowPlayingItem.Id === item.Id; })[0];
+            if (!s) return;
+            var t = s.TranscodingInfo;
+            var ahora = t && !t.IsVideoDirect && t.Bitrate ? mbps(t.Bitrate) : 'original';
+            auto.querySelector('small').textContent = 'Ahora: ' + ahora + '. Baja y sube sola según la conexión';
+        }).catch(function (e) { console.debug('Vidazmo', e); });
+    }
+
+    /* ---- Saltar intro, créditos… Los busca el servidor (Intro Skipper) ---- */
+    var NOMBRES = { Intro: 'Saltar intro', Outro: 'Saltar créditos', Recap: 'Saltar resumen', Preview: 'Saltar avance', Commercial: 'Saltar anuncios' };
+
+    function buscarSaltables(item) {
+        if (saltables.id === item.Id) return;
+        var estos = saltables = { id: item.Id, trozos: [] };
+        if (item.MediaType !== 'Video') return;
+        var a = servidores.getApiClient(item.ServerId) || servidores.currentApiClient();
+        a.getJSON(a.getUrl('MediaSegments/' + item.Id)).then(function (r) {
+            estos.trozos = (r.Items || []).filter(function (s) { return NOMBRES[s.Type] && s.EndTicks - s.StartTicks > 3 * SEG; });
+        }).catch(function (e) { console.debug('Vidazmo', e); });
+    }
+
+    function saltableAhora() {
+        var va = posicion();
+        return saltables.trozos.filter(function (s) { return va >= s.StartTicks && va < s.EndTicks - 2 * SEG; })[0];
+    }
+
+    /* Unos créditos que llegan hasta el final, con otro capítulo detrás: se pasa a ese */
+    function pasaAlSiguiente(s) {
+        var dura = estado.NowPlayingItem.RunTimeTicks;
+        return s.Type === 'Outro' && !!estado.NextMediaType && !!dura && s.EndTicks > dura - 15 * SEG;
+    }
+
+    function saltarTrozo() {
+        var s = estado && saltableAhora();
+        if (!s) return;
+        if (pasaAlSiguiente(s)) pm.nextTrack(actual); else saltar(s.EndTicks);
+    }
+
     function abrirMando() {
         if (mando || !estado) return;
         var m = abrirCapa('vidazmo-mando', 'Mando de la tele', function () {
@@ -658,6 +803,7 @@
         mas(abajo, el('h1'), 'titulo');
         mas(abajo, el('p', 'vidazmo-mando-detalle'), 'detalle');
 
+        mas(abajo, boton('vidazmo-pastilla vidazmo-saltar', 'skip_next', 'Saltar intro', saltarTrozo), 'saltar').hidden = true;
         var barra = mas(abajo, el('input', 'vidazmo-barra'), 'barra');
         barra.type = 'range';
         barra.min = 0;
@@ -716,6 +862,7 @@
         var fila = mas(abajo, el('div', 'vidazmo-mando-fila'));
         mas(fila, boton('vidazmo-pastilla', 'audiotrack', 'Audio', function () { elegirPista('Audio'); }), 'audio');
         mas(fila, boton('vidazmo-pastilla', 'closed_caption', 'Subtítulos', function () { elegirPista('Subtitle'); }), 'subtitulos');
+        mas(fila, boton('vidazmo-pastilla', 'high_quality', 'Calidad', elegirCalidad), 'calidad');
         mas(fila, boton('vidazmo-pastilla', 'cancel', 'Dejar de enviar', dejarDeEnviar), 'dejar');
 
         mando = m;
@@ -736,6 +883,9 @@
         var q = mando.partes;
         var dura = estado.NowPlayingItem.RunTimeTicks;
         q.barra.disabled = !dura || (estado.PlayState || {}).CanSeek === false;
+        var s = saltableAhora();
+        q.saltar.hidden = !s;
+        if (s) q.saltar.querySelector('.vidazmo-texto').textContent = pasaAlSiguiente(s) ? 'Siguiente capítulo' : NOMBRES[s.Type];
         if (q.arrastra) return;
         var va = posicion();
         q.va.textContent = reloj(va);
@@ -778,8 +928,16 @@
         q.siguiente.disabled = esCast() && !estado.NextMediaType;
         q.audio.hidden = pistas('Audio').length < 2;
         q.subtitulos.hidden = !pistas('Subtitle').length;
+        q.calidad.hidden = !esCast() || item.MediaType !== 'Video';
         pintarTiempo();
         pintarVolumen();
+    }
+
+    /* Al volver a la app puede que aún no haya llegado ningún aviso de la tele: se mira lo último que sabe la web */
+    function hayMando() {
+        alCambiarReproductor();
+        if (actual && !estado && actual.getPlayerState) anotar(actual.getPlayerState());
+        return !!(actual && estado);
     }
 
     /* ---- Arranque ---- */
@@ -823,9 +981,16 @@
         // La barra de abajo y el menú llaman a esto para abrir el mando
         var grande = rutas.showNowPlaying;
         rutas.showNowPlaying = function () {
-            if (actual && estado) return abrirMando();
+            if (hayMando()) return abrirMando();
             return grande.apply(rutas, arguments);
         };
+
+        // Si algo abre la pantalla de cola de Jellyfin mientras se envía a una tele, se cambia por el mando
+        window.addEventListener('hashchange', sinRomper(function () {
+            if (!/^#\/?queue/.test(location.hash) || !hayMando()) return;
+            history.back();
+            setTimeout(abrirMando, 300);
+        }));
 
         window.addEventListener('click', function (e) {
             var b = e.target.closest && e.target.closest('button[aria-controls="app-remote-play-menu"], button[aria-controls="app-remote-play-active-menu"], .headerCastButton');

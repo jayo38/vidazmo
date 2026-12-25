@@ -21,7 +21,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     [GeneratedRegex(@"/web/(?:favicons/)?(icon-transparent|banner-light|banner-dark|favicon|notificationicon|touchicon\d*)(?:\.[0-9a-f]{8,})?\.(png|ico)$", RegexOptions.IgnoreCase)]
     private static partial Regex Imagen();
 
-    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js|actualizar\.js)$", RegexOptions.IgnoreCase)]
     private static partial Regex Propio();
 
     [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
@@ -37,7 +37,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     private static partial Regex Trozo();
 
     // Lo que no se debe cortar con un reinicio
-    [GeneratedRegex(@"/(?:Videos|Audio|LiveTv|Vidazmo/Papelera)/|/(?:Download|File)$|/Vidazmo/Papelera$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/(?:Videos|Audio|LiveTv)/|/(?:Download|File)$|/Vidazmo/Papelera/Restaurar$", RegexOptions.IgnoreCase)]
     private static partial Regex Ocupa();
 
     [GeneratedRegex(@"/web/manifest\.json$", RegexOptions.IgnoreCase)]
@@ -183,7 +183,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             return html;
         }
 
-        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script>"
+        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script><script src=\"actualizar.js?v={Version}\"></script>"
             // Si el mando no llega, la web sigue cargando los demás complementos
             + "<script>window.vidazmoMando=window.vidazmoMando||function(){return Promise.resolve(function(){this.id=this.name=this.type='vidazmo-mando'})}</script>";
         return html.Insert(fin, extra)

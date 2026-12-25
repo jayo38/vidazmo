@@ -53,8 +53,10 @@ public class Registro : IPluginServiceRegistrator
     {
         serviceCollection.AddTransient<IStartupFilter, Filtro>();
         serviceCollection.AddHostedService<SubtitulosEspanol>();
-        serviceCollection.AddHostedService<Actualizacion>();
+        serviceCollection.AddSingleton<Actualizacion>();
+        serviceCollection.AddHostedService(s => s.GetRequiredService<Actualizacion>());
         serviceCollection.AddSingleton<Tele>();
+        serviceCollection.AddSingleton<Pases>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Tele>());
         serviceCollection.AddScoped<IEventConsumer<UserCreatedEventArgs>, SubtitulosEspanol>();
     }
@@ -64,6 +66,7 @@ public class Filtro : IStartupFilter
 {
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
     {
+        app.UseMiddleware<Portero>();
         app.UseMiddleware<Intermediario>();
         next(app);
     };

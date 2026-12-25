@@ -31,6 +31,14 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     private const double Separacion = 0.75;
     private const int TrozosParaCambiar = 3;
 
+    // Con una wifi que va y viene, la tele sube en cuanto mejora y recae: cada cambio es otra conversión y puede pararse.
+    // Tras bajar se la deja abajo un rato, y el doble con cada recaída
+    private static readonly TimeSpan Reposo = TimeSpan.FromSeconds(40);
+    private static readonly TimeSpan ReposoMaximo = TimeSpan.FromMinutes(5);
+
+    // Si lleva este tiempo sin recibir nada, mejor cualquier calidad que ninguna
+    private static readonly TimeSpan Atascada = TimeSpan.FromSeconds(15);
+
     // La tele supone 10 Mb/s hasta que mide; por encima de esto empezaría en una convertida aun con buena conexión
     private const int MaximoAlEmpezar = 9_300_000;
 
@@ -201,12 +209,26 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     }
 
     /// <summary>
-    /// Falso si la tele está con el original y ya hay demasiadas conversiones. Con el error, su reproductor aparta esa
-    /// calidad medio minuto y sigue con las demás. El límite lo pone el complemento Tope, si está.
+    /// Falso si la tele quiere subir demasiado pronto, o si está con el original y ya hay demasiadas conversiones. Con el
+    /// error, su reproductor aparta esa calidad medio minuto y sigue con las demás. El límite lo pone el complemento Tope, si está.
     /// </summary>
     public bool Cabe(string sesion)
     {
-        if (Buscar(sesion) is not var (_, emision, numero) || emision.Codec is null || numero == 0 || emision.Actual > 0
+        if (Buscar(sesion) is not var (_, emision, numero))
+        {
+            return true;
+        }
+
+        lock (emision)
+        {
+            var ahora = DateTime.UtcNow;
+            if (numero < emision.Actual && ahora < emision.SinSubirHasta && ahora - emision.Recibido < Atascada)
+            {
+                return false;
+            }
+        }
+
+        if (emision.Codec is null || numero == 0 || emision.Actual > 0
             || complementos.GetPlugin(Tope)?.Instance is not IHasPluginConfiguration { Configuration: { } configuracion }
             || configuracion.GetType().GetProperty("Conversiones")?.GetValue(configuracion) is not int limite)
         {
@@ -336,8 +358,14 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         Contar(emision, numero);
         lock (emision)
         {
+            emision.Recibido = emision.Visto;
             if (emision.Actual != numero)
             {
+                if (emision.Actual >= 0 && numero > emision.Actual)
+                {
+                    Frenar(emision);
+                }
+
                 logger.LogInformation("Vidazmo: la tele pasa a {Calidad} b/s", emision.Calidades[numero]);
                 emision.Actual = numero;
                 emision.Seguidos = 0;
@@ -351,6 +379,19 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
 
         await Parar(principal, emision, numero).ConfigureAwait(false);
         Contar(emision, numero);
+    }
+
+    /// <summary>La tele acaba de bajar. Varias bajadas seguidas son la misma caída y no alargan más la espera.</summary>
+    private static void Frenar(Emision emision)
+    {
+        var ahora = emision.Recibido;
+        if (ahora >= emision.SinSubirHasta)
+        {
+            var recae = ahora - emision.SinSubirHasta < ReposoMaximo;
+            emision.Espera = recae ? TimeSpan.FromTicks(Math.Min(emision.Espera.Ticks * 2, ReposoMaximo.Ticks)) : Reposo;
+        }
+
+        emision.SinSubirHasta = ahora + emision.Espera;
     }
 
     /// <summary>Al parar una conversión, Jellyfin olvida que hay otra: se le recuerda, para que el panel y Tope la cuenten.</summary>
@@ -482,6 +523,12 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         public int Actual = -1;
 
         public int Seguidos;
+
+        public DateTime Recibido;
+
+        public DateTime SinSubirHasta;
+
+        public TimeSpan Espera;
 
         public string Dispositivo { get; } = dispositivo;
 

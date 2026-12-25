@@ -112,6 +112,12 @@ body > .vidazmo-aviso { position: fixed; z-index: 1300; left: 0; right: 0; botto
 .vidazmo-aviso > .material-icons { flex: none; font-size: 1.6em; color: var(--jf-palette-primary-main, #00a4dc); }
 .vidazmo-aviso-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .vidazmo-aviso-boton { flex: none; background: none; border: 0; color: var(--jf-palette-primary-main, #00a4dc); font: inherit; font-weight: 600; padding: .6em; cursor: pointer; }
+/* Aviso de versión nueva: encima de lo que haya abajo (barra de la tele, menú) */
+body > .vidazmo-actualizar { z-index: 1400; flex-wrap: wrap; max-width: 40em; margin: 0 auto; left: .5em; right: .5em; bottom: calc(.5em + env(safe-area-inset-bottom)); }
+.vidazmo-actualizar[hidden] { display: none; }
+.vidazmo-actualizar .vidazmo-aviso-texto { flex: 1 1 12em; }
+.vidazmo-actualizar-botones { display: flex; flex-wrap: wrap; margin-left: auto; }
+.vidazmo-actualizar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .vidazmo-girando {
     flex: none;
     width: 1.4em;
@@ -220,6 +226,7 @@ body > .vidazmo-aviso { position: fixed; z-index: 1300; left: 0; right: 0; botto
 .vidazmo-mando-fila { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; }
 .vidazmo-pastilla { display: flex; align-items: center; gap: .5em; min-height: 3em; padding: .5em 1em; border: 0; border-radius: 2em; background: rgba(255, 255, 255, .14); color: inherit; font: inherit; cursor: pointer; }
 .vidazmo-pastilla .material-icons { font-size: 1.3em; }
+.vidazmo-saltar { margin: 0 0 .8em auto; background: #fff; color: #0d0b14; font-weight: 600; }
 .vidazmo-barra { --lleno: 0%; -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 2.4em; margin: 0; background: none; cursor: pointer; touch-action: none; }
 .vidazmo-barra::-webkit-slider-runnable-track { height: .3em; border-radius: 1em; background: linear-gradient(to right, #fff var(--lleno), rgba(255, 255, 255, .28) var(--lleno)); }
 .vidazmo-barra::-moz-range-track { height: .3em; border-radius: 1em; background: linear-gradient(to right, #fff var(--lleno), rgba(255, 255, 255, .28) var(--lleno)); }
