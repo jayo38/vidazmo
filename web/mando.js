@@ -507,10 +507,40 @@
         var EMPIEZAN = /^(PlayNow|Shuffle|InstantMix)$/;
         var cola = Promise.resolve();
         var mandar = c.sendMessageInternal;
+        var ultimoPase = null; // por si el móvil no deja guardarlo (memoria llena)
+        var reconectado = 0;
+        /* Un corte corto no puede tirar el envío: al empezar algo se pide hasta tres veces */
+        function pedirPase(a, datos, veces) {
+            var reloj;
+            return Promise.race([
+                a.ajax({ type: 'POST', url: a.getUrl('Vidazmo/Tele/Pase'), contentType: 'application/json', dataType: 'json', data: datos }),
+                new Promise(function (_, mal) { reloj = setTimeout(function () { mal(new Error('sin respuesta')); }, 8000); })
+            ]).then(function (r) { clearTimeout(reloj); return r; }, function (e) {
+                clearTimeout(reloj);
+                if (veces < 2 || (e && e.status >= 400 && e.status < 500)) throw e;
+                return espera(1000).then(function () { return pedirPase(a, datos, veces - 1); });
+            });
+        }
+        function motivo(e) {
+            if (e && e.suelta) return 'se ha perdido la conexión con ella';
+            if (e && e.status) return 'el servidor ha contestado ' + e.status;
+            if (e && (e.message === 'sin respuesta' || /fetch|network/i.test(e.message || ''))) return 'el servidor no contesta';
+            return String((e && (e.message || e.name)) || e || 'motivo desconocido').slice(0, 80);
+        }
+        function noEnviado(m, e) {
+            tituloAbriendo = '';
+            var o = m.options || {};
+            // La app puede volver a la misma tele sin preguntar. Una vez, para no quedarse dando vueltas
+            if (e && e.suelta && enviarApp && ultimaRuta && !conexion && m.command === 'PlayNow' && o.items && o.items.length && Date.now() - reconectado > 60000) {
+                reconectado = Date.now();
+                return conectar(ultimaRuta, false, Object.assign({}, o, { serverId: m.serverId }));
+            }
+            avisar('No se ha podido enviar a la tele: ' + motivo(e), { dibujo: 'error_outline', dura: 12000 });
+        }
         function pase(m) {
             var sesion = c.session && c.session.sessionId;
-            var g = {};
-            try { g = JSON.parse(localStorage.getItem('vidazmo-pase') || '{}'); } catch (e) { /* se pide otro */ }
+            var g = ultimoPase || {};
+            try { g = ultimoPase || JSON.parse(localStorage.getItem('vidazmo-pase') || '{}'); } catch (e) { /* se pide otro */ }
             if (g.sesion !== sesion || g.servidor !== m.serverId || g.usuario !== m.userId) g = {};
             var nuevo = EMPIEZAN.test(m.command);
             var o = m.options || {};
@@ -518,15 +548,12 @@
             if (g.pase && !ids.length && m.command !== 'Identify' && Date.now() - g.visto < 600000) return Promise.resolve(g.pase);
             if (!nuevo && estado && estado.NowPlayingItem) ids.push(estado.NowPlayingItem.Id);
             var a = servidores.getApiClient(m.serverId) || servidores.currentApiClient();
-            var pedido = a.ajax({
-                type: 'POST', url: a.getUrl('Vidazmo/Tele/Pase'), contentType: 'application/json', dataType: 'json',
-                data: JSON.stringify({ Ids: ids, Anterior: g.pase || null, Sumar: !nuevo })
-            }).then(function (r) {
-                localStorage.setItem('vidazmo-pase', JSON.stringify({ pase: r.pase, sesion: sesion, servidor: m.serverId, usuario: m.userId, visto: Date.now() }));
+            return pedirPase(a, JSON.stringify({ Ids: ids, Anterior: g.pase || null, Sumar: !nuevo }), nuevo ? 3 : 1).then(function (r) {
+                ultimoPase = { pase: r.pase, sesion: sesion, servidor: m.serverId, usuario: m.userId, visto: Date.now() };
+                try { localStorage.setItem('vidazmo-pase', JSON.stringify(ultimoPase)); } catch (e) { console.debug('Vidazmo', e); }
                 return r.pase;
-            });
-            // Con el móvil sin conexión se puede seguir mandando en la tele: vale el que ya tenía
-            return Promise.race([pedido, new Promise(function (_, mal) { setTimeout(function () { mal(new Error('sin respuesta')); }, 8000); })])
+            })
+                // Con el móvil sin conexión se puede seguir mandando en la tele: vale el que ya tenía
                 .catch(function (e) {
                     if (nuevo || ANADEN.test(m.command)) throw e;
                     if (g.pase || m.command === 'Stop') return g.pase || 'sin-pase';
@@ -540,11 +567,12 @@
             if (m.subtitleAppearance) m.subtitleAppearance = Object.assign({}, { textBackground: 'transparent', dropShadow: '' }, m.subtitleAppearance);
             var turno = cola.then(function () { return pase(m); }).then(function (p) {
                 m.accessToken = p;
+                if (!c.session) throw Object.assign(new Error('tele suelta'), { suelta: true });
                 return mandar.call(esto, m);
             });
             cola = turno.catch(function (e) {
                 console.warn('Vidazmo', e);
-                if (EMPIEZAN.test(m.command)) { tituloAbriendo = ''; avisar('No se ha podido enviar a la tele. Prueba otra vez', { dura: 6000 }); }
+                if (EMPIEZAN.test(m.command)) noEnviado(m, e);
             });
             return cola;
         };

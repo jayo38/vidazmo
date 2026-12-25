@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.7.2.0",
+        "changelog": "Enviar a la tele aguanta mejor los cortes: reintenta, vuelve a conectar si se suelta y, si no puede, dice el motivo",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.7.2.0.zip",
+        "checksum": "c29d7402dccc6aa8e968634588656fb3",
+        "timestamp": "2026-12-25T13:08:44Z"
+      },
+      {
         "version": "1.7.1.0",
         "changelog": "Arreglado: a veces la tele no hacía caso al cambiar el audio o la calidad",
         "targetAbi": "12.4.0.0",
