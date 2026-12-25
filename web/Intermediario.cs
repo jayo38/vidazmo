@@ -91,12 +91,6 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             return;
         }
 
-        if (HttpMethods.IsGet(context.Request.Method) && ruta.EndsWith("/Playback/BitrateTest", StringComparison.OrdinalIgnoreCase) && Tele.EsTele(context.Request))
-        {
-            await tele.Medir(context.Request, () => next(context)).ConfigureAwait(false);
-            return;
-        }
-
         if (HttpMethods.IsGet(context.Request.Method) && Lista().IsMatch(ruta))
         {
             var sesion = context.Request.Query["PlaySessionId"].ToString();
@@ -172,7 +166,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
         context.Request.ContentLength = datos.Length;
         await Transformar(
             context,
-            r => tele.Respuesta(r, tele.Real(context.Request, medido)),
+            r => tele.Respuesta(r, medido),
             false).ConfigureAwait(false);
     }
 

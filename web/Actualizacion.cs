@@ -21,7 +21,8 @@ public sealed class Actualizacion(
     ILibraryManager biblioteca,
     ILogger<Actualizacion> logger) : BackgroundService
 {
-    private const int PasosEntreConsultas = 72;
+    // Cada hora: si falla internet, Jellyfin responde como si no hubiera nada nuevo, y con más espera se perdería medio día
+    private const int PasosEntreConsultas = 12;
 
     // Cada 5 minutos; la variable es solo para poder probarlo deprisa
     private static readonly TimeSpan Paso = TimeSpan.FromSeconds(
@@ -67,7 +68,12 @@ public sealed class Actualizacion(
                     continue;
                 }
 
-                pendienteDesde ??= DateTime.UtcNow;
+                if (pendienteDesde is null)
+                {
+                    pendienteDesde = DateTime.UtcNow;
+                    logger.LogInformation("Vidazmo: la versión {Nueva} está descargada; entra cuando nadie use Jellyfin", nueva);
+                }
+
                 if (!Libre(DateTime.UtcNow - pendienteDesde.Value))
                 {
                     continue;

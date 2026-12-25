@@ -34,8 +34,9 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     // La tele supone 10 Mb/s hasta que mide; por encima de esto empezaría en una convertida aun con buena conexión
     private const int MaximoAlEmpezar = 9_300_000;
 
-    // Pudiendo bajar sobre la marcha basta con algo de holgura, y la tele ya descuenta un 20 % al medir
-    private const double MargenAlEmpezar = 1.15;
+    // La tele descuenta un 20 % al medir, y si mide al conectar y al empezar a la vez solo ve la mitad. Se prefiere empezar
+    // en el original: si no cabe, baja sobre la marcha, y subir desde una convertida cuesta mucho más
+    private const double MargenAlEmpezar = 0.85;
 
     private static readonly Guid Tope = Guid.Parse("b7d0c1e4-5a3f-4c58-9e0b-2f6d8a417c33");
 
@@ -54,8 +55,6 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
 
     private readonly ConcurrentDictionary<string, Emision> _emisiones = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly ConcurrentDictionary<string, Medicion> _mediciones = new(StringComparer.Ordinal);
-
     public Task StartAsync(CancellationToken cancellationToken)
     {
         sesiones.PlaybackProgress += AlAvanzar;
@@ -73,41 +72,6 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     public static bool EsTele(HttpRequest pedido)
         => Complemento.Instancia?.Configuration.CalidadEnTele == true
             && pedido.Headers.Authorization.ToString().Contains("Client=\"Chromecast\"", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// La tele mide la conexión al conectar y otra vez al empezar. Si coinciden, cada una solo ve la mitad: se apunta
-    /// para tenerlo en cuenta.
-    /// </summary>
-    public async Task Medir(HttpRequest pedido, Func<Task> seguir)
-    {
-        foreach (var vieja in _mediciones.Where(m => m.Value.Visto < DateTime.UtcNow.AddHours(-1)).ToList())
-        {
-            _mediciones.TryRemove(vieja);
-        }
-
-        var medicion = _mediciones.GetOrAdd(pedido.Headers.Authorization.ToString(), _ => new Medicion());
-        lock (medicion)
-        {
-            medicion.Visto = DateTime.UtcNow;
-            medicion.Coinciden = ++medicion.Ahora > 1;
-        }
-
-        try
-        {
-            await seguir().ConfigureAwait(false);
-        }
-        finally
-        {
-            lock (medicion)
-            {
-                medicion.Ahora--;
-            }
-        }
-    }
-
-    /// <summary>Lo que da de verdad la conexión, según lo que ha contado la tele.</summary>
-    public long? Real(HttpRequest pedido, long? medido)
-        => _mediciones.TryGetValue(pedido.Headers.Authorization.ToString(), out var medicion) && medicion.Coinciden ? medido * 2 : medido;
 
     /// <summary>La tele cuenta lo que ha medido (null si la calidad se ha elegido a mano). Se deja margen: el original solo si cabe dos veces.</summary>
     public static (string Cuerpo, long? Medido) Pedido(string cuerpo)
@@ -511,15 +475,6 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         {
             o[nombre] = n / 2;
         }
-    }
-
-    private sealed class Medicion
-    {
-        public DateTime Visto { get; set; } = DateTime.UtcNow;
-
-        public int Ahora { get; set; }
-
-        public bool Coinciden { get; set; }
     }
 
     private sealed class Emision(string dispositivo, int[] calidades, string? codec)
