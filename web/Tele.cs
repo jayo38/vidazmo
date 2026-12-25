@@ -99,6 +99,8 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         var video = (fuente["MediaStreams"] as JsonArray)?.FirstOrDefault(s => (string?)s?["Type"] == "Video") as JsonObject;
         var original = (video is null ? null : Numero(video, "BitRate")) ?? Numero(fuente, "Bitrate") ?? pedido;
         var tope = fijada ? pedido : (int)Math.Max(pedido, Math.Min(original, MaximoConvertido));
+        // Anunciar más de lo que tiene el original solo confunde a la tele. Los códecs modernos ocupan la mitad
+        tope = (int)Math.Min(tope, Math.Max((string?)video?["Codec"] == "h264" ? original : original * 2, Escalones[^1]));
         int[] calidades = [tope, .. Escalones.Where(e => e <= tope * Separacion)];
         if (calidades.Length < 2)
         {
@@ -114,16 +116,16 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         _emisiones[sesion] = new Emision(dispositivo, calidades);
         logger.LogInformation("Vidazmo: la tele puede elegir entre {Numero} calidades, hasta {Tope} b/s", calidades.Length, tope);
 
-        // Con trozos mp4 cada cambio de calidad arranca dos conversiones (la cabecera va aparte) y la tele toma
-        // la espera por mala conexión. Con ts basta una, y H.264 con AAC lo admiten todas
+        // Tienen que ser trozos mp4: con ts, el reproductor de la tele (Shaka 4.15) da por distintas las calidades que aún
+        // no ha abierto y se queda siempre en la primera. H.264 con AAC lo admiten todas
         var ruta = url[..url.IndexOf('?', StringComparison.Ordinal)];
-        foreach (var (clave, valor) in new[] { ("SegmentContainer", "ts"), ("VideoCodec", "h264"), ("AudioCodec", "aac") })
+        foreach (var (clave, valor) in new[] { ("SegmentContainer", "mp4"), ("VideoCodec", "h264"), ("AudioCodec", "aac") })
         {
             datos[clave] = valor;
         }
 
         fuente["TranscodingUrl"] = QueryHelpers.AddQueryString(ruta, datos);
-        fuente["TranscodingContainer"] = "ts";
+        fuente["TranscodingContainer"] = "mp4";
         return raiz.ToJsonString();
     }
 
@@ -172,6 +174,42 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         }
 
         return salida.ToString().TrimEnd('\n') + "\n";
+    }
+
+    /// <summary>La tele pide un trozo: al cerrarlo, la conversión ya ha arrancado y ha dejado escrita su cabecera.</summary>
+    public IDisposable? Pide(string sesion)
+    {
+        if (Buscar(sesion) is not var (_, emision, numero))
+        {
+            return null;
+        }
+
+        var arranque = emision.Arranques[numero];
+        arranque.Pedido.TrySetResult();
+        return arranque;
+    }
+
+    /// <summary>
+    /// La cabecera de una calidad se pide a la vez que su primer trozo. Suelta, arrancaría otra conversión desde el
+    /// principio del vídeo, y la tele tomaría esa espera por mala conexión. Se deja pasar cuando el trozo ya está.
+    /// </summary>
+    public async Task EsperarTrozo(string sesion, CancellationToken cancelacion)
+    {
+        if (Buscar(sesion) is not var (_, emision, numero))
+        {
+            return;
+        }
+
+        var arranque = emision.Arranques[numero];
+        try
+        {
+            await arranque.Pedido.Task.WaitAsync(TimeSpan.FromMilliseconds(700), cancelacion).ConfigureAwait(false);
+            await arranque.Servido.Task.WaitAsync(TimeSpan.FromSeconds(20), cancelacion).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // La pide sola: que arranque como siempre
+        }
     }
 
     /// <summary>
@@ -226,6 +264,7 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         {
             if (n != menos)
             {
+                emision.Arranques[n] = new Arranque();
                 await conversiones.KillTranscodingJobs(emision.Dispositivo, Nombre(principal, n), _ => true).ConfigureAwait(false);
             }
         }
@@ -309,7 +348,18 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
 
         public int[] Calidades { get; } = calidades;
 
+        public Arranque[] Arranques { get; } = [.. calidades.Select(_ => new Arranque())];
+
         public DateTime Visto { get; set; } = DateTime.UtcNow;
+    }
+
+    private sealed class Arranque : IDisposable
+    {
+        public TaskCompletionSource Pedido { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Servido { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Dispose() => Servido.TrySetResult();
     }
 }
 

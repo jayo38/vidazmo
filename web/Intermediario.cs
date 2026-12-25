@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -20,7 +21,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     [GeneratedRegex(@"/web/(?:favicons/)?(icon-transparent|banner-light|banner-dark|favicon|notificationicon|touchicon\d*)(?:\.[0-9a-f]{8,})?\.(png|ico)$", RegexOptions.IgnoreCase)]
     private static partial Regex Imagen();
 
-    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js)$", RegexOptions.IgnoreCase)]
     private static partial Regex Propio();
 
     [GeneratedRegex(@"/web/(?:index\.html)?$", RegexOptions.IgnoreCase)]
@@ -32,7 +33,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     [GeneratedRegex(@"/Videos/[^/]+/master\.m3u8$", RegexOptions.IgnoreCase)]
     private static partial Regex Lista();
 
-    [GeneratedRegex(@"/Videos/[^/]+/hls1/[^/]+/\d+\.[a-z0-9]+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/Videos/[^/]+/hls1/[^/]+/(?:-1|\d+)\.[a-z0-9]+$", RegexOptions.IgnoreCase)]
     private static partial Regex Trozo();
 
     // Lo que no se debe cortar con un reinicio
@@ -41,6 +42,9 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
 
     [GeneratedRegex(@"/web/manifest\.json$", RegexOptions.IgnoreCase)]
     private static partial Regex Manifiesto();
+
+    [GeneratedRegex(@"/web/config\.json$", RegexOptions.IgnoreCase)]
+    private static partial Regex Configuracion();
 
     // Los textos de cada idioma van en su archivo: es-json.a88be5075063eb0230fe.chunk.js
     [GeneratedRegex(@"/web/[a-z0-9_-]+-json\.[0-9a-f]+\.chunk\.js$", RegexOptions.IgnoreCase)]
@@ -70,6 +74,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
         {
             Func<string, string>? cambio = Portada().IsMatch(ruta) ? CambiarPortada
                 : Manifiesto().IsMatch(ruta) ? CambiarManifiesto
+                : Configuracion().IsMatch(ruta) ? CambiarConfiguracion
                 : Textos().IsMatch(ruta) ? CambiarTextos
                 : Subtitulo().IsMatch(ruta) ? Subtitulos.Unir
                 : null;
@@ -102,10 +107,28 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
         Actualizacion.Empieza();
         try
         {
-            await next(context).ConfigureAwait(false);
-            if (Trozo().IsMatch(ruta) && context.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status206PartialContent)
+            if (!Trozo().IsMatch(ruta))
             {
-                await tele.Servido(context.Request.Query["PlaySessionId"].ToString()).ConfigureAwait(false);
+                await next(context).ConfigureAwait(false);
+                return;
+            }
+
+            var sesion = context.Request.Query["PlaySessionId"].ToString();
+            if (ruta.EndsWith("/-1.mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                await tele.EsperarTrozo(sesion, context.RequestAborted).ConfigureAwait(false);
+                await next(context).ConfigureAwait(false);
+                return;
+            }
+
+            using (tele.Pide(sesion))
+            {
+                await next(context).ConfigureAwait(false);
+            }
+
+            if (context.Response.StatusCode is StatusCodes.Status200OK or StatusCodes.Status206PartialContent)
+            {
+                await tele.Servido(sesion).ConfigureAwait(false);
             }
         }
         finally
@@ -154,7 +177,9 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             return html;
         }
 
-        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script>";
+        var extra = $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script>"
+            // Si el mando no llega, la web sigue cargando los demás complementos
+            + "<script>window.vidazmoMando=window.vidazmoMando||function(){return Promise.resolve(function(){this.id=this.name=this.type='vidazmo-mando'})}</script>";
         return html.Insert(fin, extra)
             .Replace("<title>Jellyfin</title>", "<title>Vidazmo</title>", StringComparison.Ordinal)
             .Replace("name=\"application-name\" content=\"Jellyfin\"", "name=\"application-name\" content=\"Vidazmo\"", StringComparison.Ordinal);
@@ -163,6 +188,19 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     private static string CambiarManifiesto(string json) => json
         .Replace("name\": \"Jellyfin\"", "name\": \"Vidazmo\"", StringComparison.Ordinal)
         .Replace("name\":\"Jellyfin\"", "name\":\"Vidazmo\"", StringComparison.Ordinal);
+
+    /// <summary>La web carga los complementos de esta lista y les pasa su reproductor: así el mando no toca archivos de Jellyfin.</summary>
+    internal static string CambiarConfiguracion(string json)
+    {
+        var raiz = JsonNode.Parse(json);
+        if (raiz?["plugins"] is not JsonArray complementos)
+        {
+            return json;
+        }
+
+        complementos.Add("vidazmoMando");
+        return raiz.ToJsonString();
+    }
 
     private static string CambiarTextos(string js) => js.Replace("Jellyfin", "Vidazmo", StringComparison.Ordinal);
 

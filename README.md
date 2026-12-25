@@ -21,6 +21,8 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 **En la web**
 - Logos, nombre y los mismos subtítulos. Los cambios se hacen al servir la página; si algo falla, se envía la original.
 - Subtítulos en español para los usuarios que no hayan elegido idioma; si tenían el modo de fábrica, pasan a «Inteligente» (salen cuando el audio está en otro idioma). Se hace una vez por usuario y después se respeta lo que elija.
+- Chromecast, sin instalar nada en la tele: al enviar un vídeo queda un reproductor pequeño abajo mientras se navega; al pulsarlo se abre un mando con barra de tiempo, volumen, audio y subtítulos. Avisa de que está conectando y espera a la tele en vez de empezar en el móvil. «Conectar siempre a esta tele» la recuerda.
+- Calidad automática en el Chromecast: si la conexión no da para el original, el servidor convierte y la tele sube y baja de calidad sola. Se quita con `CalidadEnTele` en `false`. Si el móvil llega por una dirección que la tele no alcanza (Tailscale), pon la de casa en `DireccionTele`.
 - Papelera en el menú de usuario, solo para las cuentas que pueden borrar: ver lo borrado y restaurarlo. Necesita un servicio aparte en el servidor (`PapeleraUrl` en la configuración del complemento); sin él no aparece.
 - El complemento se actualiza solo: instala la versión nueva y **reinicia Jellyfin** cuando nadie lo está usando (sin nada reproduciéndose, descargándose ni tareas en marcha). Se quita con `ActualizarSolo` en `false` en su configuración.
 

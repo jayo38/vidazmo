@@ -44,7 +44,7 @@ public class Complemento : BasePlugin<Ajustes>
 
     public override Guid Id => Guid.Parse("5a0c9b1e-6d0b-4c55-9f5e-1d2a7c0e38b4");
 
-    public override string Description => "Logos, subtítulos y papelera de Vidazmo en la web de Jellyfin.";
+    public override string Description => "Logos, subtítulos, Chromecast y papelera de Vidazmo en la web de Jellyfin.";
 }
 
 public class Registro : IPluginServiceRegistrator
