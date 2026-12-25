@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.7.4.0",
+        "changelog": "Calidad más estable en la tele: tras una caída sube poco a poco y no repite enseguida la que ha fallado",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.7.4.0.zip",
+        "checksum": "700a552dc5250ca053ff7f25d5a97bf5",
+        "timestamp": "2026-12-25T13:54:38Z"
+      },
+      {
         "version": "1.7.3.0",
         "changelog": "Arreglado: en la app, a veces no se podía enviar nada a la tele porque el mando no llegaba a arrancar",
         "targetAbi": "12.4.0.0",

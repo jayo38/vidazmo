@@ -36,6 +36,13 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     private static readonly TimeSpan Reposo = TimeSpan.FromSeconds(40);
     private static readonly TimeSpan ReposoMaximo = TimeSpan.FromMinutes(5);
 
+    // Después de una caída se sube de una en una. La calidad con la que empezó la caída no se vuelve a probar en un buen
+    // rato, y el doble con cada fallo: si no, al acabar el reposo la tele saltaba a la más alta y recaía a los segundos
+    private static readonly TimeSpan EntreSubidas = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan MismaCaida = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Descarte = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan DescarteMaximo = TimeSpan.FromMinutes(20);
+
     // Si lleva este tiempo sin recibir nada, mejor cualquier calidad que ninguna
     private static readonly TimeSpan Atascada = TimeSpan.FromSeconds(15);
 
@@ -230,7 +237,7 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         lock (emision)
         {
             var ahora = DateTime.UtcNow;
-            if (numero < emision.Actual && ahora < emision.SinSubirHasta && ahora - emision.Recibido < Atascada)
+            if (numero < emision.Actual && ahora - emision.Recibido < Atascada && !PuedeSubir(emision, numero, ahora))
             {
                 return false;
             }
@@ -254,6 +261,14 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         logger.LogInformation("Vidazmo: hay {Otras} conversiones; la tele sigue con el original", otras);
         return false;
     }
+
+    /// <summary>Mientras no haya caído ninguna vez, sube como quiera: así llega pronto al original con buena conexión.</summary>
+    private static bool PuedeSubir(Emision emision, int numero, DateTime ahora)
+        => emision.UltimaBajada == default
+            || (ahora >= emision.SinSubirHasta
+                && ahora - emision.Cambio >= EntreSubidas
+                && numero == emision.Actual - 1
+                && ahora >= emision.Descartada[numero]);
 
     /// <summary>De una sola calidad a varias. Lo demás de la lista (subtítulos, miniaturas) se queda igual.</summary>
     public string Lista(string lista, string sesion)
@@ -372,10 +387,12 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
                 if (emision.Actual >= 0 && numero > emision.Actual)
                 {
                     Frenar(emision);
+                    Descartar(emision);
                 }
 
                 logger.LogInformation("Vidazmo: la tele pasa a {Calidad} b/s", emision.Calidades[numero]);
                 emision.Actual = numero;
+                emision.Cambio = emision.Recibido;
                 emision.Seguidos = 0;
             }
 
@@ -400,6 +417,22 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         }
 
         emision.SinSubirHasta = ahora + emision.Espera;
+    }
+
+    /// <summary>Aparta la calidad que no ha cabido. Las de paso en la misma caída no: puede que sí quepan.</summary>
+    private static void Descartar(Emision emision)
+    {
+        var ahora = emision.Recibido;
+        if (ahora - emision.UltimaBajada > MismaCaida)
+        {
+            var mala = emision.Actual;
+            // Si había aguantado bien un buen rato, no cuenta lo de antes
+            var veces = ahora - emision.Cambio > Descarte ? 0 : emision.Fallos[mala];
+            emision.Fallos[mala] = veces + 1;
+            emision.Descartada[mala] = ahora + TimeSpan.FromTicks(Math.Min(Descarte.Ticks << Math.Min(veces, 4), DescarteMaximo.Ticks));
+        }
+
+        emision.UltimaBajada = ahora;
     }
 
     /// <summary>Al parar una conversión, Jellyfin olvida que hay otra: se le recuerda, para que el panel y Tope la cuenten.</summary>
@@ -538,6 +571,10 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
 
         public TimeSpan Espera;
 
+        public DateTime Cambio;
+
+        public DateTime UltimaBajada;
+
         public string Dispositivo { get; } = dispositivo;
 
         public bool Justa { get; init; }
@@ -546,6 +583,10 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         public string? Codec { get; } = codec;
 
         public int[] Calidades { get; } = calidades;
+
+        public DateTime[] Descartada { get; } = new DateTime[calidades.Length];
+
+        public int[] Fallos { get; } = new int[calidades.Length];
 
         public Arranque[] Arranques { get; } = [.. calidades.Select(_ => new Arranque())];
 
