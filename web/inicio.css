@@ -1,0 +1,262 @@
+/* Pantalla de inicio de Vidazmo. Los colores, solo con el tema oscuro de fábrica: quien elija otro, lo conserva. */
+:root {
+    --vidazmo-acento: var(--jf-palette-primary-main, #00a4dc);
+    --vidazmo-sobre: #000; /* texto encima del acento */
+    --vidazmo-fondo: var(--jf-palette-background-default, #101010);
+}
+html[data-theme="dark"] {
+    /* Para cambiar el color de toda la app: estas dos líneas */
+    --vidazmo-acento: #1fa2f5; /* el azul del logo */
+    --vidazmo-acento-rgb: 31 162 245;
+
+    --vidazmo-fondo: #000;
+    --jf-palette-background-default: #000;
+    --jf-palette-background-paper: #141519;
+    --jf-palette-AppBar-defaultBg: #141519;
+    --jf-palette-primary-main: var(--vidazmo-acento);
+    --jf-palette-primary-mainChannel: var(--vidazmo-acento-rgb);
+    --jf-palette-primary-dark: var(--vidazmo-acento);
+    --jf-palette-primary-light: var(--vidazmo-acento);
+    --jf-palette-primary-contrastText: var(--vidazmo-sobre);
+    --jf-palette-secondary-main: var(--vidazmo-acento);
+    --jf-palette-secondary-mainChannel: var(--vidazmo-acento-rgb);
+}
+/* El círculo del usuario, sin color: no es un botón que haya que buscar */
+html[data-theme="dark"] header.MuiAppBar-root .MuiAvatar-root { background-color: #34363e; color: #fff; }
+
+/* ---- Barra: de transparente a negra en los primeros 140 px, en vez de gris de golpe ---- */
+.vidazmo-barra header.MuiAppBar-root {
+    background: none !important;
+    box-shadow: none !important;
+    transition: none;
+}
+.vidazmo-barra header.MuiAppBar-root::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--vidazmo-fondo);
+    opacity: var(--vidazmo-bajado, 0);
+    pointer-events: none;
+}
+/* Con el tema claro los iconos son negros: la barra no llega a ser transparente */
+html[data-theme="light"].vidazmo-barra header.MuiAppBar-root::before { opacity: max(.85, var(--vidazmo-bajado, 0)); }
+
+/* ---- Portada: la imagen arriba, sin estirarla a lo alto para no cortar caras, y el texto debajo ---- */
+.vidazmo-portada {
+    --barra: calc(48px + env(safe-area-inset-top));
+    position: relative;
+    margin-top: calc(-1 * var(--barra));
+    height: clamp(500px, 74vh, 640px);
+    background: var(--vidazmo-fondo);
+    color: #fff;
+    overflow: hidden;
+}
+.vidazmo-portada.vidazmo-cargando { background: linear-gradient(to top, var(--vidazmo-fondo) 30%, #141519); }
+.vidazmo-portada.vidazmo-sin-portada { height: auto; padding-top: var(--barra); }
+.vidazmo-portada-tira {
+    display: flex;
+    height: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+.vidazmo-portada-tira::-webkit-scrollbar, .vidazmo-pastillas::-webkit-scrollbar { display: none; }
+.vidazmo-portada-lamina {
+    position: relative;
+    flex: 0 0 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    overflow: hidden;
+}
+.vidazmo-portada-fondo {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 68%;
+    object-fit: cover;
+    object-position: center 20%;
+    opacity: 0;
+    transition: opacity .35s ease-out;
+    cursor: pointer;
+}
+.vidazmo-portada-fondo.vidazmo-lista { opacity: 1; }
+.vidazmo-portada-lamina::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(to bottom, rgba(0, 0, 0, .75) 0, transparent 24%),
+        linear-gradient(to top, var(--vidazmo-fondo) 32.5%, rgba(0, 0, 0, .6) 46%, transparent 66%);
+}
+.vidazmo-portada-texto {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    text-align: center;
+    white-space: normal; /* scrollX lo impide */
+    pointer-events: none;
+}
+.vidazmo-portada-texto button { pointer-events: auto; }
+.vidazmo-portada-titulo { margin: 0; max-width: 100%; font-size: 28px; font-weight: 800; line-height: 1.1; }
+.vidazmo-portada-titulo img { display: block; width: auto; height: auto; max-width: min(66vw, 320px); max-height: 96px; object-fit: contain; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .6)); }
+.vidazmo-portada-datos { margin: 0; font-size: 13px; font-weight: 500; color: #a0a0a0; }
+.vidazmo-portada-sinopsis {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #dadada;
+}
+.vidazmo-portada-botones { display: flex; gap: 10px; width: 100%; max-width: 420px; }
+.vidazmo-portada-botones button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform .12s cubic-bezier(.2, 0, 0, 1);
+}
+.vidazmo-portada-botones .material-icons { font-size: 24px; }
+.vidazmo-portada-botones button:active { transform: scale(.97); }
+.vidazmo-portada-ver { flex: 1; padding: 0 16px; background: #fff; color: #000; }
+.vidazmo-portada-info { flex: none; padding: 0 18px; background: rgba(75, 78, 88, .75); color: #fff; }
+.vidazmo-portada-puntos { position: absolute; z-index: 1; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; }
+.vidazmo-portada-puntos button { padding: 10px 3px; border: 0; background: none; cursor: pointer; }
+.vidazmo-portada-puntos button::before {
+    content: "";
+    display: block;
+    width: 18px;
+    height: 4px;
+    border-radius: 4px;
+    background: #4a4e58;
+    transition: width .2s;
+}
+.vidazmo-portada-puntos [aria-current]::before { width: 30px; background: var(--vidazmo-acento); }
+
+/* ---- Mis bibliotecas ---- */
+.vidazmo-pastillas {
+    position: absolute;
+    z-index: 2;
+    top: var(--barra);
+    left: 0;
+    right: 0;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 16px;
+    scrollbar-width: none;
+}
+.vidazmo-sin-portada .vidazmo-pastillas { position: static; }
+.vidazmo-pastillas > * {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(20, 21, 25, .72);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+.vidazmo-pastillas > :active { background: #34363e; }
+.vidazmo-portada ~ .sections .vidazmo-bibliotecas { display: none; }
+.vidazmo-portada :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---- Filas ---- */
+.vidazmo-portada ~ .sections .sectionTitle { font-size: 19px; font-weight: 700; color: var(--jf-palette-text-primary, #fff); }
+.vidazmo-portada ~ .sections .verticalSection { margin-bottom: 8px; }
+.vidazmo-portada ~ .sections .emby-scroller { padding-top: 0 !important; padding-bottom: 0 !important; }
+.vidazmo-portada ~ .sections .cardBox-bottompadded { margin-bottom: 0 !important; }
+.vidazmo-portada ~ .sections .cardTextCentered { text-align: start !important; }
+.vidazmo-portada ~ .sections .cardText { padding-inline: 0; }
+.vidazmo-portada ~ .sections .cardText-first { padding-top: 8px; font-size: 14px; font-weight: 600; color: var(--jf-palette-text-primary, #fff); }
+.vidazmo-portada ~ .sections .cardText-secondary { font-size: 12.5px; color: var(--jf-palette-text-secondary, #a0a0a0); }
+.vidazmo-portada ~ .sections .cardScalable, .vidazmo-portada ~ .sections .cardImageContainer { border-radius: 6px; }
+.vidazmo-portada ~ .sections .itemProgressBar { height: 4px; background: rgba(255, 255, 255, .3); }
+.vidazmo-portada ~ .sections .itemProgressBarForeground { background: var(--vidazmo-acento); }
+/* Capítulos sin ver: que informe sin competir con el cartel */
+.vidazmo-portada ~ .sections .countIndicator { border-radius: 5px; background: rgba(0, 0, 0, .75); color: #fff; box-shadow: none; }
+.vidazmo-portada ~ .sections .cardBox { transition: transform .12s cubic-bezier(.2, 0, 0, 1); }
+.vidazmo-portada ~ .sections .card:active .cardBox { transform: scale(.97); }
+
+/* Las filas propias (filas.js), entre las de Jellyfin: dos de «Reciente en…», destacada, Top 10 y el resto */
+.vidazmo-orden.is-active { display: flex; flex-direction: column; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.vidazmo-orden > .sections,
+.vidazmo-orden > .sections > div:not(.verticalSection),
+.vidazmo-orden > .vidazmo-filas:not([hidden]) { display: contents; }
+.vidazmo-orden > .sections .verticalSection, .vidazmo-orden > .vidazmo-filas > * { order: 1; min-width: 0; max-width: 100%; }
+.vidazmo-orden > .sections > div:not(.verticalSection) > .verticalSection { order: 2; }
+.vidazmo-orden > .vidazmo-filas > .vidazmo-destacada-seccion { order: 3; }
+.vidazmo-orden > .vidazmo-filas > .vidazmo-top-seccion { order: 4; }
+.vidazmo-orden > .sections > div:not(.verticalSection) > .verticalSection:nth-child(n+3),
+.vidazmo-orden > .sections > div:not(.verticalSection) ~ .verticalSection { order: 5; }
+.vidazmo-orden > .vidazmo-filas > .vidazmo-fila-seccion:not(.vidazmo-destacada-seccion):not(.vidazmo-top-seccion) { order: 6; }
+
+@media (max-width: 599px) {
+    .vidazmo-portada ~ .sections .itemsContainer > .card > .cardBox { margin-right: 12px; }
+    .vidazmo-portada ~ .sections .overflowPortraitCard { width: 40vw; }
+    .vidazmo-portada ~ .sections .overflowBackdropCard { width: 68vw; }
+    .vidazmo-portada ~ .sections .overflowPortraitCard .cardOverlayButton-br { display: none; }
+}
+
+/* ---- Apaisado y pantallas anchas: la imagen entera de fondo ---- */
+@media (min-width: 900px), (max-height: 480px) {
+    .vidazmo-portada-fondo { height: 100%; }
+    .vidazmo-portada-lamina::after {
+        background:
+            linear-gradient(to bottom, rgba(0, 0, 0, .7) 0, transparent 22%),
+            linear-gradient(to top, var(--vidazmo-fondo) 0, transparent 45%),
+            linear-gradient(to right, rgba(0, 0, 0, .88) 0, transparent 62%);
+    }
+    .vidazmo-portada-texto { right: auto; width: min(46vw, 620px); padding: 0 0 0 max(3.3%, env(safe-area-inset-left)); align-items: flex-start; text-align: left; }
+    .vidazmo-portada-botones button { flex: none; }
+}
+@media (max-height: 480px) {
+    .vidazmo-portada:not(.vidazmo-sin-portada) { height: 100vh; }
+    .vidazmo-portada-titulo img { max-height: 64px; }
+}
+/* Las bibliotecas ya están en la barra */
+@media (min-width: 900px) {
+    .vidazmo-portada { --barra: 48px; }
+    .vidazmo-portada:not(.vidazmo-sin-portada) .vidazmo-pastillas { display: none; }
+}
+@media (min-width: 900px) and (min-height: 481px) {
+    .vidazmo-portada { height: clamp(460px, 76vh, 800px); }
+    .vidazmo-portada-texto { bottom: 60px; gap: 14px; }
+    .vidazmo-portada-titulo { font-size: 44px; }
+    .vidazmo-portada-titulo img { max-width: min(34vw, 440px); max-height: 170px; }
+    .vidazmo-portada-datos { font-size: 15px; }
+    .vidazmo-portada-sinopsis { -webkit-line-clamp: 3; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vidazmo-portada *, .vidazmo-portada ~ .sections .cardBox { transition: none !important; }
+}

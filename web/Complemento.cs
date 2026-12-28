@@ -19,6 +19,9 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Servicio de la papelera, visto desde Jellyfin. Por defecto, el propio equipo desde un contenedor de Docker.</summary>
     public string PapeleraUrl { get; set; } = "http://172.17.0.1:9195";
 
+    /// <summary>Pantalla de inicio propia: portada grande, bibliotecas en pastillas y colores de Vidazmo.</summary>
+    public bool InicioPropio { get; set; } = true;
+
     /// <summary>Que el Chromecast cambie de calidad solo cuando la conexión va justa.</summary>
     public bool CalidadEnTele { get; set; } = true;
 

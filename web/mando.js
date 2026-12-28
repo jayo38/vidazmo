@@ -988,6 +988,7 @@
         if (iniciado || !d || !d.playbackManager) return;
         iniciado = true;
         pm = d.playbackManager;
+        window.vidazmoReproductor = pm; // para la portada de inicio.js
         eventos = d.events;
         rutas = d.appRouter;
         servidores = d.ServerConnections || servidores;

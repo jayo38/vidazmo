@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.8.0.0",
+        "changelog": "Pantalla de inicio nueva: portada grande, bibliotecas a mano, tarjeta destacada, Top 10, Porque viste y barra que se oscurece poco a poco",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.8.0.0.zip",
+        "checksum": "84a1f3cb1b756dbeb94ac8dfdd515787",
+        "timestamp": "2026-12-28T14:41:24Z"
+      },
+      {
         "version": "1.7.4.0",
         "changelog": "Calidad más estable en la tele: tras una caída sube poco a poco y no repite enseguida la que ha fallado",
         "targetAbi": "12.4.0.0",
