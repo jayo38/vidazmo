@@ -7,6 +7,7 @@
     var MIN_FILA = 3;
     var GUARDAR = 30 * 60000;
     var cache = null;
+    var viendo = false;
     var raiz = document.documentElement;
 
     function el(tipo, clase, texto) {
@@ -236,9 +237,11 @@
 
         var acciones = el('div', 'vidazmo-destacada-acciones');
         var empezada = x.Type === 'Movie' && x.UserData && x.UserData.PlaybackPositionTicks > 0;
-        acciones.appendChild(boton('vidazmo-destacada-ver', 'play_arrow', empezada ? 'Continuar' : 'Empezar a ver', function () {
+        var ver = boton('vidazmo-destacada-ver', 'play_arrow', empezada ? 'Continuar' : 'Empezar a ver', function () {
             reproducir(x);
-        }));
+        });
+        if (x.Type === 'Series' && window.vidazmoInicio) window.vidazmoInicio.capitulo(a, x, ver.lastChild);
+        acciones.appendChild(ver);
         acciones.appendChild(boton('vidazmo-destacada-info', 'info_outline', 'Info', function () {
             abrirFicha(x);
         }));
@@ -284,7 +287,15 @@
     }
 
     function montar() {
-        if (/^#\/video/.test(location.hash)) return;
+        if (/^#\/video/.test(location.hash)) {
+            viendo = true;
+            return;
+        }
+        // Después de ver algo, «Porque viste…» y lo que queda a medias han cambiado
+        if (viendo) {
+            viendo = false;
+            cache = null;
+        }
         var inicio = document.querySelector('.homePage #homeTab');
         var secciones = inicio && inicio.querySelector('.sections');
         var a = window.ApiClient;

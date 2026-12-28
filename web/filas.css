@@ -46,7 +46,7 @@
     z-index: 1;
     left: 0;
     bottom: 4px;
-    width: 30px;
+    min-width: 30px;
     font-size: 32px;
     font-weight: 800;
     line-height: 1;
@@ -55,7 +55,7 @@
     pointer-events: none;
 }
 .vidazmo-top-item .vidazmo-fila-titulo, .vidazmo-top-item .vidazmo-fila-tipo { padding-inline-start: 28px; }
-.vidazmo-top-item:has(.vidazmo-top-num-doble) .vidazmo-fila-titulo, .vidazmo-top-item:has(.vidazmo-top-num-doble) .vidazmo-fila-tipo { padding-inline-start: 42px; }
+.vidazmo-top-num-doble + .vidazmo-fila-boton .vidazmo-fila-titulo, .vidazmo-top-num-doble + .vidazmo-fila-boton .vidazmo-fila-tipo { padding-inline-start: 42px; }
 
 /* ---- Tarjeta destacada ---- */
 .vidazmo-destacada { display: flex; flex-direction: column; background: var(--jf-palette-background-paper, #141519); }

@@ -6,6 +6,7 @@
     var CADA = 7000; // lo que dura cada portada
     var GUARDAR = 30 * 60000; // al volver al inicio salen las mismas
     var guardado = null;
+    var viendo = false;
     var raiz = document.documentElement;
     var quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -45,10 +46,23 @@
         return a.getItems(a.getCurrentUserId(), p).then(function (r) { return r.Items || []; });
     }
 
+    /* Después de ver algo: los mismos títulos con su minuto de ahora, sin los que ya se han terminado */
+    function alDia(a, g) {
+        var antes = g.lista;
+        g.viejo = false;
+        g.lista = null;
+        g.promesa = pedir(a, { Ids: antes.map(function (x) { return x.Id; }).join(',') }).then(function (r) {
+            return antes.map(function (x) { return r.filter(function (y) { return y.Id === x.Id; })[0]; }).filter(Boolean);
+        }).catch(function () { return antes; }).then(function (l) { return (g.lista = l); });
+    }
+
     /* Dos de lo último que ha llegado y el resto, al azar entre lo mejor valorado sin ver */
     function elegir(a) {
         var quien = a.serverId() + a.getCurrentUserId();
-        if (guardado && guardado.quien === quien && Date.now() - guardado.hora < GUARDAR) return guardado.promesa;
+        if (guardado && guardado.quien === quien && Date.now() - guardado.hora < GUARDAR) {
+            if (guardado.lista && guardado.lista.length && guardado.viejo) alDia(a, guardado);
+            return guardado.promesa;
+        }
         var g = { quien: quien, hora: Date.now(), lista: null };
         g.promesa = Promise.all([
             pedir(a, { SortBy: 'DateCreated', SortOrder: 'Descending', Limit: 12 }),
@@ -74,9 +88,12 @@
     function reproducir(x) {
         var pm = window.vidazmoReproductor; // lo deja mando.js
         if (!pm) return abrirFicha(x);
-        // En una serie, Jellyfin elige el capítulo que toca
-        var desde = x.Type === 'Movie' && x.UserData ? x.UserData.PlaybackPositionTicks : 0;
-        Promise.resolve(pm.play({ ids: [x.Id], serverId: x.ServerId, startPositionTicks: desde || undefined }))
+        // Se pregunta en el momento por dónde iba. En una serie, Jellyfin elige el capítulo que toca
+        var a = window.ApiClient;
+        (x.Type === 'Movie' ? a.getItem(a.getCurrentUserId(), x.Id).catch(function () { return x; }) : Promise.resolve(x)).then(function (y) {
+            var desde = y.Type === 'Movie' && y.UserData ? y.UserData.PlaybackPositionTicks : 0;
+            return pm.play({ ids: [x.Id], serverId: x.ServerId, startPositionTicks: desde || undefined });
+        })
             .catch(function (e) { console.debug('Vidazmo', e); });
     }
 
@@ -218,11 +235,18 @@
     }
 
     // Para otras piezas del inicio
-    window.vidazmoInicio = { reproducir: reproducir, abrirFicha: abrirFicha };
+    window.vidazmoInicio = { reproducir: reproducir, abrirFicha: abrirFicha, capitulo: capitulo };
 
     /* ---- Arranque ---- */
     function montar() {
-        if (/^#\/video/.test(location.hash)) return; // mientras se ve algo, la página cambia sin parar
+        if (/^#\/video/.test(location.hash)) { // mientras se ve algo, la página cambia sin parar
+            viendo = true;
+            return;
+        }
+        if (viendo) {
+            viendo = false;
+            if (guardado) guardado.viejo = true;
+        }
         barra();
         var inicio = document.querySelector('.homePage #homeTab');
         var secciones = inicio && inicio.querySelector('.sections');

@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.8.1.0",
+        "changelog": "Las películas a medias siguen donde se dejaron al darles desde la portada; capítulo en la tarjeta destacada y filas al día después de ver algo",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.8.1.0.zip",
+        "checksum": "7b2570940594d7b6be5199659635508f",
+        "timestamp": "2026-12-28T14:58:14Z"
+      },
+      {
         "version": "1.8.0.0",
         "changelog": "Pantalla de inicio nueva: portada grande, bibliotecas a mano, tarjeta destacada, Top 10, Porque viste y barra que se oscurece poco a poco",
         "targetAbi": "12.4.0.0",
