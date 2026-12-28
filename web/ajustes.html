@@ -8,7 +8,7 @@
                         <input type="checkbox" is="emby-checkbox" id="vidazmoMovil" />
                         <span>Calidad automática en la app de Jellyfin para Android</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">Sube y baja la calidad según la conexión. En pruebas. La app Vidazmo ya lo hace siempre por su cuenta.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Sube y baja la calidad según la conexión. Si algún vídeo va mal en esa app, apágalo. La app Vidazmo ya lo hace siempre por su cuenta.</div>
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
@@ -31,7 +31,7 @@
             pagina.addEventListener('pageshow', function () {
                 Dashboard.showLoadingMsg();
                 ApiClient.getPluginConfiguration(id).then(function (c) {
-                    movil.checked = c.CalidadEnMovil;
+                    movil.checked = c.CalidadEnApp;
                     tele.checked = c.CalidadEnTele;
                 }).finally(Dashboard.hideLoadingMsg);
             });
@@ -41,7 +41,7 @@
                 Dashboard.showLoadingMsg();
                 // Se vuelve a pedir para no pisar los demás ajustes
                 ApiClient.getPluginConfiguration(id).then(function (c) {
-                    c.CalidadEnMovil = movil.checked;
+                    c.CalidadEnApp = movil.checked;
                     c.CalidadEnTele = tele.checked;
                     return ApiClient.updatePluginConfiguration(id, c);
                 }).then(Dashboard.processPluginConfigurationUpdateResult, function () {

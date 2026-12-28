@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.10.1.0",
+        "changelog": "La calidad automática en la app oficial de Jellyfin para Android viene encendida; se apaga en los ajustes del complemento",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.10.1.0.zip",
+        "checksum": "3a87ad7a3361b6cdd8ae61051052d455",
+        "timestamp": "2026-12-28T19:52:40Z"
+      },
+      {
         "version": "1.10.0.0",
         "changelog": "Calidad automática en la app oficial de Jellyfin para Android (en pruebas, apagada: se enciende en los ajustes del complemento), pantalla de ajustes y casillas marcadas que se ven bien",
         "targetAbi": "12.4.0.0",

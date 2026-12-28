@@ -25,8 +25,8 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Que el Chromecast cambie de calidad solo cuando la conexión va justa.</summary>
     public bool CalidadEnTele { get; set; } = true;
 
-    /// <summary>Que la app oficial de Jellyfin para Android cambie de calidad sola. Vidazmo ya lo hace por su cuenta.</summary>
-    public bool CalidadEnMovil { get; set; }
+    /// <summary>Que la app oficial de Jellyfin para Android cambie de calidad sola. Vidazmo ya lo hace por su cuenta. En la 1.10.0 era CalidadEnMovil, apagado: con otro nombre, lo guardado no cuenta.</summary>
+    public bool CalidadEnApp { get; set; } = true;
 
     /// <summary>Dirección del servidor para la tele cuando el móvil está en Tailscale. Vacía: la misma que el móvil.</summary>
     public string DireccionTele { get; set; } = string.Empty;

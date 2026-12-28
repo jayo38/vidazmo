@@ -79,7 +79,7 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
     /// 2.7.3) y ya cambia de calidad ella sola. Lo que pide la web que va dentro de la app llega como navegador (Mozilla).
     /// </summary>
     public static bool Es(HttpRequest pedido)
-        => Complemento.Instancia?.Configuration.CalidadEnMovil == true
+        => Complemento.Instancia?.Configuration.CalidadEnApp == true
             && !pedido.Headers.UserAgent.ToString().StartsWith("Mozilla", StringComparison.OrdinalIgnoreCase)
             && Cabecera(pedido, "Client") == "Jellyfin for Android"
             && Cabecera(pedido, "Version").Contains('.', StringComparison.Ordinal);
