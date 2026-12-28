@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.10.0.0",
+        "changelog": "Calidad automática en la app oficial de Jellyfin para Android (en pruebas, apagada: se enciende en los ajustes del complemento), pantalla de ajustes y casillas marcadas que se ven bien",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.10.0.0.zip",
+        "checksum": "1690f945d4f065ca70f48fd24d29e49d",
+        "timestamp": "2026-12-28T19:48:47Z"
+      },
+      {
         "version": "1.9.1.0",
         "changelog": "Bibliotecas sin pestañas: todo en Filtrar. Capítulos en una columna, botón para ir a la serie y títulos largos sin cortar",
         "targetAbi": "12.4.0.0",

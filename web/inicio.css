@@ -23,6 +23,8 @@ html[data-theme="dark"] {
     --jf-palette-secondary-mainChannel: 255 255 255;
 }
 html[data-theme="dark"] .itemProgressBarForeground, html[data-theme="dark"] .mdl-slider-background-lower { background-color: var(--vidazmo-acento); }
+/* La marca de las casillas es blanca y ahora su fondo también */
+html[data-theme="dark"] .emby-checkbox:checked + span + .checkboxOutline > .checkboxIcon-checked { color: #000; }
 /* Sin el fogonazo azul de Android al tocar: cada botón ya responde a su manera */
 * { -webkit-tap-highlight-color: transparent; }
 /* El círculo del usuario, sin color: no es un botón que haya que buscar */

@@ -11,7 +11,7 @@ namespace Vidazmo.Web;
 /// <summary>
 /// Cambia al vuelo lo que sirve la web de Jellyfin, sin tocar sus archivos. Si algo falla se envía el original.
 /// </summary>
-public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Intermediario> logger)
+public partial class Intermediario(RequestDelegate next, Tele tele, Movil movil, ILogger<Intermediario> logger)
 {
     // El rediseño: cada nombre es un .js y un .css
     private static readonly string[] Rediseno = ["inicio", "filas", "bibliotecas", "ficha"];
@@ -41,6 +41,9 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
 
     [GeneratedRegex(@"/Items/[^/]+/PlaybackInfo$", RegexOptions.IgnoreCase)]
     private static partial Regex Reproducir();
+
+    [GeneratedRegex(@"/Sessions/Playing(?:/Progress)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex Aviso();
 
     [GeneratedRegex(@"/Videos/[^/]+/master\.m3u8$", RegexOptions.IgnoreCase)]
     private static partial Regex Lista();
@@ -135,6 +138,23 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             return;
         }
 
+        if (HttpMethods.IsPost(context.Request.Method) && Reproducir().IsMatch(ruta) && Movil.Es(context.Request))
+        {
+            Func<string, string> respuesta = r => r;
+            await CambiarPedido(context, c =>
+            {
+                (var cuerpo, respuesta) = movil.Pedido(context.Request, c);
+                return cuerpo;
+            }).ConfigureAwait(false);
+            await Transformar(context, respuesta, false).ConfigureAwait(false);
+            return;
+        }
+
+        if (HttpMethods.IsPost(context.Request.Method) && Aviso().IsMatch(ruta) && Movil.Es(context.Request))
+        {
+            await CambiarPedido(context, movil.Aviso).ConfigureAwait(false);
+        }
+
         if (HttpMethods.IsGet(context.Request.Method) && Lista().IsMatch(ruta))
         {
             var sesion = context.Request.Query["PlaySessionId"].ToString();
@@ -153,6 +173,19 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
         {
             if (!Trozo().IsMatch(ruta))
             {
+                if (movil.Buscar(context.Request) is { } envio)
+                {
+                    if (envio.Cortado)
+                    {
+                        // La app da error y vuelve a pedir el vídeo, ya convertido
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return;
+                    }
+
+                    await envio.Enviar(context, next).ConfigureAwait(false);
+                    return;
+                }
+
                 await next(context).ConfigureAwait(false);
                 return;
             }
@@ -212,6 +245,27 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
             context,
             r => tele.Respuesta(r, medido),
             false).ConfigureAwait(false);
+    }
+
+    /// <summary>Cambia lo que ha pedido la app antes de que lo lea Jellyfin.</summary>
+    private async Task CambiarPedido(HttpContext context, Func<string, string> cambio)
+    {
+        using var original = new MemoryStream();
+        await context.Request.Body.CopyToAsync(original, context.RequestAborted).ConfigureAwait(false);
+        var datos = original.ToArray();
+        try
+        {
+            datos = Encoding.UTF8.GetBytes(cambio(Encoding.UTF8.GetString(datos)));
+        }
+#pragma warning disable CA1031 // Si no se entiende, se deja como lo ha pedido
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            logger.LogWarning(e, "Vidazmo: petición de la app sin cambios");
+        }
+
+        context.Request.Body = new MemoryStream(datos);
+        context.Request.ContentLength = datos.Length;
     }
 
     internal static string CambiarPortada(string html)

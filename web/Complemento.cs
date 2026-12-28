@@ -25,6 +25,9 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Que el Chromecast cambie de calidad solo cuando la conexión va justa.</summary>
     public bool CalidadEnTele { get; set; } = true;
 
+    /// <summary>Que la app oficial de Jellyfin para Android cambie de calidad sola. Vidazmo ya lo hace por su cuenta.</summary>
+    public bool CalidadEnMovil { get; set; }
+
     /// <summary>Dirección del servidor para la tele cuando el móvil está en Tailscale. Vacía: la misma que el móvil.</summary>
     public string DireccionTele { get; set; } = string.Empty;
 
@@ -39,7 +42,7 @@ public class Ajustes : BasePluginConfiguration
     public Guid[] UsuariosRevisados { get; set; } = [];
 }
 
-public class Complemento : BasePlugin<Ajustes>
+public class Complemento : BasePlugin<Ajustes>, IHasWebPages
 {
     public Complemento(IApplicationPaths paths, IXmlSerializer xml)
         : base(paths, xml) => Instancia = this;
@@ -51,6 +54,9 @@ public class Complemento : BasePlugin<Ajustes>
     public override Guid Id => Guid.Parse("5a0c9b1e-6d0b-4c55-9f5e-1d2a7c0e38b4");
 
     public override string Description => "Logos, subtítulos, Chromecast y papelera de Vidazmo en la web de Jellyfin.";
+
+    /// <summary>La pantalla de ajustes: Panel de control, Complementos, Vidazmo.</summary>
+    public IEnumerable<PluginPageInfo> GetPages() => [new PluginPageInfo { Name = "Vidazmo", EmbeddedResourcePath = "ajustes.html" }];
 }
 
 public class Registro : IPluginServiceRegistrator
@@ -62,8 +68,10 @@ public class Registro : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Actualizacion>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Actualizacion>());
         serviceCollection.AddSingleton<Tele>();
+        serviceCollection.AddSingleton<Movil>();
         serviceCollection.AddSingleton<Pases>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Tele>());
+        serviceCollection.AddHostedService(s => s.GetRequiredService<Movil>());
         serviceCollection.AddScoped<IEventConsumer<UserCreatedEventArgs>, SubtitulosEspanol>();
     }
 }
