@@ -13,24 +13,28 @@ html[data-theme="dark"] {
     --jf-palette-background-default: #000;
     --jf-palette-background-paper: #141519;
     --jf-palette-AppBar-defaultBg: #141519;
-    --jf-palette-primary-main: var(--vidazmo-acento);
-    --jf-palette-primary-mainChannel: var(--vidazmo-acento-rgb);
-    --jf-palette-primary-dark: var(--vidazmo-acento);
-    --jf-palette-primary-light: var(--vidazmo-acento);
-    --jf-palette-primary-contrastText: var(--vidazmo-sobre);
-    --jf-palette-secondary-main: var(--vidazmo-acento);
-    --jf-palette-secondary-mainChannel: var(--vidazmo-acento-rgb);
+    /* Botones y selecciones, en blanco; el acento solo marca el progreso */
+    --jf-palette-primary-main: #fff;
+    --jf-palette-primary-mainChannel: 255 255 255;
+    --jf-palette-primary-dark: #dadada;
+    --jf-palette-primary-light: #fff;
+    --jf-palette-primary-contrastText: #000;
+    --jf-palette-secondary-main: #fff;
+    --jf-palette-secondary-mainChannel: 255 255 255;
 }
+html[data-theme="dark"] .itemProgressBarForeground, html[data-theme="dark"] .mdl-slider-background-lower { background-color: var(--vidazmo-acento); }
+/* Sin el fogonazo azul de Android al tocar: cada botón ya responde a su manera */
+* { -webkit-tap-highlight-color: transparent; }
 /* El círculo del usuario, sin color: no es un botón que haya que buscar */
 html[data-theme="dark"] header.MuiAppBar-root .MuiAvatar-root { background-color: #34363e; color: #fff; }
 
 /* ---- Barra: de transparente a negra en los primeros 140 px, en vez de gris de golpe ---- */
-.vidazmo-barra header.MuiAppBar-root {
+.vidazmo-cabecera header.MuiAppBar-root {
     background: none !important;
     box-shadow: none !important;
     transition: none;
 }
-.vidazmo-barra header.MuiAppBar-root::before {
+.vidazmo-cabecera header.MuiAppBar-root::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -40,7 +44,7 @@ html[data-theme="dark"] header.MuiAppBar-root .MuiAvatar-root { background-color
     pointer-events: none;
 }
 /* Con el tema claro los iconos son negros: la barra no llega a ser transparente */
-html[data-theme="light"].vidazmo-barra header.MuiAppBar-root::before { opacity: max(.85, var(--vidazmo-bajado, 0)); }
+html[data-theme="light"].vidazmo-cabecera header.MuiAppBar-root::before { opacity: max(.85, var(--vidazmo-bajado, 0)); }
 
 /* ---- Portada: la imagen arriba, sin estirarla a lo alto para no cortar caras, y el texto debajo ---- */
 .vidazmo-portada {
@@ -209,7 +213,7 @@ html[data-theme="light"].vidazmo-barra header.MuiAppBar-root::before { opacity: 
 .vidazmo-portada ~ .sections .card:active .cardBox { transform: scale(.97); }
 
 /* Las filas propias (filas.js), entre las de Jellyfin: dos de «Reciente en…», destacada, Top 10 y el resto */
-.vidazmo-orden.is-active { display: flex; flex-direction: column; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.vidazmo-orden.is-active { display: flex; flex-direction: column; padding-bottom: calc(28px + var(--vidazmo-nav, 0px) + env(safe-area-inset-bottom)); }
 .vidazmo-orden > .sections,
 .vidazmo-orden > .sections > div:not(.verticalSection),
 .vidazmo-orden > .vidazmo-filas:not([hidden]) { display: contents; }
@@ -241,11 +245,15 @@ html[data-theme="light"].vidazmo-barra header.MuiAppBar-root::before { opacity: 
     .vidazmo-portada-botones button { flex: none; }
 }
 @media (max-height: 480px) {
-    .vidazmo-portada:not(.vidazmo-sin-portada) { height: 100vh; }
-    .vidazmo-portada-titulo img { max-height: 64px; }
+    .vidazmo-portada:not(.vidazmo-sin-portada) { height: calc(100vh - var(--vidazmo-nav, 0px) - env(safe-area-inset-bottom)); min-height: 300px; }
+    .vidazmo-portada-titulo img { max-height: 48px; }
 }
 /* Las bibliotecas ya están en la barra */
 @media (min-width: 900px) {
+    .vidazmo-orden.is-active { flex-flow: row wrap; }
+    .vidazmo-orden > .vidazmo-portada, .vidazmo-orden > .sections .verticalSection, .vidazmo-orden > .vidazmo-filas > * { flex: 0 0 100%; }
+    .vidazmo-orden > .sections .verticalSection.vidazmo-corta { flex: 0 0 50%; max-width: 50%; }
+    .vidazmo-corta :is(.padded-left, .emby-scroller) { padding-left: 3.3vw !important; }
     .vidazmo-portada { --barra: 48px; }
     .vidazmo-portada:not(.vidazmo-sin-portada) .vidazmo-pastillas { display: none; }
 }

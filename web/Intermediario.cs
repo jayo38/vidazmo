@@ -13,6 +13,9 @@ namespace Vidazmo.Web;
 /// </summary>
 public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Intermediario> logger)
 {
+    // El rediseño: cada nombre es un .js y un .css
+    private static readonly string[] Rediseno = ["inicio", "filas", "bibliotecas", "ficha"];
+
     private const int MaximoBytes = 20_000_000;
 
     private static readonly Dictionary<string, byte[]> Archivos = Cargar();
@@ -22,7 +25,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
     [GeneratedRegex(@"/web/(?:favicons/)?(icon-transparent|banner-light|banner-dark|favicon|notificationicon|touchicon\d*)(?:\.[0-9a-f]{8,})?\.(png|ico)$", RegexOptions.IgnoreCase)]
     private static partial Regex Imagen();
 
-    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js|actualizar\.js|inicio\.(?:js|css)|filas\.(?:js|css))$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js|actualizar\.js|(?:inicio|filas|bibliotecas|ficha)\.(?:js|css))$", RegexOptions.IgnoreCase)]
     private static partial Regex Propio();
 
     // La página que abre el Chromecast
@@ -227,7 +230,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, ILogger<Inte
         // Va delante: vidazmo.js lo mira nada más cargar
         var extra = (Complemento.Instancia?.Configuration.ReceptorTele is { } codigo && Codigo().IsMatch(codigo) ? $"<script>window.vidazmoReceptor='{codigo}'</script>" : string.Empty)
             + $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script><script src=\"actualizar.js?v={Version}\"></script>"
-            + (Complemento.Instancia?.Configuration.InicioPropio == false ? string.Empty : $"<link rel=\"stylesheet\" href=\"inicio.css?v={Version}\"><link rel=\"stylesheet\" href=\"filas.css?v={Version}\"><script src=\"inicio.js?v={Version}\"></script><script src=\"filas.js?v={Version}\"></script>")
+            + (Complemento.Instancia?.Configuration.InicioPropio == false ? string.Empty : string.Concat(Rediseno.Select(n => $"<link rel=\"stylesheet\" href=\"{n}.css?v={Version}\"><script src=\"{n}.js?v={Version}\"></script>")))
             // Si el mando no llega, la web sigue cargando los demás complementos
             + "<script>window.vidazmoMando=window.vidazmoMando||function(){return Promise.resolve(function(){this.id=this.name=this.type='vidazmo-mando'})}</script>";
         return html.Insert(fin, extra)

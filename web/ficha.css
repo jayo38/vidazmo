@@ -1,0 +1,763 @@
+/* Página de ficha de Vidazmo: película, serie, temporada y capítulo.
+   Solo actúa fuera de html.layout-tv. Los colores oscuros, solo con el tema oscuro de fábrica. */
+
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha {
+    --vidazmo-ficha-barra: calc(48px + env(safe-area-inset-top));
+    padding-top: 0 !important;
+    overflow-x: clip;
+}
+html[data-theme="dark"]:not(.layout-tv) .itemDetailPage.vidazmo-ficha {
+    background: var(--vidazmo-fondo, #000) !important;
+    color: #fff;
+}
+
+/* ---- Fondo superior a sangre (sin cortar caras en vertical) ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop {
+    display: block !important;
+    position: relative !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: calc(clamp(230px, 38vh, 360px) + var(--vidazmo-ficha-barra)) !important;
+    margin: calc(-1 * var(--vidazmo-ficha-barra)) 0 0 !important; /* por detrás de la barra, que ahí es transparente */
+    background-size: cover !important;
+    background-position: center 20% !important;
+    background-repeat: no-repeat !important;
+    background-color: var(--jf-palette-background-paper, #141519) !important;
+    animation: none !important;
+    opacity: 1 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop::before,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop::before {
+    background: linear-gradient(to bottom, rgba(0, 0, 0, .72) 0, transparent 36%);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop::after {
+    background: linear-gradient(to top, var(--vidazmo-fondo, #000) 0, rgba(0, 0, 0, .55) 38%, transparent 78%);
+}
+
+/* Ocultamos el póster flotante de Jellyfin (en móvil y PC usamos el fondo a sangre) y su logo flotante */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailImageContainer {
+    display: none !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-logo .detailLogo {
+    display: none !important;
+}
+
+/* ---- Contenedor principal ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailPageWrapperContainer {
+    position: relative;
+    margin-top: -64px !important;
+    padding-top: 0 !important;
+    background: transparent !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailPagePrimaryContainer {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailRibbon {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 14px;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)) !important;
+    background: transparent !important;
+}
+
+/* ---- Logo / título y metadatos ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .infoWrapper {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer {
+    margin: 0 !important;
+    padding: 0 !important;
+    text-align: start;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer h1,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer .itemName {
+    margin: 0 !important;
+    font-size: 26px !important;
+    font-weight: 800 !important;
+    line-height: 1.15 !important;
+    letter-spacing: -.01em;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer .parentName {
+    margin: 0 0 4px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: var(--jf-palette-text-secondary, #a0a0a0);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer .parentName a {
+    color: inherit !important;
+    text-decoration: none;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-logo .nameContainer .itemName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+.vidazmo-ficha-logo {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(68vw, 300px);
+    max-height: 82px;
+    object-fit: contain;
+    object-position: left bottom;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .7));
+}
+
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemMiscInfo {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0 !important;
+    font-size: 13.5px !important;
+    font-weight: 500;
+    color: var(--jf-palette-text-secondary, #b2b5be);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemMiscInfo .mediaInfoItem {
+    margin: 0 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemMiscInfo .starIcon {
+    color: var(--vidazmo-acento, #1fa2f5) !important;
+    margin-right: 2px;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemMiscInfo .mediaInfoOfficialRating {
+    padding: 1px 6px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 4px;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.vidazmo-ficha-generos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+.vidazmo-ficha-genero {
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .09);
+    color: var(--jf-palette-text-secondary, #d0d2da);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* ---- Botonera principal: play blanco grande + acciones discretas sin azul al pulsar ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center;
+    gap: 8px !important;
+    margin: 2px 0 0 !important;
+    padding: 0 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton {
+    flex: none;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, .09) !important;
+    color: var(--jf-palette-text-primary, #fff) !important;
+    font-size: 14px !important;
+    font-weight: 600;
+    transition: transform .12s cubic-bezier(.2, 0, 0, 1), background-color .12s;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton:hover,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton:focus {
+    background: rgba(255, 255, 255, .15) !important;
+    color: var(--jf-palette-text-primary, #fff) !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton:active {
+    transform: scale(.96);
+    background: rgba(255, 255, 255, .22) !important;
+    color: var(--jf-palette-text-primary, #fff) !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton:focus-visible {
+    outline: 2px solid #fff !important;
+    outline-offset: 2px;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton.hide {
+    display: none !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton-content {
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px;
+    padding: 0 !important;
+    line-height: 1 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton-icon {
+    font-size: 22px !important;
+    margin: 0 !important;
+}
+/* Estados activos (favorito / visto) sin teñir toda la caja */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnUserRating.ratingbutton-icon-withrating .detailButton-icon,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .ratingbutton-icon-withrating {
+    color: #ff4d6d !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .playstatebutton-icon-played {
+    color: var(--vidazmo-acento, #1fa2f5) !important;
+}
+
+/* Botón principal de reproducción: blanco a todo lo ancho en móvil */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlay {
+    order: -2;
+    flex: 1 0 100% !important;
+    min-height: 46px !important;
+    padding: 0 18px !important;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 15.5px !important;
+    font-weight: 700 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlay:hover,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlay:focus {
+    background: #eaeaea !important;
+    color: #000 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlay:active {
+    background: #dcdcdc !important;
+    color: #000 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlay .detailButton-icon {
+    font-size: 24px !important;
+    color: #000 !important;
+}
+.vidazmo-ficha-play-texto {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Botón propio de Audio y subtítulos */
+.vidazmo-ficha-btn-pistas-texto {
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* ---- Contenido principal y sinopsis plegable ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailPagePrimaryContent {
+    margin: 0 !important;
+    padding: 16px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)) !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailSection {
+    max-width: none !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailSectionContent {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-generos .detailSectionContent .itemGenres {
+    display: none !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .tagline {
+    margin: 0 0 6px !important;
+    font-size: 15px !important;
+    font-weight: 600;
+    color: var(--jf-palette-text-primary, #fff);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .overview {
+    margin: 0 !important;
+    font-size: 14.5px !important;
+    line-height: 1.5 !important;
+    color: var(--jf-palette-text-secondary, #d4d6de);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .overview.vidazmo-ficha-sinopsis-plegada {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .overview-controls .overview-expand {
+    display: none !important;
+}
+.vidazmo-ficha-sinopsis-mas {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--jf-palette-text-primary, #fff);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.vidazmo-ficha-sinopsis-mas:active { opacity: .7; }
+
+/* Ficha técnica compacta (director, guión, etc.) */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemDetailsGroup {
+    margin-top: 14px !important;
+    font-size: 13px !important;
+    color: var(--jf-palette-text-secondary, #a0a0a0);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemDetailsGroup a {
+    color: var(--jf-palette-text-primary, #e4e6ec) !important;
+    text-decoration: none;
+}
+
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemTags {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+}
+/* Ya están en la cabecera */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-generos .itemDetailsGroup > :has(a[href*="genreId="]) { display: none !important; }
+
+/* Carteles de reparto y parecidos, como en el resto */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardTextCentered { text-align: start !important; }
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardText { padding-inline: 0; }
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardText-first { padding-top: 8px; font-size: 14px; font-weight: 600; }
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardText-secondary { font-size: 12.5px; }
+@media (max-width: 899px) { html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardOverlayButton-br { display: none; } }
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop::after { bottom: -1px; }
+
+/* Contadores de los carteles, como en el inicio */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .countIndicator, html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .playedIndicator {
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .75);
+    color: #fff !important;
+    box-shadow: none;
+}
+
+/* Móvil: la cabecera, centrada como la portada del inicio. En pantallas anchas, todo a la izquierda */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemMiscInfo, html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons { justify-content: flex-start !important; }
+@media (max-width: 899px) {
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .infoWrapper { align-items: center; }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer { text-align: center; }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemMiscInfo, html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons, .vidazmo-ficha-generos { justify-content: center !important; }
+    .vidazmo-ficha-logo { object-position: center bottom; }
+}
+
+/* ---- Hoja desde abajo: vídeo, audio y subtítulos ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-pistas-listas .trackSelections {
+    display: none !important;
+}
+.vidazmo-ficha-hoja {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1500;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, .65);
+    color: var(--jf-palette-text-primary, #fff);
+}
+.vidazmo-ficha-hoja .trackSelections {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 82vh;
+    margin: 0 !important;
+    padding: 16px 18px max(18px, env(safe-area-inset-bottom)) !important;
+    border-radius: 16px 16px 0 0;
+    background: var(--jf-palette-background-paper, #141519) !important;
+    color: var(--jf-palette-text-primary, #fff);
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, .65);
+    overflow-y: auto;
+    box-sizing: border-box;
+    animation: vidazmo-ficha-subir .2s ease-out;
+}
+@keyframes vidazmo-ficha-subir {
+    from { transform: translateY(28px); opacity: 0; }
+}
+.vidazmo-ficha-pistas-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+.vidazmo-ficha-pistas-cabecera h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+}
+.vidazmo-ficha-pistas-cerrar {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    color: #000;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.vidazmo-ficha-pistas-cerrar:active { opacity: .8; }
+
+.vidazmo-ficha-hoja .trackSelectionFieldContainer {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+}
+.vidazmo-ficha-hoja .emby-select {
+    width: 100% !important;
+    min-height: 44px;
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(255, 255, 255, .14) !important;
+    background-color: rgba(255, 255, 255, .06) !important;
+    color: var(--jf-palette-text-primary, #fff) !important;
+}
+.vidazmo-ficha-hoja .selectLabel {
+    margin-bottom: 4px;
+    font-size: 12.5px;
+    color: var(--jf-palette-text-secondary, #a0a0a0);
+}
+
+/* ---- Sección secundaria (episodios, reparto, parecidos) ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailPageSecondaryContainer {
+    margin: 0 !important;
+    padding: 18px 0 calc(28px + var(--vidazmo-nav, 0px) + env(safe-area-inset-bottom)) !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailVerticalSection {
+    margin: 0 0 22px !important;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)) !important;
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailVerticalSection .sectionTitle {
+    margin: 0 0 10px !important;
+    padding: 0 !important;
+    font-size: 19px !important;
+    font-weight: 700 !important;
+    color: var(--jf-palette-text-primary, #fff);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardScalable,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .cardImageContainer {
+    border-radius: 6px;
+}
+
+/* Cuando cargan nuestros capítulos en una serie, ocultamos el grid de temporadas y NextUp repetido */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-episodios #childrenCollapsible,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-episodios #listChildrenCollapsible,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha.vidazmo-ficha-con-episodios .nextUpSection {
+    display: none !important;
+}
+
+/* ---- Lista propia de temporadas y capítulos (en Series) ---- */
+.vidazmo-ficha-episodios {
+    margin: 0 0 24px;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+.vidazmo-ficha-ep-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.vidazmo-ficha-ep-titulo-sec {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+}
+.vidazmo-ficha-ep-cuenta {
+    font-size: 13px;
+    color: var(--jf-palette-text-secondary, #a0a0a0);
+}
+
+.vidazmo-ficha-temp-pastillas {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 0 0 14px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+}
+.vidazmo-ficha-temp-pastillas::-webkit-scrollbar { display: none; }
+.vidazmo-ficha-temp-pastilla {
+    flex: none;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .06);
+    color: var(--jf-palette-text-secondary, #d0d2da);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .12s, border-color .12s;
+}
+.vidazmo-ficha-temp-pastilla[aria-pressed="true"] {
+    background: #fff;
+    border-color: #fff;
+    color: #000;
+}
+.vidazmo-ficha-temp-pastilla:active { opacity: .8; }
+
+.vidazmo-ficha-temp-select {
+    display: block;
+    width: auto;
+    min-width: 180px;
+    max-width: 100%;
+    min-height: 40px;
+    margin: 0 0 14px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 8px;
+    background: var(--jf-palette-background-paper, #141519);
+    color: var(--jf-palette-text-primary, #fff);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.vidazmo-ficha-ep-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.vidazmo-ficha-ep-fila {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--jf-palette-background-paper, #141519);
+    transition: background-color .12s, transform .12s cubic-bezier(.2, 0, 0, 1);
+}
+.vidazmo-ficha-ep-fila:active { background: #1e2026; }
+
+.vidazmo-ficha-ep-arriba {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.vidazmo-ficha-ep-thumb {
+    position: relative;
+    flex: none;
+    width: 136px;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    padding: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #0c0d10;
+    cursor: pointer;
+}
+.vidazmo-ficha-ep-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.vidazmo-ficha-ep-play-ico {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .62);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+}
+.vidazmo-ficha-ep-duracion {
+    position: absolute;
+    right: 5px;
+    bottom: 6px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .78);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+}
+.vidazmo-ficha-ep-visto {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .75);
+    color: var(--vidazmo-acento, #1fa2f5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+}
+.vidazmo-ficha-ep-progreso {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3.5px;
+    background: rgba(255, 255, 255, .28);
+}
+.vidazmo-ficha-ep-progreso-barra {
+    height: 100%;
+    background: var(--vidazmo-acento, #1fa2f5);
+}
+
+.vidazmo-ficha-ep-datos {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+}
+.vidazmo-ficha-ep-titulo {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--jf-palette-text-primary, #fff);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.vidazmo-ficha-ep-sub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--jf-palette-text-secondary, #a0a0a0);
+}
+.vidazmo-ficha-ep-mas {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--jf-palette-text-secondary, #a0a0a0);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.vidazmo-ficha-ep-mas:active { background: rgba(255, 255, 255, .12); color: #fff; }
+
+.vidazmo-ficha-ep-sinopsis {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--jf-palette-text-secondary, #b2b5be);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+/* ---- Lista nativa de capítulos en páginas de Temporada ---- */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha #listChildrenCollapsible .listItem {
+    margin-bottom: 10px;
+    padding: 10px !important;
+    border-radius: 10px;
+    background: var(--jf-palette-background-paper, #141519);
+}
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha #listChildrenCollapsible .listItemImage {
+    border-radius: 6px;
+}
+
+/* ---- PC y pantallas anchas ---- */
+@media (min-width: 900px) {
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .itemBackdrop {
+        height: calc(clamp(340px, 50vh, 500px) + 48px) !important;
+    }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailPageWrapperContainer {
+        margin-top: -150px !important;
+        max-width: 1220px;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailRibbon,
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailPagePrimaryContent,
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .detailVerticalSection,
+    .vidazmo-ficha-episodios {
+        padding-left: 3.3% !important;
+        padding-right: 3.3% !important;
+    }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer h1,
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .nameContainer .itemName {
+        font-size: 38px !important;
+    }
+    .vidazmo-ficha-logo {
+        max-width: 420px;
+        max-height: 130px;
+    }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlay {
+        flex: 0 0 auto !important;
+        min-width: 210px;
+        padding: 0 24px !important;
+    }
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .overview {
+        max-width: 72ch;
+        font-size: 15.5px !important;
+    }
+    .vidazmo-ficha-hoja {
+        align-items: center;
+    }
+    .vidazmo-ficha-hoja .trackSelections {
+        border-radius: 14px;
+    }
+    .vidazmo-ficha-ep-lista {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+        gap: 14px;
+    }
+    .vidazmo-ficha-ep-thumb {
+        width: 170px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton,
+    .vidazmo-ficha-ep-fila,
+    .vidazmo-ficha-hoja .trackSelections {
+        transition: none !important;
+        animation: none !important;
+    }
+}

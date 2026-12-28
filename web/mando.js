@@ -109,6 +109,8 @@
         history.go(-capas.length);
     }
 
+    window.vidazmoCapas = { abrir: abrirCapa, cerrar: cerrarCapa }; // para bibliotecas.js y ficha.js
+
     window.addEventListener('popstate', function () {
         if (!capas.length) return;
         do {

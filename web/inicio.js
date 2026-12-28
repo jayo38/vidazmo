@@ -4,8 +4,8 @@
     'use strict';
     var CUANTAS = 5;
     var CADA = 7000; // lo que dura cada portada
-    var GUARDAR = 30 * 60000; // al volver al inicio salen las mismas
-    var guardado = null;
+    var GUARDAR = 6 * 3600000; // salen las mismas unas horas: se pintan al momento y sus imágenes ya están en el móvil
+    var guardados = {};
     var viendo = false;
     var raiz = document.documentElement;
     var quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,7 +32,7 @@
     function barra() {
         var b = document.querySelector('header.MuiAppBar-root');
         // El panel de administración tiene su propia barra y se queda como está
-        raiz.classList.toggle('vidazmo-barra', !!b && !/^#\/(dashboard|configurationpage)/.test(location.hash));
+        raiz.classList.toggle('vidazmo-cabecera', !!b && !/^#\/(dashboard|configurationpage)/.test(location.hash));
         if (b) b.style.setProperty('--vidazmo-bajado', Math.min(1, Math.max(0, window.pageYOffset) / 140).toFixed(3));
     }
 
@@ -53,31 +53,59 @@
         g.lista = null;
         g.promesa = pedir(a, { Ids: antes.map(function (x) { return x.Id; }).join(',') }).then(function (r) {
             return antes.map(function (x) { return r.filter(function (y) { return y.Id === x.Id; })[0]; }).filter(Boolean);
-        }).catch(function () { return antes; }).then(function (l) { return (g.lista = l); });
+        }).catch(function () { return antes; }).then(function (l) {
+            guardar(g, l);
+            return (g.lista = l);
+        });
+        return g.promesa;
+    }
+
+    /* Solo lo que se pinta: así la app abre con la portada puesta, sin esperar al servidor */
+    function guardar(g, l) {
+        try {
+            localStorage.setItem('vidazmo-portada-' + g.clave, JSON.stringify({ hora: g.hora, lista: l.map(function (x) {
+                return {
+                    Id: x.Id, ServerId: x.ServerId, Name: x.Name, Type: x.Type, ProductionYear: x.ProductionYear, CommunityRating: x.CommunityRating,
+                    Overview: (x.Overview || '').slice(0, 400), Genres: x.Genres, BackdropImageTags: x.BackdropImageTags, ImageTags: x.ImageTags,
+                    UserData: { PlaybackPositionTicks: x.UserData ? x.UserData.PlaybackPositionTicks : 0 }
+                };
+            }) }));
+        } catch (e) { console.debug('Vidazmo', e); }
+    }
+
+    function recordar(clave) {
+        try {
+            var m = JSON.parse(localStorage.getItem('vidazmo-portada-' + clave));
+            if (m && m.lista && m.lista.length && Date.now() - m.hora < GUARDAR) return { clave: clave, hora: m.hora, lista: m.lista, promesa: Promise.resolve(m.lista), dudoso: true };
+        } catch (e) { console.debug('Vidazmo', e); }
+        return null;
     }
 
     /* Dos de lo último que ha llegado y el resto, al azar entre lo mejor valorado sin ver */
-    function elegir(a) {
-        var quien = a.serverId() + a.getCurrentUserId();
-        if (guardado && guardado.quien === quien && Date.now() - guardado.hora < GUARDAR) {
-            if (guardado.lista && guardado.lista.length && guardado.viejo) alDia(a, guardado);
-            return guardado.promesa;
+    function elegir(a, padre) {
+        var clave = a.serverId() + a.getCurrentUserId() + (padre || '');
+        var g = guardados[clave] || (guardados[clave] = recordar(clave));
+        if (g && Date.now() - g.hora < GUARDAR) {
+            if (g.lista && g.lista.length && g.viejo) alDia(a, g);
+            return g;
         }
-        var g = { quien: quien, hora: Date.now(), lista: null };
+        g = { clave: clave, hora: Date.now(), lista: null };
+        var en = function (p) { if (padre) p.ParentId = padre; return pedir(a, p); };
         g.promesa = Promise.all([
-            pedir(a, { SortBy: 'DateCreated', SortOrder: 'Descending', Limit: 12 }),
-            pedir(a, { SortBy: 'Random', MinCommunityRating: 7, Limit: 8 })
+            en({ SortBy: 'DateCreated', SortOrder: 'Descending', Limit: 12 }),
+            en({ SortBy: 'Random', MinCommunityRating: 7, Limit: 8 })
         ]).then(function (r) {
             var vistos = {};
             g.lista = r[0].slice(0, 2).concat(r[1], r[0].slice(2)).filter(function (x) {
                 if (vistos[x.Id] || !(x.BackdropImageTags || []).length) return false;
                 return (vistos[x.Id] = true);
             }).slice(0, CUANTAS);
+            guardar(g, g.lista);
             return g.lista;
         });
-        g.promesa.catch(function () { if (guardado === g) guardado = null; });
-        guardado = g;
-        return g.promesa;
+        g.promesa.catch(function () { if (guardados[clave] === g) guardados[clave] = null; });
+        guardados[clave] = g;
+        return g;
     }
 
     /* ---- Portada ---- */
@@ -90,8 +118,8 @@
         if (!pm) return abrirFicha(x);
         // Se pregunta en el momento por dónde iba. En una serie, Jellyfin elige el capítulo que toca
         var a = window.ApiClient;
-        (x.Type === 'Movie' ? a.getItem(a.getCurrentUserId(), x.Id).catch(function () { return x; }) : Promise.resolve(x)).then(function (y) {
-            var desde = y.Type === 'Movie' && y.UserData ? y.UserData.PlaybackPositionTicks : 0;
+        (x.Type !== 'Series' ? a.getItem(a.getCurrentUserId(), x.Id).catch(function () { return x; }) : Promise.resolve(x)).then(function (y) {
+            var desde = y.Type !== 'Series' && y.UserData ? y.UserData.PlaybackPositionTicks : 0;
             return pm.play({ ids: [x.Id], serverId: x.ServerId, startPositionTicks: desde || undefined });
         })
             .catch(function (e) { console.debug('Vidazmo', e); });
@@ -111,19 +139,26 @@
         }).catch(function (e) { console.debug('Vidazmo', e); });
     }
 
+    /* Primero la que se ve; las demás esperan, para no pedirle cinco a la vez al servidor */
+    function poner(img, src, ya) {
+        if (ya) img.src = src; else img.setAttribute('data-vidazmo-src', src);
+    }
+
     function lamina(a, x, primera) {
         var l = el('div', 'vidazmo-portada-lamina');
         l.setAttribute('role', 'group');
         l.setAttribute('aria-label', x.Name);
-        var alto = Math.min(760, window.innerHeight * .7);
-        var ancho = Math.max(window.innerWidth, alto * 16 / 9) * Math.min(2, window.devicePixelRatio || 1);
+        l.setAttribute('data-id', x.Id);
+        var grande = window.innerWidth >= 900 || window.innerHeight <= 480;
+        var alto = grande ? Math.min(760, window.innerHeight * .7) : window.innerHeight * .5;
+        var ancho = Math.min(grande ? 1920 : 1280, Math.max(window.innerWidth, alto * 16 / 9) * Math.min(2, window.devicePixelRatio || 1));
         var f = el('img', 'vidazmo-portada-fondo');
         f.alt = '';
         f.decoding = 'async';
-        if (!primera) f.loading = 'lazy';
+        if (primera) f.setAttribute('fetchpriority', 'high');
         f.onload = function () { f.classList.add('vidazmo-lista'); };
         // De 320 en 320, para que el servidor no guarde una copia por cada móvil
-        f.src = imagen(a, x, 'Backdrop', x.BackdropImageTags[0], Math.min(1920, Math.ceil(ancho / 320) * 320));
+        poner(f, imagen(a, x, 'Backdrop', x.BackdropImageTags[0], Math.ceil(ancho / 320) * 320), primera);
         f.addEventListener('click', function () { abrirFicha(x); });
         l.appendChild(f);
 
@@ -134,7 +169,7 @@
             var i = el('img');
             i.alt = x.Name;
             i.onerror = function () { titulo.textContent = x.Name; };
-            i.src = imagen(a, x, 'Logo', logo, 800);
+            poner(i, imagen(a, x, 'Logo', logo, 800), primera);
             titulo.appendChild(i);
         } else {
             titulo.textContent = x.Name;
@@ -161,6 +196,14 @@
         lista.forEach(function (x, n) { tira.appendChild(lamina(a, x, !n)); });
         caja.appendChild(tira);
         if (lista.length < 2) return;
+        var resto = function () {
+            tira.querySelectorAll('[data-vidazmo-src]').forEach(function (i) {
+                i.src = i.getAttribute('data-vidazmo-src');
+                i.removeAttribute('data-vidazmo-src');
+            });
+        };
+        tira.querySelector('.vidazmo-portada-fondo').addEventListener('load', resto);
+        setTimeout(resto, 2500);
 
         var puntos = el('div', 'vidazmo-portada-puntos');
         lista.forEach(function (x, n) {
@@ -225,6 +268,7 @@
             var nombre = texto && texto.textContent.trim();
             if (!nombre) return;
             var b = el(enlace ? 'a' : 'button', '', nombre);
+            b.draggable = false;
             if (enlace) b.href = enlace.getAttribute('href');
             else b.addEventListener('click', function () { (t.querySelector('.itemAction') || t).click(); });
             p.appendChild(b);
@@ -235,7 +279,44 @@
     }
 
     // Para otras piezas del inicio
-    window.vidazmoInicio = { reproducir: reproducir, abrirFicha: abrirFicha, capitulo: capitulo };
+    window.vidazmoInicio = { reproducir: reproducir, abrirFicha: abrirFicha, capitulo: capitulo, portada: portada };
+
+    /* En pantalla ancha, dos filas con pocas cosas van juntas en vez de dejar media pantalla negra */
+    function juntar(inicio) {
+        inicio.querySelectorAll('.sections .verticalSection').forEach(function (s) {
+            var t = s.querySelectorAll('.card');
+            var firma = t.length + '/' + window.innerWidth;
+            if (s.vidazmoFirma === firma || (t.length && !t[0].offsetWidth)) return;
+            s.vidazmoFirma = firma;
+            s.classList.toggle('vidazmo-corta', t.length > 0 && t[0].offsetWidth * t.length < window.innerWidth * .47);
+        });
+    }
+
+    /* padre: la biblioteca de la que salen los títulos; sin él, de todas */
+    function portada(a, sitio, antes, padre) {
+        var caja = el('section', 'vidazmo-portada vidazmo-cargando');
+        caja.setAttribute('aria-label', 'Destacado');
+        sitio.insertBefore(caja, antes);
+        var acabar = function (lista) {
+            caja.classList.remove('vidazmo-cargando');
+            if (lista.length) pintar(a, caja, lista);
+            else caja.classList.add('vidazmo-sin-portada'); // solo las pastillas
+        };
+        var g = elegir(a, padre);
+        // Si ya se sabe, se pinta de una vez y al volver atrás no hay salto
+        if (g.lista) acabar(g.lista);
+        else g.promesa.then(acabar, function (e) { console.debug('Vidazmo', e); acabar([]); });
+        if (g.dudoso) { // venía de la última vez que se abrió: se comprueba por detrás qué está a medias
+            g.dudoso = false;
+            alDia(a, g).then(function (l) {
+                l.forEach(function (x) {
+                    var b = x.Type === 'Movie' && x.UserData && x.UserData.PlaybackPositionTicks > 0 && caja.querySelector('[data-id="' + x.Id + '"] .vidazmo-portada-ver');
+                    if (b) b.lastChild.textContent = 'Continuar';
+                });
+            });
+        }
+        return caja;
+    }
 
     /* ---- Arranque ---- */
     function montar() {
@@ -245,7 +326,7 @@
         }
         if (viendo) {
             viendo = false;
-            if (guardado) guardado.viejo = true;
+            Object.keys(guardados).forEach(function (k) { if (guardados[k]) guardados[k].viejo = true; });
         }
         barra();
         var inicio = document.querySelector('.homePage #homeTab');
@@ -254,21 +335,11 @@
         if (!secciones || raiz.classList.contains('layout-tv') || !a || !a.getCurrentUserId()) return;
         var caja = inicio.querySelector('.vidazmo-portada');
         if (!caja) {
-            caja = el('section', 'vidazmo-portada vidazmo-cargando');
-            caja.setAttribute('aria-label', 'Destacado');
-            inicio.insertBefore(caja, secciones);
+            caja = portada(a, inicio, secciones);
             inicio.classList.add('vidazmo-orden');
-            var acabar = function (lista) {
-                caja.classList.remove('vidazmo-cargando');
-                if (lista.length) pintar(a, caja, lista);
-                else caja.classList.add('vidazmo-sin-portada'); // solo las pastillas
-            };
-            var promesa = elegir(a);
-            // Si ya se sabe, se pinta de una vez y al volver atrás no hay salto
-            if (guardado.lista) acabar(guardado.lista);
-            else promesa.then(acabar, function (e) { console.debug('Vidazmo', e); acabar([]); });
         }
         bibliotecas(inicio, caja);
+        juntar(inicio);
     }
 
     var pendiente = false;
