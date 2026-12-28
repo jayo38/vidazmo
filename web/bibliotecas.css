@@ -114,10 +114,20 @@ html[data-theme="light"] .vidazmo-biblio-pestanas [aria-current] { background: #
 .vidazmo-biblio header .MuiToolbar-root:nth-child(2) { gap: 12px; }
 .vidazmo-biblio .vidazmo-biblio-cabecera ~ .MuiButton-root { display: none; }
 .vidazmo-biblio-una .MuiButtonGroup-text:last-child:not(:nth-child(2)) { display: none; }
-/* Reproducir y aleatorio, discretos: lo importante son los carteles */
-.vidazmo-biblio header .MuiButtonGroup-contained { box-shadow: none; }
-.vidazmo-biblio header .MuiButtonGroup-contained .MuiButton-root { border: 0; background: rgba(75, 78, 88, .55); color: #fff; box-shadow: none; }
+/* Reproducir todo, aleatorio y cola: solo tienen sentido con música */
+.vidazmo-biblio:not(.vidazmo-biblio-musica) header .MuiButtonGroup-contained,
+html:not(.layout-tv) .libraryPage .itemsViewSettingsContainer :is(.btnPlay, .btnQueue, .btnShuffle) { display: none !important; }
 .vidazmo-biblio header .MuiButtonGroup-text .MuiButton-root { border: 0; }
+
+/* Filtrar, con su nombre: ahí está lo que antes eran pestañas */
+.vidazmo-biblio header .MuiButtonGroup-text .MuiButton-root:has(.MuiBadge-root)::after { content: 'Filtrar'; margin-inline-start: 6px; font-size: 14px; font-weight: 600; text-transform: none; }
+#filter-popover .MuiPopover-paper { display: flex; flex-direction: column; width: 320px !important; max-height: 70% !important; border-radius: 12px; }
+#filter-popover .MuiAccordion-root { flex: none; order: 1; border-width: 0 0 1px; background: none; }
+#filter-popover .MuiAccordion-root:has(#filtersGenres-header) { order: -3; }
+#filter-popover .MuiAccordion-root:has(#filtersYears-header) { order: -2; }
+#filter-popover .MuiAccordion-root:has(#filtersStatus-header) { order: -1; }
+#filter-popover .MuiAccordionSummary-root { min-height: 50px; background: none; }
+#filter-popover .MuiAccordionSummary-root .MuiTypography-root { font-weight: 600; }
 
 /* ---- Carteles ---- */
 :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .cardScalable, :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .cardImageContainer { border-radius: 6px; }
@@ -161,6 +171,18 @@ html[data-theme="light"] .vidazmo-biblio-pestanas [aria-current] { background: #
     .vidazmo-biblio .alphaPicker-fixed-right { display: none; }
     :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .itemsContainer.padded-right { padding-right: 3.3% !important; }
     :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .cardOverlayButton-br { display: none; }
+    /* Filtrar, como hoja desde abajo */
+    #filter-popover .MuiPopover-paper {
+        top: auto !important;
+        bottom: 0;
+        left: 0 !important;
+        right: 0;
+        width: 100% !important;
+        max-width: none;
+        max-height: 75% !important;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom));
+        border-radius: 16px 16px 0 0;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     .vidazmo-hoja, .vidazmo-hoja-panel { animation: none; }

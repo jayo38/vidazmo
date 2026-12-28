@@ -6,6 +6,7 @@
     var raiz = document.documentElement;
     var hojaActiva = null;
     var viendo = false;
+    var pedida = null; // temporada desde la que se va a la serie
 
     function el(tipo, clase, texto) {
         var e = document.createElement(tipo);
@@ -382,9 +383,12 @@
             cab.appendChild(cuenta);
             sec.appendChild(cab);
 
-            var elegida = (nextUpEp && temps.find(function (t) { return t.Id === nextUpEp.SeasonId; }))
+            var elegida = (pedida && temps.find(function (t) { return t.Id === pedida; }))
+                || (nextUpEp && temps.find(function (t) { return t.Id === nextUpEp.SeasonId; }))
                 || temps.find(function (t) { return t.IndexNumber > 0; })
                 || temps[0];
+
+            pedida = null;
 
             var listaEl = el('div', 'vidazmo-ficha-ep-lista');
             var epCache = {};
@@ -449,6 +453,58 @@
         }).catch(function (e) { console.debug('Vidazmo ficha temps', e); });
     }
 
+    /* ---- De un capítulo o temporada a su serie ---- */
+    function ponerIrASerie(pagina, item) {
+        var botones = pagina.querySelector('.mainDetailButtons');
+        var viejo = pagina.querySelector('.vidazmo-ficha-btn-serie');
+        if (viejo) viejo.remove();
+        if (!botones || !item.SeriesId || !/^(Episode|Season)$/.test(item.Type)) return;
+        var b = el('button', 'button-flat detailButton vidazmo-ficha-btn-serie');
+        b.type = 'button';
+        var cont = el('div', 'detailButton-content');
+        var ico = el('span', 'material-icons detailButton-icon video_library');
+        ico.setAttribute('aria-hidden', 'true');
+        cont.appendChild(ico);
+        cont.appendChild(el('span', 'vidazmo-ficha-btn-pistas-texto', 'Ver todos los capítulos'));
+        b.appendChild(cont);
+        b.addEventListener('click', function () {
+            pedida = item.Type === 'Season' ? item.Id : item.SeasonId;
+            abrirFicha({ Id: item.SeriesId, ServerId: item.ServerId });
+        });
+        botones.appendChild(b);
+    }
+
+    /* ---- «Más de la temporada»: por orden, empezando por el capítulo abierto ---- */
+    function colocarTemporada(pagina, id) {
+        var sec = pagina.querySelector('.moreFromSeasonSection:not(.hide)');
+        var carta = sec && sec.querySelector('.card[data-id="' + id + '"]');
+        if (!carta || sec.vidazmoCarta === carta) return;
+        sec.vidazmoCarta = carta;
+        carta.classList.add('vidazmo-ficha-actual');
+        // Jellyfin mueve la fila por su cuenta al pintarla y al cargar: se coloca después, salvo que ya la estén moviendo
+        var tira = sec.querySelector('.emby-scroller');
+        var dentro = carta.parentNode;
+        var tocada = false;
+        if (!tira) return;
+        ['pointerdown', 'wheel', 'keydown'].forEach(function (t) {
+            tira.addEventListener(t, function () { tocada = true; }, { once: true, passive: true });
+        });
+        [700, 1500, 2600].forEach(function (ms) {
+            setTimeout(function () {
+                if (tocada || !carta.isConnected || !carta.offsetWidth) return;
+                var salto = carta.getBoundingClientRect().left - dentro.querySelector('.card').getBoundingClientRect().left;
+                if (Math.abs(tira.scrollLeft - salto) < 2) return;
+                // En móvil, hueco al final para que también el último pueda quedar el primero
+                var falta = salto - (tira.scrollWidth - tira.clientWidth);
+                if (window.innerWidth < 900 && tira.scrollWidth > tira.clientWidth && falta > 0) {
+                    var hueco = dentro.querySelector('.vidazmo-ficha-hueco') || dentro.appendChild(el('div', 'vidazmo-ficha-hueco'));
+                    hueco.style.cssText = 'flex:none;height:1px;width:' + Math.ceil(hueco.offsetWidth + falta) + 'px';
+                }
+                tira.scrollTo({ left: salto, behavior: 'auto' });
+            }, ms);
+        });
+    }
+
     /* ---- Arranque en #/details ---- */
     function cargarFicha(a, pagina, id) {
         pagina.dataset.vidazmoId = id;
@@ -460,6 +516,8 @@
             ponerGeneros(pagina, item);
             prepararSinopsis(pagina);
             prepararPistas(pagina);
+            ponerIrASerie(pagina, item);
+            if (item.Type !== 'Series') pedida = null;
 
             if (item.Type === 'Series') {
                 a.getNextUpEpisodes({ SeriesId: item.Id, UserId: a.getCurrentUserId(), Limit: 1 })
@@ -500,6 +558,7 @@
         // Jellyfin rellena trackSelections y overview de forma asíncrona: re-enganchamos si cambian
         if (pagina.dataset.vidazmoId === id) {
             prepararPistas(pagina);
+            colocarTemporada(pagina, id);
             if (!pagina.querySelector('.vidazmo-ficha-sinopsis-mas')) {
                 var ov = pagina.querySelector('.detailSectionContent .overview');
                 if (ov && !ov.classList.contains('vidazmo-ficha-sinopsis-plegada') && ov.textContent && ov.textContent.trim().length >= 130) {

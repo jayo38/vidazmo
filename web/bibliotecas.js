@@ -154,9 +154,12 @@
             var p = mia.lastChild;
             var iba = p.scrollLeft;
             p.textContent = '';
+            // Sin pestañas: todo eso ya está en «Filtrar». Solo en música y tele en directo no hay otro camino
+            var conPestanas = /^#\/(music|livetv)\b/.test(location.hash);
             opciones.forEach(function (o, n) {
-                // La primera repite el nombre de la página («Películas» en Películas)
-                var b = el('button', '', n ? o.textContent : 'Todo');
+                // Si Jellyfin abre otra vista (se puede elegir en sus ajustes), un botón para volver al catálogo
+                if (!conPestanas && (n || elegida < 1)) return;
+                var b = el('button', '', n ? o.textContent : conPestanas ? 'Todo' : 'Ver todo');
                 b.type = 'button';
                 if (n === elegida) b.setAttribute('aria-current', 'true');
                 b.addEventListener('click', function () {
@@ -169,6 +172,8 @@
             });
             p.scrollLeft = iba;
         }
+
+        raiz.classList.toggle('vidazmo-biblio-musica', /^#\/(music|playlists)\b/.test(location.hash));
 
         // Las flechas de página, solo si hay más de una
         var grupos = suya.querySelectorAll('.MuiButtonGroup-text');
@@ -193,6 +198,26 @@
             var alto = suya.parentNode.offsetHeight + 'px';
             if (caja.style.getPropertyValue('--barra') !== alto) caja.style.setProperty('--barra', alto);
         }
+    }
+
+    /* ---- Filtrar, ordenar y vista: que «atrás» los cierre, en vez de salir de la biblioteca ---- */
+    var MENUS = '#filter-popover, #sort-popover, #selectview-popover';
+    var menuAbierto = false;
+    var menuCerrando = false;
+    function menus() {
+        var m = document.querySelector(MENUS); // Jellyfin quita el id en cuanto se cierra
+        if (menuCerrando || !!m === menuAbierto || !window.vidazmoCapas) return;
+        if (!m) {
+            menuCerrando = true;
+            return window.vidazmoCapas.cerrar();
+        }
+        menuAbierto = true;
+        window.vidazmoCapas.abrir('vidazmo-capa-menu', '', function () {
+            menuCerrando = true;
+            var fondo = document.querySelector(MENUS.replace(/popover/g, 'popover > .MuiBackdrop-root'));
+            if (fondo) fondo.click();
+            setTimeout(function () { menuAbierto = menuCerrando = false; pronto(); }, 300);
+        }).hidden = true;
     }
 
     /* ---- Favoritos sin nada: decir cómo se añaden, en vez de una pantalla negra ---- */
@@ -226,6 +251,7 @@
             try {
                 ponerBarra();
                 favoritos();
+                menus();
                 if (!/^#\/video/.test(location.hash)) pagina();
             } catch (e) { console.debug('Vidazmo', e); }
         });
@@ -253,6 +279,6 @@
     document.addEventListener('DOMContentLoaded', function () {
         pronto();
         teclado();
-        new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+        new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'id'] });
     });
 })();
