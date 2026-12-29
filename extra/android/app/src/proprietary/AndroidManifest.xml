@@ -2,7 +2,15 @@
 <!-- Vidazmo: para actualizarse desde la propia app -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application>
+        <receiver
+            android:name="io.github.jayo38.vidazmo.ReceptorActualizacion"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="io.github.jayo38.vidazmo.ArchivoActualizacion"
             android:authorities="${applicationId}.actualizacion"

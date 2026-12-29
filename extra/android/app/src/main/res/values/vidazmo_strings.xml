@@ -29,8 +29,13 @@
     <string name="vidazmo_acerca" translatable="false">Basada en Jellyfin para Android. App no oficial.</string>
     <string name="vidazmo_act_apartado" translatable="false">Versión</string>
     <string name="vidazmo_act_comprobar" translatable="false">Comprobar actualizaciones</string>
-    <string name="vidazmo_act_avisar" translatable="false">Avisar al abrir la app</string>
-    <string name="vidazmo_act_avisar_resumen" translatable="false">Si hay una versión nueva, pregunta si quieres instalarla</string>
+    <string name="vidazmo_act_avisar" translatable="false">Buscar al abrir la app</string>
+    <string name="vidazmo_act_avisar_resumen" translatable="false">Al abrir la app, mira si hay una versión nueva</string>
+    <string name="vidazmo_act_sola" translatable="false">Actualizar sola</string>
+    <string name="vidazmo_act_sola_resumen" translatable="false">Descarga por wifi y se instala cuando no usas Vidazmo. En Android 11 o anterior, o sin permiso para instalar, pregunta</string>
+    <string name="vidazmo_act_canal" translatable="false">Actualizaciones</string>
+    <string name="vidazmo_act_hecha" translatable="false">Vidazmo está actualizada</string>
+    <string name="vidazmo_act_abrir" translatable="false">Toca para abrirla</string>
     <string name="vidazmo_act_sin_comprobar" translatable="false">Toca para buscar una versión nueva</string>
     <string name="vidazmo_act_buscando" translatable="false">Buscando…</string>
     <string name="vidazmo_act_al_dia" translatable="false">Tienes la última versión</string>

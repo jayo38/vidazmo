@@ -30,6 +30,7 @@ object Ajustes : KoinComponent {
     private const val SUBTITULOS_TAMANO = "vidazmo_subtitulos_tamano"
     private const val CALIDAD_AUTOMATICA = "vidazmo_calidad_automatica"
     private const val AVISAR_ACTUALIZACIONES = "vidazmo_avisar_actualizaciones"
+    private const val ACTUALIZAR_SOLA = "vidazmo_actualizar_sola"
 
     const val ESTILO_SOMBRA = "sombra"
     const val ESTILO_CONTORNO = "contorno"
@@ -64,6 +65,9 @@ object Ajustes : KoinComponent {
 
     val avisarActualizaciones: Boolean
         get() = prefs.getBoolean(AVISAR_ACTUALIZACIONES, true)
+
+    val actualizarSola: Boolean
+        get() = prefs.getBoolean(ACTUALIZAR_SOLA, true)
 
     /** Completa lo que falte: http:// para IP o puerto, https:// para un dominio. */
     fun normalizar(texto: String): String? {
@@ -145,6 +149,11 @@ object Ajustes : KoinComponent {
         checkBox(AVISAR_ACTUALIZACIONES) {
             titleRes = R.string.vidazmo_act_avisar
             summaryRes = R.string.vidazmo_act_avisar_resumen
+            defaultValue = true
+        }
+        checkBox(ACTUALIZAR_SOLA) {
+            titleRes = R.string.vidazmo_act_sola
+            summaryRes = R.string.vidazmo_act_sola_resumen
             defaultValue = true
         }
         fragment.lifecycleScope.launch {

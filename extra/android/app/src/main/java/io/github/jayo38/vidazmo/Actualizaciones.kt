@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -83,7 +84,10 @@ object Actualizaciones : KoinComponent {
     fun vigilar(activity: MainActivity) {
         activity.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
+                override fun onStop(owner: LifecycleOwner) = ActualizacionSola.alVerse(context, seVe = false)
+
                 override fun onStart(owner: LifecycleOwner) {
+                    ActualizacionSola.alVerse(context, seVe = true)
                     val antes = ultimaBusqueda
                     if (!Ajustes.avisarActualizaciones) return
                     if (antes == null || SystemClock.elapsedRealtime() - antes > CADA_MS) buscar(activity, aMano = false)
@@ -124,10 +128,27 @@ object Actualizaciones : KoinComponent {
                 if (aMano) Estado.Error(null) else Estado.SinComprobar
             }
             _estado.value = nuevo
+            // Puede ir sola: se descarga y se instala al dejar de usar la app, sin ventanas
+            val sola = when (nuevo) {
+                is Estado.Disponible -> nuevo.version
+                is Estado.Descargada -> nuevo.version
+                else -> null
+            }?.takeIf { !aMano && ActualizacionSola.permitida(context, archivo(it)) }
+            if (sola != null) {
+                if (nuevo is Estado.Descargada) ActualizacionSola.lista(context, archivo(sola)) else descargar(sola, sola = true)
+                return@launch
+            }
             val hayNueva = nuevo is Estado.Disponible || nuevo is Estado.Descargada
             val viendoVideo = activity.supportFragmentManager.fragments.any { it is PlayerFragment }
             if (hayNueva && !activity.isFinishing && !activity.isDestroyed && (aMano || !viendoVideo)) {
                 VentanaActualizacion.abrir(activity)
+                // Pedida a mano y sin nada sonando: directa, sin más preguntas
+                val version = (nuevo as? Estado.Disponible)?.version ?: (nuevo as? Estado.Descargada)?.version
+                if (aMano && !viendoVideo && version != null && ActualizacionSola.puede(context, archivo(version)) &&
+                    !ActualizacionSola.reproduciendo(context)
+                ) {
+                    if (nuevo is Estado.Descargada) instalar(activity, version) else descargar(version)
+                }
             }
         }
     }
@@ -149,12 +170,13 @@ object Actualizaciones : KoinComponent {
         )
     }
 
-    fun descargar(version: Version) {
+    fun descargar(version: Version, sola: Boolean = false) {
         if (_estado.value is Estado.Descargando) return
         _estado.value = Estado.Descargando(version, 0)
         ambito.launch {
             _estado.value = try {
                 withContext(Dispatchers.IO) { bajar(version) }
+                if (sola) ActualizacionSola.lista(context, archivo(version))
                 Estado.Descargada(version)
             } catch (e: CancellationException) {
                 throw e
@@ -210,6 +232,25 @@ object Actualizaciones : KoinComponent {
             _estado.value = Estado.Disponible(version)
             return
         }
+        // Con el permiso dado, Android 12 o más la instala sin preguntar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ActualizacionSola.puede(context, apk)) {
+            ambito.launch {
+                try {
+                    withContext(Dispatchers.IO) { ActualizacionSola.instalar(context, apk, aMano = true) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    Timber.w(e, "Vidazmo: instalación directa imposible")
+                    abrirInstalador(activity, version, apk)
+                }
+            }
+            return
+        }
+        abrirInstalador(activity, version, apk)
+    }
+
+    @SuppressLint("InlinedApi")
+    private fun abrirInstalador(activity: Activity, version: Version, apk: File) {
         val intent = when {
             !AndroidVersion.isAtLeastN -> Intent(Intent.ACTION_VIEW, version.enlace.toUri())
             !puedeInstalar() -> {
