@@ -27,6 +27,9 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Se actualiza solo a los pocos minutos de salir una versión, cuando nadie esté viendo nada. Los administradores tienen «Comprobar actualizaciones» en su menú, y mientras el servidor se reinicia se avisa en pantalla.
 - Calidad automática en el Chromecast: si la conexión no da para el original, el servidor convierte y la tele sube y baja de calidad sola, también a mitad de vídeo y sin pararse. Al mejorar la conexión vuelve al original. Se quita con `CalidadEnTele` en `false`. Si el móvil llega por una dirección que la tele no alcanza (Tailscale), pon la de casa en `DireccionTele`.
 - Calidad automática en la app oficial de Jellyfin para Android (en pruebas): si el servidor convierte, sube y baja sola; si el original se queda cargando, sigue convertido en el mismo punto. Se apaga en Panel de control → Complementos → Vidazmo.
+- Panel lateral al tocar el avatar: cambiar de perfil con su contraseña, Ajustes y, para administradores, Administrador (usuarios, papelera, actualizaciones y servidor).
+- Ajustes ordenados por categorías, con buscador, y se guardan solos. Usan las opciones de Jellyfin.
+- Buscador con carteles de sugerencias, que completa los títulos al escribir.
 - Papelera en el menú de usuario, para las cuentas que pueden borrar (el complemento da ese permiso una vez a cada administrador): ver lo borrado y restaurarlo. Necesita un servicio aparte en el servidor (`PapeleraUrl` en la configuración del complemento); sin él no aparece.
 - El complemento se actualiza solo: instala la versión nueva y **reinicia Jellyfin** cuando nadie lo está usando (sin nada reproduciéndose, descargándose ni tareas en marcha). Se quita con `ActualizarSolo` en `false` en su configuración.
 

@@ -1,0 +1,201 @@
+/* Entrada, panel lateral y Ajustes (perfil.js y ajustes.js) */
+
+/* ---- La foto, a la izquierda ---- */
+html:not(.layout-tv) header .MuiToolbar-root > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { order: -1; margin-inline-end: 8px; }
+@media (max-width: 899px) {
+    /* Con la flecha de volver no cabe todo a la izquierda: la foto está en las pantallas principales */
+    .vidazmo-con-nav header .MuiToolbar-root:has(> button [data-testid="ArrowBackIcon"]) > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { display: none; }
+}
+
+/* ---- Panel lateral ---- */
+.vidazmo-panel-fondo { position: fixed; inset: 0; z-index: 1240; background: rgba(0, 0, 0, .6); animation: vidazmo-aparece .2s; }
+.vidazmo-panel {
+    box-sizing: border-box;
+    width: min(86vw, 340px);
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(env(safe-area-inset-top) + 14px) 10px calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 10px);
+    background-color: #07070d;
+    /* El color de cada uno, que se apaga hacia abajo */
+    background-image: linear-gradient(rgba(7, 7, 13, .35), #07070d 300px), linear-gradient(var(--vidazmo-color, #7b1fa2), var(--vidazmo-color, #7b1fa2));
+    color: #fff;
+    outline: 0;
+    box-shadow: 0 0 40px rgba(0, 0, 0, .7);
+    animation: vidazmo-panel-entra .22s cubic-bezier(.2, 0, 0, 1);
+}
+.vidazmo-panel-sale { pointer-events: none; animation: vidazmo-desaparece .17s forwards; }
+.vidazmo-panel-sale .vidazmo-panel { animation: vidazmo-panel-sale .17s cubic-bezier(.4, 0, 1, 1) forwards; }
+@keyframes vidazmo-aparece { from { opacity: 0; } }
+@keyframes vidazmo-desaparece { to { opacity: 0; } }
+@keyframes vidazmo-panel-entra { from { transform: translateX(-100%); } }
+@keyframes vidazmo-panel-sale { to { transform: translateX(-100%); } }
+.vidazmo-panel button { font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.vidazmo-panel-yo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none; }
+.vidazmo-panel-yo:disabled { cursor: default; }
+.vidazmo-panel-yo .vidazmo-ajustes-cara { width: 60px; height: 60px; font-size: 28px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+.vidazmo-panel-yo strong { font-size: 20px; font-weight: 700; }
+.vidazmo-panel-yo small { font-size: 13.5px; opacity: .8; }
+.vidazmo-panel-yo small:empty { display: none; }
+.vidazmo-panel-yo > .material-icons { flex: none; font-size: 26px; transition: transform .18s; }
+.vidazmo-panel-yo[aria-expanded="true"] > .material-icons { transform: rotate(180deg); }
+.vidazmo-panel-perfiles { margin: 8px 0 0; padding: 4px 0; border-radius: 14px; background: rgba(0, 0, 0, .35); }
+.vidazmo-panel-perfiles .vidazmo-ajustes-cara { width: 38px; height: 38px; font-size: 18px; }
+.vidazmo-panel-grupo { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .12); }
+.vidazmo-panel-grupo:empty { display: none; }
+.vidazmo-panel-fila { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 6px 12px; border: 0; border-radius: 12px; background: none; font-size: 16.5px !important; font-weight: 500; }
+.vidazmo-panel-perfiles .vidazmo-panel-fila { gap: 14px; }
+.vidazmo-panel-fila > .material-icons, .vidazmo-panel-fila > svg { flex: none; width: 26px; height: 26px; font-size: 26px; fill: currentColor; }
+.vidazmo-panel-fila:active, .vidazmo-panel-yo:not(:disabled):active { background: rgba(255, 255, 255, .14); }
+@media (hover: hover) { .vidazmo-panel-fila:hover, .vidazmo-panel-yo:not(:disabled):hover { background: rgba(255, 255, 255, .08); } }
+.vidazmo-panel button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.vidazmo-entrando { position: fixed; inset: 0; z-index: 1600; display: flex; align-items: center; justify-content: center; background: #07070d; color: #fff; font-size: 18px; }
+
+/* ---- Contraseña ---- */
+.vidazmo-clave {
+    position: fixed;
+    inset: 0;
+    z-index: 1255;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: calc(env(safe-area-inset-top) + 8px) 20px 20px;
+    background-color: #07070d;
+    background-image: linear-gradient(rgba(7, 7, 13, .3), #07070d 75%), linear-gradient(var(--vidazmo-color, #7b1fa2), var(--vidazmo-color, #7b1fa2));
+    color: #fff;
+    animation: vidazmo-aparece .18s;
+}
+.vidazmo-clave-caja { display: flex; flex-direction: column; align-items: center; max-width: 360px; margin: 3vh auto 0; }
+.vidazmo-clave-caja .vidazmo-ajustes-cara, .vidazmo-login-quien .vidazmo-ajustes-cara { width: 112px; height: 112px; font-size: 52px; box-shadow: 0 0 0 3px #fff; background-size: cover; background-position: center; }
+.vidazmo-clave-caja h2, .vidazmo-login-quien h2 { margin: 16px 0 24px; font-size: 22px; font-weight: 700; color: #fff; }
+.vidazmo-escondido { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.vidazmo-con-ojo { position: relative; }
+.vidazmo-clave-campo { width: 100%; }
+.vidazmo-clave-campo input { width: 100%; box-sizing: border-box; height: 54px; padding: 0 54px 0 16px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 12px; background: rgba(0, 0, 0, .45); color: #fff; font: inherit; font-size: 17px; }
+.vidazmo-clave-campo input:focus { outline: 2px solid #fff; outline-offset: -1px; }
+.vidazmo-ojo { position: absolute; right: 2px; bottom: 0; display: flex; align-items: center; justify-content: center; width: 50px; height: 54px; padding: 0; border: 0; background: none; color: #fff; font-size: 24px; opacity: .8; cursor: pointer; }
+.vidazmo-ojo:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+.vidazmo-clave-caja .vidazmo-ajustes-mal { align-self: flex-start; margin: 10px 2px 0; font-size: 14.5px; }
+.vidazmo-clave-entrar { width: 100%; height: 50px; margin-top: 18px; border: 0; border-radius: 25px; background: #fff; color: #000; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.vidazmo-clave-entrar:disabled { opacity: .6; }
+
+/* ---- Pantalla de entrada de Jellyfin ---- */
+html:not(.layout-tv) #loginPage .cardScalable, html:not(.layout-tv) #loginPage .cardContent { border-radius: 50%; overflow: hidden; }
+/* El aro, por dentro: por fuera lo recorta la tarjeta */
+html:not(.layout-tv) #loginPage .cardScalable::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 3px #fff; pointer-events: none; }
+html:not(.layout-tv) #loginPage .cardImageContainer, html:not(.layout-tv) #loginPage .cardImage { border-radius: 50%; }
+html:not(.layout-tv) #loginPage #divUsers { gap: 18px 26px; padding: 6px; }
+html:not(.layout-tv) #loginPage #divUsers .card { width: 118px; padding: 0; }
+html:not(.layout-tv) #loginPage #divUsers .cardBox { margin: 0; background: none; box-shadow: none; }
+html:not(.layout-tv) #loginPage #divUsers .cardFooter { background: none; box-shadow: none; padding: 12px 0 0; }
+html:not(.layout-tv) #loginPage #divUsers .cardText { padding: 0; font-size: 16px; font-weight: 600; color: #fff; }
+#loginPage .vidazmo-con-ojo input { padding-right: 52px; }
+#loginPage .vidazmo-ojo { height: 38px; }
+.vidazmo-login-quien { display: flex; flex-direction: column; align-items: center; }
+.vidazmo-login-perfil .manualLoginForm > :has(> .sectionTitle),
+.vidazmo-login-perfil .inputContainer:has(#txtManualName),
+.vidazmo-login-perfil .readOnlyContent > button { display: none !important; }
+
+/* ---- Ajustes ---- */
+.vidazmo-globo { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; }
+.vidazmo-globo > .material-icons { font-size: 22px; }
+.vidazmo-ajustes-propios .readOnlyContent { display: none; }
+.vidazmo-ajustes-pagina { max-width: 40em; margin: 0 auto; color: #fff; }
+.vidazmo-ajustes-pagina h1 { margin: 8px 4px 16px; font-size: 30px; font-weight: 700; }
+.vidazmo-buscar { display: flex; align-items: center; gap: 10px; height: 50px; margin-bottom: 18px; padding: 0 16px; border-radius: 25px; background: #24242b; }
+.vidazmo-buscar > .material-icons { font-size: 23px; opacity: .7; }
+.vidazmo-buscar input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 16.5px; }
+.vidazmo-buscar input::-webkit-search-cancel-button { filter: invert(1) grayscale(1); }
+.vidazmo-buscar:focus-within { box-shadow: 0 0 0 2px #fff; }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-grupo { margin-bottom: 14px; border-radius: 20px; }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-fila { min-height: 70px; }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-fila + .vidazmo-ajustes-fila { border-top-color: rgba(255, 255, 255, .06); }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-fila strong { font-size: 16.5px; }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-fila > .material-icons:last-child { width: auto; opacity: .4; }
+.vidazmo-ajustes-yo .vidazmo-ajustes-cara { width: 52px; height: 52px; font-size: 25px; }
+.vidazmo-ajustes-pagina button:focus-visible, .vidazmo-ajustes-mas:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* Dentro de cada categoría */
+.vidazmo-ajustes-dentro form { max-width: 40em; }
+.vidazmo-ajustes-cabeza { display: flex; align-items: center; gap: 14px; margin: 8px 0 18px; }
+.vidazmo-ajustes-cabeza h1 { margin: 0; font-size: 26px; font-weight: 700; color: #fff; }
+.vidazmo-ajustes-dentro form:not(.vidazmo-todas) .vidazmo-rara { display: none !important; }
+.vidazmo-ajustes-dentro .verticalSection { margin-bottom: 14px; padding: 16px 16px 4px; border-radius: 20px; background: #17171c; }
+.vidazmo-ajustes-dentro .verticalSection:not(:has(.selectContainer:not(.hide), .inputContainer, .checkboxContainer, .listItem, .emby-checkbox-label)) { display: none; }
+.vidazmo-ajustes-dentro .verticalSection :is(h2, h3) { margin: 0 0 14px; font-size: 15px; font-weight: 600; opacity: .7; }
+.vidazmo-ajustes-mas { display: block; width: 100%; min-height: 48px; margin: 4px 0 14px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 24px; background: none; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+/* Guardar, siempre a la vista: si no, se cambia algo y se pierde */
+.vidazmo-ajustes-dentro form button[type="submit"] { position: sticky; z-index: 2; bottom: calc(var(--vidazmo-nav, 0px) + env(safe-area-inset-bottom) + 10px); box-shadow: 0 0 0 6px rgba(0, 0, 0, .55); }
+.vidazmo-buscada { border-radius: 10px; animation: vidazmo-buscada 2.6s; }
+@keyframes vidazmo-buscada { 0%, 70% { background: rgba(255, 200, 0, .28); box-shadow: 0 0 0 8px rgba(255, 200, 0, .28); } }
+@media (prefers-reduced-motion: reduce) {
+    .vidazmo-panel, .vidazmo-panel-fondo, .vidazmo-clave { animation: none; }
+}
+
+/* ---- Las opciones, en filas: el nombre a la izquierda y lo elegido a la derecha, como en los ajustes del móvil ---- */
+.vidazmo-ajustes-dentro .verticalSection { padding: 6px 0; }
+.vidazmo-ajustes-dentro .verticalSection > :is(h2, h3) { margin: 0; padding: 14px 18px 6px; font-size: 14px; color: #9ec9ff; opacity: 1; }
+.vidazmo-ajustes-dentro .verticalSection .fieldDescription { flex: 1 0 100%; margin: 0; padding: 0 0 4px; font-size: 13px; line-height: 1.4; color: #a4a4ae; }
+.vidazmo-ajustes-dentro .verticalSection .fieldDescription:not(:is(.selectContainer, .checkboxContainer, .inputContainer, .sliderContainer-settings) *) { padding: 0 18px 10px; }
+
+.vidazmo-ajustes-dentro .selectContainer:not(.hide) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 60px; margin: 0; padding: 8px 18px; box-sizing: border-box; }
+.vidazmo-ajustes-dentro .selectContainer .selectLabel { flex: 1 1 38%; min-width: 0; margin: 0; font-size: 16px; line-height: 1.3; color: #fff; }
+.vidazmo-ajustes-dentro .selectContainer .emby-select { flex: 0 1 auto; width: auto; max-width: 58%; min-height: 44px; margin: 0; padding: 0 24px 0 8px; border: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%239ec9ff'%3E%3Cpath d='M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z'/%3E%3C/svg%3E") right center / 20px no-repeat !important; color: #9ec9ff; font-size: 15px; text-align: right; text-align-last: right; text-overflow: ellipsis; }
+.vidazmo-ajustes-dentro .selectContainer .emby-select option { background: #24242b; color: #fff; text-align: left; }
+.vidazmo-ajustes-dentro .selectContainer .selectArrowContainer { display: none; }
+.vidazmo-ajustes-dentro .selectContainer .fieldDescription { order: 2; }
+
+.vidazmo-ajustes-dentro .checkboxContainer { display: flex; flex-wrap: wrap; align-items: center; min-height: 60px; margin: 0; padding: 8px 18px; box-sizing: border-box; }
+.vidazmo-ajustes-dentro .checkboxContainer.hide { display: none; }
+.vidazmo-ajustes-dentro .emby-checkbox-label { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; height: auto; min-height: 44px; padding-inline: 0; cursor: pointer; }
+.vidazmo-ajustes-dentro label.checkboxContainer.emby-checkbox-label { padding: 8px 18px; min-height: 60px; }
+.vidazmo-ajustes-dentro .checkboxLabel { flex: 1; min-width: 0; margin: 0; padding: 0; font-size: 16px; line-height: 1.3; color: #fff; }
+.vidazmo-ajustes-dentro .checkboxOutline { position: relative; inset: auto; flex: none; box-sizing: border-box; width: 48px; height: 28px; margin: 0; border: 0 !important; border-radius: 14px; background: #55555f !important; transition: background .15s; }
+.vidazmo-ajustes-dentro .checkboxOutline > * { visibility: hidden !important; }
+.vidazmo-ajustes-dentro .checkboxOutline::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.vidazmo-ajustes-dentro .emby-checkbox:checked ~ .checkboxOutline { background: #2f86eb !important; }
+.vidazmo-ajustes-dentro .emby-checkbox:checked ~ .checkboxOutline::before { transform: translateX(20px); }
+.vidazmo-ajustes-dentro .emby-checkbox:focus-visible ~ .checkboxOutline { outline: 2px solid #fff; outline-offset: 2px; }
+.vidazmo-ajustes-dentro .inputContainer, .vidazmo-ajustes-dentro .sliderContainer-settings { margin: 0; padding: 10px 18px; }
+.vidazmo-ajustes-dentro .verticalSection :is(.selectContainer, .checkboxContainer, .inputContainer) + :is(.selectContainer, .checkboxContainer, .inputContainer) { border-top: 1px solid rgba(255, 255, 255, .06); }
+
+/* «Aspecto e idioma» está hecha con otras piezas */
+.vidazmo-ajustes-dentro form > .MuiStack-root > .MuiStack-root { gap: 0; margin: 0 0 14px; padding: 6px 0; border-radius: 20px; background: #17171c; }
+.vidazmo-ajustes-dentro form > .MuiStack-root > .MuiStack-root > * { margin: 0 !important; padding: 8px 18px; box-sizing: border-box; }
+.vidazmo-ajustes-dentro .MuiStack-root > h2.MuiTypography-root { padding: 14px 18px 6px; font-size: 14px; font-weight: 600; color: #9ec9ff; }
+.vidazmo-ajustes-dentro .MuiStack-root > .MuiFormControl-root + .MuiFormControl-root { border-top: 1px solid rgba(255, 255, 255, .06); }
+.vidazmo-ajustes-dentro .MuiFormHelperText-root { margin: 0 !important; font-size: 13px; line-height: 1.4; color: #a4a4ae; }
+.vidazmo-ajustes-dentro .MuiFormControlLabel-root { flex-direction: row-reverse; justify-content: space-between; gap: 16px; min-height: 44px; margin: 0; }
+.vidazmo-ajustes-dentro .MuiFormControlLabel-label { flex: 1; font-size: 16px; line-height: 1.3; color: #fff; }
+.vidazmo-ajustes-dentro .MuiCheckbox-root { position: relative; flex: none; width: 48px; height: 28px; padding: 0; border-radius: 14px; background: #55555f !important; transition: background .15s; }
+.vidazmo-ajustes-dentro .MuiCheckbox-root > svg { display: none; }
+.vidazmo-ajustes-dentro .MuiCheckbox-root::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.vidazmo-ajustes-dentro .MuiCheckbox-root.Mui-checked { background: #2f86eb !important; }
+.vidazmo-ajustes-dentro .MuiCheckbox-root.Mui-checked::after { transform: translateX(20px); }
+.vidazmo-ajustes-dentro .MuiFilledInput-root { border-radius: 10px; background: #24242b !important; }
+.vidazmo-ajustes-dentro .MuiFilledInput-root::before, .vidazmo-ajustes-dentro .MuiFilledInput-root::after { display: none; }
+/* Las listas, también en fila */
+.vidazmo-ajustes-dentro .MuiFormControl-root:has(> .MuiInputBase-root > :is(.MuiSelect-select, input[type="number"])) { flex-direction: row; flex-wrap: wrap; align-items: center; min-height: 60px; }
+.vidazmo-ajustes-dentro .MuiFormControl-root:has(> .MuiInputBase-root > :is(.MuiSelect-select, input[type="number"])) > .MuiInputLabel-root { position: static; flex: 1 1 38%; max-width: none; transform: none; font-size: 16px; line-height: 1.3; white-space: normal; color: #fff; }
+.vidazmo-ajustes-dentro .MuiFormControl-root > .MuiInputBase-root:has(> :is(.MuiSelect-select, input[type="number"])) { flex: 0 1 auto; max-width: 58%; background: none !important; }
+.vidazmo-ajustes-dentro .MuiSelect-select { padding: 10px 24px 10px 8px !important; font-size: 15px; text-align: right; color: #9ec9ff; }
+.vidazmo-ajustes-dentro .MuiSelect-icon { right: 0; color: #9ec9ff; }
+.vidazmo-ajustes-dentro .MuiFormControl-root > .MuiFormHelperText-root { flex: 1 0 100%; }
+/* «Traducir es un proyecto en curso»: no es un ajuste */
+.vidazmo-ajustes-dentro #display-settings-language-description { display: none; }
+.vidazmo-ajustes-dentro form button[type="submit"] { min-height: 50px; border-radius: 25px; font-size: 16px; }
+
+/* ---- Una idea por página y un dibujo por opción (tras mirar los Ajustes de Nazmo) ---- */
+.vidazmo-ajustes-dentro .vidazmo-fuera { display: none !important; }
+.vidazmo-ajustes-mas[hidden] { display: none; }
+.vidazmo-ajustes-rotulo { margin: 22px 6px 8px; font-size: 14px; font-weight: 600; color: #a4a4ae; }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-puesto small { color: #9ec9ff; }
+.vidazmo-ajustes-pagina .vidazmo-ajustes-grupo, .vidazmo-ajustes-dentro .verticalSection, .vidazmo-ajustes-dentro form > .MuiStack-root > .MuiStack-root { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.vidazmo-ajustes-dentro [data-dibujo] { position: relative; padding-left: 66px !important; }
+.vidazmo-ajustes-dentro [data-dibujo]::before { content: attr(data-dibujo); position: absolute; top: 13px; left: 16px; width: 34px; height: 34px; border-radius: 50%; background: var(--vidazmo-tono, #4a5568); color: #fff; font: 20px/34px "Material Icons"; font-feature-settings: "liga"; text-align: center; white-space: nowrap; overflow: hidden; }
+.vidazmo-ajustes-dentro form:not(.vidazmo-todas) .vidazmo-clara :is(.fieldDescription, .MuiFormHelperText-root), .vidazmo-ajustes-dentro form:not(.vidazmo-todas) .verticalSection > .fieldDescription { display: none; }
+.vidazmo-ajustes-dentro .MuiInputBase-root > input[type="number"] { width: 64px; padding: 10px 8px; border-radius: 8px; background: #2a2a32; color: #fff; font-size: 15px; text-align: center; }
+/* Se guarda solo (ajustes.js) */
+.vidazmo-ajustes-dentro form.vidazmo-solo button[type="submit"] { display: none; }
+/* Con el tema claro, lo que va fuera de las tarjetas */
+html[data-theme="light"] :is(.vidazmo-ajustes-pagina > h1, .vidazmo-ajustes-cabeza h1, .vidazmo-ajustes-rotulo, .vidazmo-ajustes-mas, .vidazmo-sug-nombre) { color: #111; }
+html[data-theme="light"] .vidazmo-ajustes-mas { border-color: rgba(0, 0, 0, .35); }

@@ -42,6 +42,9 @@ public class Ajustes : BasePluginConfiguration
     public Guid[] UsuariosRevisados { get; set; } = [];
 
     public Guid[] AdministradoresRevisados { get; set; } = [];
+
+    /// <summary>Color de cada usuario sin foto: «código:número».</summary>
+    public string[] Colores { get; set; } = [];
 }
 
 public class Complemento : BasePlugin<Ajustes>, IHasWebPages

@@ -1,4 +1,4 @@
-/* Ajustes > Vidazmo: lo básico de usuarios y del servidor en una pantalla sencilla. Solo para administradores.
+/* Administrador: lo básico de usuarios y del servidor en una pantalla sencilla. Solo para administradores.
    No añade permisos: usa las mismas direcciones que el Panel de control, y Jellyfin comprueba quién lo pide. */
 (function () {
     'use strict';
@@ -36,10 +36,8 @@
         });
     }
 
-    /* La app Vidazmo se presenta con un número suelto; la oficial, con 2.7.3 */
-    function esVidazmo() {
-        return !!(window.NativeShell && window.NativeShell.openClientSettings) && /^\d+$/.test(api().appVersion());
-    }
+    /* Dibujos que van en un globo de color */
+    var COLOR = { person_add: '#1f9d55', lock: '#a1580a', search: '#1976d2', delete: '#d9480f', edit: '#7b3fc4', sync: '#00838f', restart_alt: '#c62828', dashboard: '#4a5568' };
 
     /* ---- Piezas ---- */
     function pantalla(titulo, alCerrar) {
@@ -81,7 +79,7 @@
 
     function fila(donde, dibujo, titulo, detalle, accion, clase) {
         var b = boton('vidazmo-ajustes-fila' + (clase ? ' ' + clase : ''), accion);
-        b.appendChild(typeof dibujo === 'string' ? icono(dibujo) : dibujo);
+        b.appendChild(typeof dibujo === 'string' ? (COLOR[dibujo] ? window.vidazmoGlobo(dibujo, COLOR[dibujo]) : icono(dibujo)) : dibujo);
         b.appendChild(textos(titulo, detalle));
         donde.appendChild(b);
         return b;
@@ -208,16 +206,7 @@
     }
 
     /* ---- Usuarios ---- */
-    function cara(u) {
-        var c = el('span', 'vidazmo-ajustes-cara');
-        if (u.PrimaryImageTag) {
-            var i = el('img');
-            i.alt = '';
-            i.src = api().getUserImageUrl(u.Id, { tag: u.PrimaryImageTag, type: 'Primary', width: 120 });
-            c.appendChild(i);
-        } else if (window.vidazmoLetra) window.vidazmoLetra(c, u.Name);
-        return c;
-    }
+    function cara(u) { return window.vidazmoCara(u); }
 
     function visto(u) {
         if (!u.LastActivityDate) return 'No ha entrado nunca';
@@ -391,7 +380,7 @@
     }
 
     function abrir() {
-        var cuerpo = pantalla('Vidazmo');
+        var cuerpo = pantalla('Administrador');
         var g = grupo(cuerpo, 'Usuarios');
         g.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando…'));
 
@@ -427,16 +416,18 @@
             });
         }).catch(function (e) { fallo(cuerpo, e, 'No se han podido cargar los ajustes.'); });
 
-        if (esVidazmo()) {
-            fila(grupo(cuerpo, 'Este móvil'), 'phone_android', 'Ajustes de la app', 'Reproductor, subtítulos, direcciones del servidor y versión', function () { window.NativeShell.openClientSettings(); })
-                .appendChild(icono('chevron_right'));
-        }
-
-        var s = grupo(cuerpo, 'Servidor');
-        fila(s, 'search', 'Buscar películas y series nuevas', 'Repasa todas las bibliotecas', function () {
+        var t = grupo(cuerpo, 'Películas y series');
+        fila(t, 'search', 'Buscar películas y series nuevas', 'Repasa todas las bibliotecas', function () {
             mandar('Library/Refresh').then(function () { cuerpo.avisar('Buscando. Lo nuevo irá saliendo en el inicio.'); cuerpo.parentNode.scrollTop = 0; })
                 .catch(function (e) { fallo(cuerpo, e, 'No se ha podido empezar a buscar.'); });
         });
+        if (window.vidazmoPapelera && window.vidazmoPapelera.puede()) {
+            fila(t, 'delete', 'Papelera', 'Recupera lo que se ha borrado', window.vidazmoPapelera.abrir).appendChild(icono('chevron_right'));
+        }
+        fila(t, 'edit', 'Corregir títulos y portadas', 'Administrador de metadatos de Jellyfin', function () { salir('#/metadata'); })
+            .appendChild(icono('chevron_right'));
+
+        var s = grupo(cuerpo, 'Servidor');
         if (window.vidazmoComprobar) fila(s, 'sync', 'Comprobar actualizaciones', '', window.vidazmoComprobar);
         fila(s, 'restart_alt', 'Reiniciar el servidor', 'Por seguridad, solo conectado por Tailscale', function () {
             traer('Sessions').catch(function () { return []; }).then(function (l) {
@@ -450,67 +441,26 @@
                     ? 'Por seguridad, solo se puede reiniciar conectado por Tailscale. Activa Tailscale en este aparato y prueba otra vez.' : 'No se ha podido reiniciar.');
             });
         });
-        fila(s, 'dashboard', 'Panel de control completo', 'Todo lo demás, en Jellyfin', function () { salir('#/dashboard'); })
+        fila(s, 'dashboard', 'Panel de control completo', 'Todo lo demás: bibliotecas, complementos, registros…', function () { salir('#/dashboard'); })
             .appendChild(icono('chevron_right'));
     }
 
-    /* ---- Entrada en Ajustes ---- */
-    function poner() {
+    /* ---- Quién es administrador ---- */
+    function mirar() {
         var a = api();
         var id = a && a.accessToken() && a.getCurrentUserId();
-        if (id && jefe.id !== id) {
-            jefe = { id: id, es: false };
-            a.getCurrentUser().then(function (u) {
-                if (jefe.id !== id) return;
-                jefe.es = !!(u.Policy && u.Policy.IsAdministrator);
-                poner();
-            }).catch(function () { jefe = { id: '', es: false }; });
-        }
-        document.querySelectorAll('#myPreferencesMenuPage').forEach(function (pagina) {
-            var perfil = pagina.querySelector('.lnkUserProfile');
-            var puesta = pagina.querySelector('.vidazmo-ajustes-entrada');
-            var movil = pagina.querySelector('.clientSettings');
-            // Los ajustes de otra persona, vistos desde el panel, no llevan la entrada
-            var mios = perfil && id && perfil.getAttribute('href').indexOf(id) >= 0;
-            var toca = !!(mios && jefe.id === id && jefe.es && window.vidazmoCapas && !document.documentElement.classList.contains('layout-tv'));
-            if (movil && esVidazmo()) {
-                // Los de la app, dentro de Vidazmo; a quien no es administrador, con el nombre de la app
-                movil.classList.toggle('vidazmo-ajustes-fuera', toca);
-                var t = movil.querySelector('.listItemBodyText');
-                if (t && t.textContent !== 'Vidazmo') t.textContent = 'Vidazmo';
-            }
-            if (!toca) {
-                if (puesta) puesta.remove();
-                return;
-            }
-            if (puesta) return;
-            var e = perfil.cloneNode(true);
-            e.className = perfil.className.replace('lnkUserProfile', '') + ' vidazmo-ajustes-entrada';
-            e.setAttribute('href', '#');
-            e.querySelector('.material-icons').className = 'material-icons listItemIcon listItemIcon-transparent tune';
-            e.querySelector('.listItemBodyText').textContent = 'Vidazmo';
-            e.addEventListener('click', function (x) {
-                x.preventDefault();
-                x.stopImmediatePropagation();
-                abrir();
-            }, true);
-            perfil.after(e);
-        });
+        if (!id || jefe.id === id) return;
+        jefe = { id: id, es: false };
+        a.getCurrentUser().then(function (u) {
+            if (jefe.id !== id) return;
+            jefe.es = !!(u.Policy && u.Policy.IsAdministrator);
+            document.dispatchEvent(new Event('vidazmo-jefe'));
+        }).catch(function () { jefe = { id: '', es: false }; });
     }
 
-    var pendiente = false;
-    function pronto() {
-        if (pendiente) return;
-        pendiente = true;
-        setTimeout(function () {
-            pendiente = false;
-            try { poner(); } catch (e) { console.debug('Vidazmo', e); }
-        }, 100);
-    }
-
-    function empezar() {
-        new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true });
-        pronto();
-    }
-    if (document.body) empezar(); else document.addEventListener('DOMContentLoaded', empezar);
+    // para perfil.js y ajustes.js
+    window.vidazmoAdministrar = {
+        abrir: abrir,
+        es: function () { mirar(); return jefe.es && jefe.id === api().getCurrentUserId(); }
+    };
 })();

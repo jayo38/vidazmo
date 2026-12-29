@@ -1,0 +1,312 @@
+/* Quién está usando la app: panel lateral (al tocar la foto), cambio de perfil y pantalla de contraseña.
+   El panel pulsa las entradas del menú de Jellyfin, que sigue ahí escondido: si algo falla, sale el suyo. */
+(function () {
+    'use strict';
+    var raiz = document.documentElement;
+    var yo = null;
+
+    function api() { return window.ApiClient; }
+
+    function el(tipo, clase, texto) {
+        var e = document.createElement(tipo);
+        if (clase) e.className = clase;
+        if (texto) e.textContent = texto;
+        return e;
+    }
+
+    function icono(nombre) {
+        var i = el('span', 'material-icons ' + nombre);
+        i.setAttribute('aria-hidden', 'true');
+        return i;
+    }
+
+    function boton(clase, accion) {
+        var b = el('button', clase);
+        b.type = 'button';
+        b.addEventListener('click', accion);
+        return b;
+    }
+
+    /* ---- Ojo para ver la contraseña ---- */
+    function ojo(campo) {
+        if (campo.parentNode.querySelector('.vidazmo-ojo')) return;
+        var b = boton('vidazmo-ojo', function () {
+            var ver = campo.type === 'password';
+            campo.type = ver ? 'text' : 'password';
+            pinta(ver);
+            campo.focus({ preventScroll: true });
+        });
+        function pinta(ver) {
+            b.textContent = '';
+            b.appendChild(icono(ver ? 'visibility_off' : 'visibility'));
+            b.setAttribute('aria-label', ver ? 'Ocultar la contraseña' : 'Ver la contraseña');
+        }
+        pinta(false);
+        // Que el teclado no se cierre al tocarlo
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        campo.parentNode.classList.add('vidazmo-con-ojo');
+        campo.after(b);
+        b.ocultar = function () { campo.type = 'password'; pinta(false); };
+        return b;
+    }
+
+    /* ---- Cambiar de perfil sin pasar por «Cerrar sesión» ---- */
+    function entrar(u, clave) {
+        var a = api();
+        var vieja = a.accessToken();
+        var salida = a.getUrl('Sessions/Logout');
+        // Primero se entra: si la contraseña está mal, se sigue con la sesión de antes
+        return a.authenticateUserByName(u.Name, clave).then(function () {
+            document.body.appendChild(el('div', 'vidazmo-entrando', 'Entrando…'));
+            if (vieja && vieja !== a.accessToken()) {
+                fetch(salida, { method: 'POST', keepalive: true, headers: { Authorization: 'MediaBrowser Token="' + vieja + '"' } }).catch(function () { /* caducará */ });
+            }
+            history.replaceState(null, '', location.pathname + location.search + '#/home');
+            location.reload();
+        });
+    }
+
+    function porque(e) {
+        if (e && e.status === 401) return 'La contraseña no es esa.';
+        if (e && e.status === 403) return 'Este usuario no puede entrar ahora.';
+        return 'No se ha podido conectar con el servidor.';
+    }
+
+    function clave(u) {
+        var capa = window.vidazmoCapas.abrir('vidazmo-clave', 'Contraseña de ' + u.Name);
+        var atras = boton('vidazmo-papelera-atras', function () { window.vidazmoCapas.cerrar(); });
+        atras.setAttribute('aria-label', 'Volver');
+        atras.appendChild(icono('arrow_back'));
+        capa.appendChild(atras);
+        var f = el('form', 'vidazmo-clave-caja');
+        var cara = window.vidazmoCara(u);
+        f.appendChild(cara);
+        capa.style.setProperty('--vidazmo-color', cara.style.getPropertyValue('--vidazmo-color'));
+        f.appendChild(el('h2', '', u.Name));
+        // Para los gestores de contraseñas
+        var quien = el('input', 'vidazmo-escondido');
+        quien.type = 'text';
+        quien.autocomplete = 'username';
+        quien.value = u.Name;
+        quien.tabIndex = -1;
+        quien.setAttribute('aria-hidden', 'true');
+        f.appendChild(quien);
+        var hueco = el('div', 'vidazmo-clave-campo');
+        var campo = el('input');
+        campo.type = 'password';
+        campo.placeholder = 'Contraseña';
+        campo.setAttribute('aria-label', 'Contraseña');
+        campo.autocomplete = 'current-password';
+        hueco.appendChild(campo);
+        ojo(campo);
+        f.appendChild(hueco);
+        var mal = el('p', 'vidazmo-ajustes-mal');
+        mal.setAttribute('role', 'alert');
+        f.appendChild(mal);
+        var si = el('button', 'vidazmo-clave-entrar', 'Entrar');
+        si.type = 'submit';
+        f.appendChild(si);
+        f.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (si.disabled) return;
+            si.disabled = true;
+            mal.textContent = '';
+            entrar(u, campo.value).catch(function (x) {
+                si.disabled = false;
+                mal.textContent = porque(x);
+                campo.select();
+            });
+        });
+        capa.appendChild(f);
+        campo.focus({ preventScroll: true });
+    }
+
+    /* ---- Panel lateral ---- */
+    // Lo que ya tiene su sitio en Ajustes o en Administrador
+    var EN_OTRO_SITIO = '[href^="#/userprofile"], [href="#/mypreferencesmenu"], [href="#/dashboard"], [href="#/metadata"], .vidazmo-papelera-entrada, .vidazmo-actualizar-entrada, #jellyfinEnhancedUserMenuLink, :has([data-testid="AppSettingsAltIcon"])';
+    var CONOCIDAS = [
+        ['[data-testid="DownloadIcon"]', 'download', 'Descargas'],
+        ['[data-testid="PhonelinkLockIcon"]', 'phonelink_lock', 'Conectar otro aparato'],
+        ['[data-testid="StorageIcon"]', 'dns', 'Cambiar de servidor'],
+        ['[data-testid="LogoutIcon"]', 'logout', 'Cerrar sesión'],
+        ['[data-testid="CloseIcon"]', 'close', 'Salir de la app']
+    ];
+
+    function fila(donde, dibujo, texto, accion) {
+        var b = boton('vidazmo-panel-fila', function () { window.vidazmoCapas.cerrar(accion); });
+        b.appendChild(typeof dibujo === 'string' ? icono(dibujo) : dibujo);
+        b.appendChild(el('span', '', texto));
+        donde.appendChild(b);
+        return b;
+    }
+
+    function perfiles(panel, cabeza, u) {
+        api().getPublicUsers().then(function (l) {
+            l = l.filter(function (x) { return x.Id !== u.Id; });
+            if (!l.length || !panel.isConnected) return;
+            var lista = el('div', 'vidazmo-panel-perfiles');
+            lista.hidden = true;
+            l.forEach(function (x) {
+                var b = boton('vidazmo-panel-fila', function () {
+                    if (x.HasPassword) return clave(x);
+                    b.disabled = true;
+                    entrar(x, '').catch(function (e) { b.disabled = false; b.lastChild.textContent = porque(e); });
+                });
+                b.appendChild(window.vidazmoCara(x));
+                b.appendChild(el('span', '', x.Name));
+                lista.appendChild(b);
+            });
+            cabeza.after(lista);
+            cabeza.querySelector('small').textContent = 'Cambiar de perfil';
+            cabeza.appendChild(icono('expand_more'));
+            cabeza.disabled = false;
+            cabeza.setAttribute('aria-expanded', 'false');
+            cabeza.addEventListener('click', function () {
+                lista.hidden = !lista.hidden;
+                cabeza.setAttribute('aria-expanded', !lista.hidden);
+            });
+        }).catch(function (e) { console.debug('Vidazmo', e); });
+    }
+
+    function pintar(panel, u, menu) {
+        panel.textContent = '';
+        var cara = window.vidazmoCara(u);
+        panel.style.setProperty('--vidazmo-color', cara.style.getPropertyValue('--vidazmo-color'));
+        var cabeza = boton('vidazmo-panel-yo', function () { /* se pone al saber si hay más perfiles */ });
+        cabeza.disabled = true;
+        cabeza.appendChild(cara);
+        var t = el('span', 'vidazmo-ajustes-texto');
+        t.appendChild(el('strong', '', u.Name));
+        t.appendChild(el('small'));
+        cabeza.appendChild(t);
+        panel.appendChild(cabeza);
+        perfiles(panel, cabeza, u);
+
+        var g = el('div', 'vidazmo-panel-grupo');
+        fila(g, 'settings', 'Ajustes', function () { location.hash = '#/mypreferencesmenu'; });
+        if (window.vidazmoAdministrar && window.vidazmoAdministrar.es()) fila(g, 'shield', 'Administrador', window.vidazmoAdministrar.abrir);
+        panel.appendChild(g);
+
+        var otras = el('div', 'vidazmo-panel-grupo');
+        menu.querySelectorAll('[role="menuitem"]').forEach(function (m) {
+            if (m.matches(EN_OTRO_SITIO)) return;
+            var c = CONOCIDAS.filter(function (x) { return m.querySelector(x[0]); })[0];
+            if (c) return fila(otras, c[1], c[2], function () { m.click(); });
+            // De otro complemento: tal cual
+            var copia = m.cloneNode(true);
+            var dibujo = copia.querySelector('svg, .material-icons, i, img');
+            if (dibujo) dibujo.remove();
+            fila(otras, dibujo || 'extension', copia.textContent.trim(), function () { m.click(); });
+        });
+        panel.appendChild(otras);
+    }
+
+    function abrir(menu) {
+        var fondo = window.vidazmoCapas.abrir('vidazmo-panel-fondo', 'Menú', function () {
+            // Se va hacia el lado, como ha venido
+            var sombra = fondo.cloneNode(true);
+            sombra.classList.add('vidazmo-panel-sale');
+            sombra.setAttribute('aria-hidden', 'true');
+            sombra.inert = true;
+            document.body.appendChild(sombra);
+            setTimeout(function () { sombra.remove(); }, 170);
+        });
+        fondo.addEventListener('click', function (e) { if (e.target === fondo) window.vidazmoCapas.cerrar(); });
+        var panel = el('div', 'vidazmo-panel');
+        fondo.appendChild(panel);
+        pintar(panel, yo, menu);
+        var x = 0;
+        var y = 0;
+        fondo.addEventListener('touchstart', function (e) { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+        fondo.addEventListener('touchend', function (e) {
+            var t = e.changedTouches[0];
+            if (x - t.clientX > 60 && Math.abs(t.clientY - y) < 60) window.vidazmoCapas.cerrar();
+        }, { passive: true });
+        panel.tabIndex = -1;
+        panel.focus({ preventScroll: true });
+    }
+
+    window.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('button[aria-controls="app-user-menu"]');
+        var menu = b && document.getElementById('app-user-menu');
+        if (!menu || !window.vidazmoCapas || !window.vidazmoCara || !yo || yo.Id !== api().getCurrentUserId() || raiz.classList.contains('layout-tv')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (document.querySelector('.vidazmo-panel-fondo:not(.vidazmo-panel-sale)')) return;
+        abrir(menu);
+        // Por si ha cambiado la foto o el nombre
+        api().getCurrentUser(false).then(function (u) { yo = u; }).catch(function () { /* vale el que había */ });
+    }, true);
+
+    /* ---- Pantalla de entrada: al elegir a alguien, su foto y solo la contraseña ---- */
+    var elegido = null;
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest) return;
+        var c = e.target.closest('#divUsers .card');
+        if (c) {
+            var datos = c.querySelector('.cardContent');
+            var foto = c.querySelector('.cardImageContainer');
+            elegido = { Id: datos.getAttribute('data-userid'), Name: datos.getAttribute('data-username'), foto: foto && foto.style.backgroundImage };
+        } else if (e.target.closest('#loginPage .btnManual, #loginPage .btnCancel')) elegido = null;
+        else return;
+        setTimeout(entrada, 0);
+    }, true);
+
+    function entrada() {
+        if (raiz.classList.contains('layout-tv')) return;
+        document.querySelectorAll('#loginPage').forEach(function (p) {
+            var f = p.querySelector('.manualLoginForm');
+            var campo = p.querySelector('#txtManualPassword');
+            if (!f || !campo) return;
+            ojo(campo);
+            var con = !!(elegido && window.vidazmoCara && !f.classList.contains('hide') && p.querySelector('#txtManualName').value === elegido.Name);
+            if (p.classList.contains('vidazmo-login-perfil') !== con) p.classList.toggle('vidazmo-login-perfil', con);
+            var puesto = f.querySelector('.vidazmo-login-quien');
+            if (puesto && (!con || puesto.dataset.id !== elegido.Id)) { puesto.remove(); puesto = null; }
+            if (!con) {
+                var b = campo.parentNode.querySelector('.vidazmo-ojo');
+                if (f.classList.contains('hide') && campo.type !== 'password' && b) b.ocultar();
+                return;
+            }
+            if (puesto) return;
+            puesto = el('div', 'vidazmo-login-quien');
+            puesto.dataset.id = elegido.Id;
+            var cara = window.vidazmoCara(elegido);
+            if (elegido.foto) {
+                cara.style.backgroundImage = elegido.foto;
+                cara.removeAttribute('data-vidazmo-letra');
+            }
+            puesto.appendChild(cara);
+            puesto.appendChild(el('h2', '', elegido.Name));
+            f.prepend(puesto);
+        });
+    }
+
+    /* ---- Arranque ---- */
+    function revisar() {
+        var a = api();
+        var id = a && a.accessToken() && a.getCurrentUserId();
+        if (id && (!yo || yo.Id !== id) && revisar.pide !== id) {
+            revisar.pide = id;
+            a.getCurrentUser().then(function (u) { yo = u; }).catch(function () { revisar.pide = null; });
+        }
+        if (window.vidazmoAdministrar && id) window.vidazmoAdministrar.es(); // para que esté sabido al abrir el panel
+        entrada();
+    }
+
+    var pendiente = false;
+    function pronto() {
+        if (pendiente) return;
+        pendiente = true;
+        setTimeout(function () {
+            pendiente = false;
+            try { revisar(); } catch (e) { console.debug('Vidazmo', e); }
+        }, 80);
+    }
+
+    function empezar() {
+        new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true });
+        pronto();
+    }
+    if (document.body) empezar(); else document.addEventListener('DOMContentLoaded', empezar);
+})();

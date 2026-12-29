@@ -101,12 +101,9 @@
     /* ---- Pantalla ---- */
     function abrir() {
         if (panel) return;
-        panel = el('div', 'vidazmo-papelera');
-        panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-modal', 'true');
-        panel.setAttribute('aria-label', 'Papelera');
+        panel = window.vidazmoCapas.abrir('vidazmo-papelera', 'Papelera', cerrar);
         var cabecera = el('div', 'vidazmo-papelera-cabecera');
-        var atras = boton('', 'vidazmo-papelera-atras', function () { history.back(); });
+        var atras = boton('', 'vidazmo-papelera-atras', function () { window.vidazmoCapas.cerrar(); });
         atras.setAttribute('aria-label', 'Volver');
         atras.appendChild(el('span', 'material-icons arrow_back'));
         cabecera.appendChild(atras);
@@ -119,33 +116,13 @@
         aviso.setAttribute('role', 'status');
         panel.appendChild(aviso);
         panel.appendChild(el('div', 'vidazmo-papelera-lista'));
-        document.body.appendChild(panel);
-        history.pushState(history.state, '', location.href);
-        window.addEventListener('popstate', cerrar);
-        // En la app, el botón atrás cierra la pantalla en vez de salir
-        if (window.NavigationHelper) window.NavigationHelper.goBack = function () { history.back(); };
-        document.addEventListener('keydown', tecla, true);
         atras.focus();
         cargar();
     }
 
     function cerrar() {
-        if (!panel) return;
-        panel.remove();
         soltarPortadas();
         panel = null;
-        window.removeEventListener('popstate', cerrar);
-        // Vuelve a valer el de la app, que está en su clase
-        if (window.NavigationHelper) delete window.NavigationHelper.goBack;
-        document.removeEventListener('keydown', tecla, true);
-    }
-
-    function tecla(e) {
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            history.back();
-        }
     }
 
     function avisar(texto, malo) {
@@ -294,6 +271,8 @@
         return a;
     }
     window.vidazmoEntrada = entrada; // para actualizar.js
+    // para administrar.js
+    window.vidazmoPapelera = { abrir: abrir, puede: function () { return !!permitido && permitido === api().getCurrentUserId(); } };
 
     function poner() {
         var id = api() && api().getCurrentUserId();
