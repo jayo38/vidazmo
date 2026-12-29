@@ -353,30 +353,29 @@
         return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
     }
 
-    /* «Seguir viendo» y «A continuación», en vertical en el móvil: caben tres y el cartel lleva el título.
-       Se retoca la tarjeta de Jellyfin en vez de hacer otra, para que el play y el menú de mantener pulsado sigan igual */
+    /* «Seguir viendo» y «A continuación»: cada capítulo con su propia imagen (Jellyfin repite la de la serie) y, en el
+       móvil, grandes y con el texto encima, como Crunchyroll. Se retoca la tarjeta de Jellyfin en vez de hacer otra,
+       para que el play y el menú de mantener pulsado sigan igual */
     function tarjetas(fila, cosas, html) {
         var a = window.ApiClient;
         var suya = /videoplayback/.test(fila.getAttribute('data-monitor') || '') && html.indexOf('overflowBackdropCard') >= 0
             && cosas.every(function (x) { return x.Type === 'Episode' || x.Type === 'Movie'; });
-        fila.classList.toggle('vidazmo-verticales', false);
-        if (!a || !suya || raiz.classList.contains('layout-tv') || !matchMedia('(max-width: 899px)').matches) return html;
+        fila.classList.remove('vidazmo-viendo');
+        if (!a || !suya || raiz.classList.contains('layout-tv')) return html;
+        var movil = matchMedia('(max-width: 899px)').matches;
         var t = document.createElement('template');
         t.innerHTML = html;
         cosas.forEach(function (x) {
             var c = t.content.querySelector('.card[data-id="' + x.Id + '"]');
             var foto = c && c.querySelector('.cardImageContainer');
             if (!foto) return;
-            c.classList.replace('overflowBackdropCard', 'overflowPortraitCard');
-            var hueco = c.querySelector('.cardPadder-overflowBackdrop');
-            if (hueco) hueco.classList.replace('cardPadder-overflowBackdrop', 'cardPadder-overflowPortrait');
-            foto.classList.add('coveredImage');
-            var id = x.Type === 'Episode' ? x.SeriesId : x.Id;
-            var tag = x.Type === 'Episode' ? x.SeriesPrimaryImageTag : (x.ImageTags || {}).Primary;
-            if (id && tag) {
-                foto.setAttribute('data-src', a.getScaledImageUrl(id, { type: 'Primary', tag: tag, maxWidth: 400, quality: 90 }));
+            var tag = x.Type === 'Episode' && (x.ImageTags || {}).Primary;
+            if (tag) {
+                foto.setAttribute('data-src', a.getScaledImageUrl(x.Id, { type: 'Primary', tag: tag, maxWidth: 800, quality: 90 }));
                 foto.removeAttribute('data-blurhash');
+                foto.classList.add('coveredImage');
             }
+            if (!movil) return;
             var u = x.UserData || {};
             var pie = [];
             if (x.Type === 'Episode' && x.IndexNumber != null && x.ParentIndexNumber != null) {
@@ -384,14 +383,13 @@
             }
             if (u.PlaybackPositionTicks > 0 && x.RunTimeTicks > u.PlaybackPositionTicks) {
                 pie.push((x.RunTimeTicks - u.PlaybackPositionTicks < 900000000 ? 'Queda ' : 'Quedan ') + duracion(x.RunTimeTicks - u.PlaybackPositionTicks));
-            }
+            } else if (x.Type === 'Episode' && x.Name) pie.push(x.Name);
             var linea = c.querySelector('.cardText-secondary') || c.querySelector('.cardText:not(.cardText-first)'); // sin año, Jellyfin la deja sin nombre
             if (!linea || !pie.length) return;
             linea.classList.add('cardText-secondary');
-            linea.textContent = '';
-            pie.forEach(function (p) { linea.appendChild(el('span', 'vidazmo-pie', p)); });
+            linea.textContent = pie.join(' · ');
         });
-        fila.classList.add('vidazmo-verticales');
+        if (movil) fila.classList.add('vidazmo-viendo');
         return t.innerHTML;
     }
     window.vidazmoFilas = { alDia: ponerAlDia, tarjetas: tarjetas };

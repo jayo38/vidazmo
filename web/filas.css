@@ -57,25 +57,54 @@
 .vidazmo-top-item .vidazmo-fila-titulo, .vidazmo-top-item .vidazmo-fila-tipo { padding-inline-start: 28px; }
 .vidazmo-top-num-doble + .vidazmo-fila-boton .vidazmo-fila-titulo, .vidazmo-top-num-doble + .vidazmo-fila-boton .vidazmo-fila-tipo { padding-inline-start: 42px; }
 
-/* ---- Lo que se está viendo, en vertical (móvil) ---- */
-.vidazmo-portada ~ .sections .vidazmo-verticales > .overflowPortraitCard { width: 31vw; min-width: 112px; max-width: 190px; }
-.vidazmo-portada ~ .sections .vidazmo-verticales .cardOverlayButton-br {
+/* ---- Lo que se está viendo, grande y con el texto encima (móvil) ---- */
+.vidazmo-portada ~ .sections .vidazmo-viendo > .overflowBackdropCard { width: 76vw; max-width: 340px; }
+.vidazmo-portada ~ .sections .vidazmo-viendo .cardOverlayButton-br {
     display: flex;
     align-items: center;
     justify-content: center;
     inset: 0;
-    width: 52px;
-    height: 52px;
+    width: 60px;
+    height: 60px;
     margin: auto;
     padding: 0;
     border: 0;
     border-radius: 50%;
-    /* Manda el cartel: una sombra que se deshace, sin círculo */
+    /* Manda la imagen: una sombra que se deshace, sin círculo */
     background: radial-gradient(closest-side, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, transparent);
     color: rgba(255, 255, 255, .8);
 }
-.vidazmo-portada ~ .sections .vidazmo-verticales .cardOverlayButton-br .cardOverlayButtonIcon { width: auto; height: auto; margin: 0; padding: 0; border-radius: 0; background: none !important; box-shadow: none; font-size: 26px; }
-.vidazmo-pie { display: block; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.vidazmo-portada ~ .sections .vidazmo-viendo .cardOverlayButton-br .cardOverlayButtonIcon { width: auto; height: auto; margin: 0; padding: 0; border-radius: 0; background: none !important; box-shadow: none; font-size: 32px; }
+.vidazmo-viendo .cardBox { position: relative; }
+/* El texto no se toca: se toca la imagen que hay debajo */
+.vidazmo-portada ~ .sections .vidazmo-viendo .cardText {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: 13px;
+    overflow: hidden;
+    margin: 0;
+    padding: 0 12px;
+    color: rgba(255, 255, 255, .85);
+    font-size: 12.5px;
+    line-height: 18px;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.vidazmo-portada ~ .sections .vidazmo-viendo .cardText-first { bottom: 31px; color: #fff; font-size: 15px; font-weight: 700; line-height: 21px; }
+.vidazmo-portada ~ .sections .vidazmo-viendo .cardText:not(.cardText-first, .cardText-secondary) { display: none; }
+.vidazmo-viendo .cardText * { color: inherit !important; pointer-events: none; }
+.vidazmo-viendo .cardImageContainer::after {
+    content: '';
+    position: absolute;
+    inset: 35% 0 0;
+    background: linear-gradient(transparent, rgba(0, 0, 0, .85));
+    pointer-events: none;
+}
+.vidazmo-viendo .innerCardFooter { z-index: 1; }
 
 /* ---- Tarjeta destacada ---- */
 .vidazmo-destacada { display: flex; flex-direction: column; background: var(--jf-palette-background-paper, #141519); }

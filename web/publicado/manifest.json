@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.13.0.0",
+        "changelog": "«Seguir viendo» y «A continuación» en horizontal, con la imagen de cada capítulo y lo que queda",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.13.0.0.zip",
+        "checksum": "dac918bf0f6c5e34b5c390a7c0bf5292",
+        "timestamp": "2026-12-29T12:28:54Z"
+      },
+      {
         "version": "1.12.1.0",
         "changelog": "La vista de lista de películas y series lleva la portada en pequeño a la izquierda, también en el móvil",
         "targetAbi": "12.4.0.0",
