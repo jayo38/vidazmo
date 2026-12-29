@@ -48,9 +48,9 @@ object ActualizacionSola {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.packageManager.canRequestPackageInstalls() &&
             datos(context).getString(FALLO, null) != apk.name
 
-    /** Con el ajuste encendido y, si falta descargarla, sin gastar datos móviles. */
+    /** Con el ajuste encendido y, si falta descargarla, sin gastar datos móviles cuando no se quiere. */
     fun permitida(context: Context, apk: File): Boolean = Ajustes.actualizarSola && puede(context, apk) &&
-        (apk.exists() || context.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == false)
+        (apk.exists() || Ajustes.actualizarConDatos || context.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == false)
 
     /** Ya descargada: espera a que se deje de usar la app. */
     fun lista(context: Context, apk: File) {

@@ -32,7 +32,9 @@
     <string name="vidazmo_act_avisar" translatable="false">Buscar al abrir la app</string>
     <string name="vidazmo_act_avisar_resumen" translatable="false">Al abrir la app, mira si hay una versión nueva</string>
     <string name="vidazmo_act_sola" translatable="false">Actualizar sola</string>
-    <string name="vidazmo_act_sola_resumen" translatable="false">Descarga por wifi y se instala cuando no usas Vidazmo. En Android 11 o anterior, o sin permiso para instalar, pregunta</string>
+    <string name="vidazmo_act_sola_resumen" translatable="false">Se descarga y se instala cuando no usas Vidazmo. En Android 11 o anterior, o sin permiso para instalar, pregunta</string>
+    <string name="vidazmo_act_datos" translatable="false">Actualizar con datos móviles</string>
+    <string name="vidazmo_act_datos_resumen" translatable="false">Apagado, sin wifi pregunta antes de descargar</string>
     <string name="vidazmo_act_canal" translatable="false">Actualizaciones</string>
     <string name="vidazmo_act_hecha" translatable="false">Vidazmo está actualizada</string>
     <string name="vidazmo_act_abrir" translatable="false">Toca para abrirla</string>

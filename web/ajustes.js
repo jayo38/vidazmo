@@ -131,7 +131,7 @@
         ['app', '', 'Calidad automática en la app', 'sube baja internet lento se corta se para', 0, 'vidazmo'],
         ['app', '', 'Tamaño y estilo de los subtítulos en la app', 'letra grande pequeña sombra no se leen', 0, 'vidazmo'],
         ['app', '', 'Reproductor de vídeo de la app', 'cambiar exoplayer segundo plano gestos brillo volumen'],
-        ['app', '', 'Versión de la app', 'actualizar'],
+        ['app', '', 'Versión de la app', 'actualizar sola datos moviles wifi'],
         ['mando', '.chkEnableGamepad', 'Usar un mando de juegos', 'gamepad consola'],
         ['mando', '.chkSmoothScroll', 'Desplazamiento suave', 'movimiento'],
         ['descargas', '', 'Ver o borrar lo descargado', 'sin internet guardado espacio memoria avion'],

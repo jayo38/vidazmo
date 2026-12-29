@@ -15,7 +15,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Hasta tres direcciones del mismo servidor (casa, Tailscale, pública): usa la primera que responda, sin volver a iniciar sesión. Nunca cambia a mitad de un vídeo.
 - Calidad automática: si el servidor convierte el vídeo, sube y baja sin cortes; si se ve el original y se para, pasa a convertirlo.
 - Si un vídeo no está en el servidor o no se puede abrir, cierra el reproductor y lo dice.
-- Se actualiza sola desde este repositorio: descarga por wifi, comprueba el archivo y lo instala cuando no se está usando (Android 12 o más y con permiso para instalar; si no, pregunta). Se apaga en *Ajustes → Versión*.
+- Se actualiza sola desde este repositorio: descarga la versión nueva (con datos móviles también, salvo que se apague), comprueba el archivo y lo instala cuando no se está usando (Android 12 o más y con permiso para instalar; si no, pregunta). Se apaga en *Ajustes → Versión*.
 - Subtítulos con sombra, tamaño a elegir, varias frases a la vez y respeto de las que van arriba.
 
 **En la web**
