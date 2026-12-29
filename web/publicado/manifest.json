@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.16.1.0",
+        "changelog": "Al crear un usuario desde Ajustes > Vidazmo hay que elegir qué bibliotecas puede ver",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.16.1.0.zip",
+        "checksum": "8b87cbb621c349dd7b6c4dd32a79bf40",
+        "timestamp": "2026-12-29T15:51:13Z"
+      },
+      {
         "version": "1.16.0.0",
         "changelog": "Ajustes > Vidazmo para administradores: usuarios, ajustes rápidos y servidor en una pantalla sencilla. Arregla las listas del mando de la tele en el ordenador",
         "targetAbi": "12.4.0.0",
