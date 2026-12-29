@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.17.1.0",
+        "changelog": "Un solo menú lateral, a la derecha: sale igual al pulsar la foto que al deslizar, e incluye las opciones de otros complementos.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.17.1.0.zip",
+        "checksum": "e15ebb351053f949cf699115dd47f3ce",
+        "timestamp": "2026-12-29T21:46:47Z"
+      },
+      {
         "version": "1.17.0.0",
         "changelog": "Panel lateral con perfiles, Ajustes ordenados que se guardan solos y con buscador, Bibliotecas como pestaña, buscador con carteles, colores de usuario sin repetir y entrada más bonita.",
         "targetAbi": "12.4.0.0",
