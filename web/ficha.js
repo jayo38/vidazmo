@@ -362,8 +362,12 @@
 
     function montarEpisodios(a, pagina, item, nextUpEp) {
         var viejo = pagina.querySelector('.vidazmo-ficha-episodios');
-        if (viejo) viejo.remove();
-        pagina.classList.remove('vidazmo-ficha-con-episodios');
+        // La misma serie puesta al día: la lista vieja se queda hasta tener la nueva, para que la página no salte
+        if (viejo && viejo.vidazmoDe !== item.Id) {
+            viejo.remove();
+            viejo = null;
+        }
+        if (!viejo) pagina.classList.remove('vidazmo-ficha-con-episodios');
         if (item.Type !== 'Series') return;
 
         var secCont = pagina.querySelector('.detailPageSecondaryContainer');
@@ -376,6 +380,7 @@
 
             var sec = el('section', 'vidazmo-ficha-episodios');
             sec.setAttribute('aria-label', 'Capítulos');
+            sec.vidazmoDe = item.Id;
 
             var cab = el('div', 'vidazmo-ficha-ep-cabecera');
             cab.appendChild(el('h2', 'vidazmo-ficha-ep-titulo-sec', temps.length === 1 ? (temps[0].Name || 'Capítulos') : 'Capítulos'));
@@ -395,11 +400,13 @@
 
             function cargarTemporada(temp) {
                 cuenta.textContent = '';
+                sec.vidazmoTemporada = temp.Id;
                 var mostrar = function (eps) {
                     if (!sec.isConnected) return;
                     while (listaEl.firstChild) listaEl.removeChild(listaEl.firstChild);
                     cuenta.textContent = eps.length + (eps.length === 1 ? ' capítulo' : ' capítulos');
                     eps.forEach(function (ep) { listaEl.appendChild(pintarCapitulo(a, ep)); });
+                    sec.style.minHeight = '';
                 };
                 if (epCache[temp.Id]) {
                     mostrar(epCache[temp.Id]);
@@ -447,6 +454,10 @@
             }
 
             sec.appendChild(listaEl);
+            if (viejo) {
+                sec.style.minHeight = viejo.offsetHeight + 'px';
+                viejo.remove();
+            }
             secCont.insertBefore(sec, secCont.firstChild);
             pagina.classList.add('vidazmo-ficha-con-episodios');
             cargarTemporada(elegida);
@@ -569,6 +580,18 @@
         }
         cargarFicha(a, pagina, id);
     }
+
+    /* Algo ha cambiado: botón y capítulos otra vez, en la misma temporada */
+    window.vidazmoFicha = {
+        alDia: function () {
+            var pagina = /^#\/details/.test(location.hash) && paginaActiva();
+            if (!pagina || !pagina.dataset.vidazmoId || hojaActiva) return;
+            var sec = pagina.querySelector('.vidazmo-ficha-episodios');
+            if (sec) pedida = sec.vidazmoTemporada;
+            delete pagina.dataset.vidazmoId;
+            pronto();
+        }
+    };
 
     var pendiente = false;
     function pronto() {

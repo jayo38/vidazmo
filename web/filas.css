@@ -57,6 +57,25 @@
 .vidazmo-top-item .vidazmo-fila-titulo, .vidazmo-top-item .vidazmo-fila-tipo { padding-inline-start: 28px; }
 .vidazmo-top-num-doble + .vidazmo-fila-boton .vidazmo-fila-titulo, .vidazmo-top-num-doble + .vidazmo-fila-boton .vidazmo-fila-tipo { padding-inline-start: 42px; }
 
+/* ---- Lo que se está viendo, en vertical (móvil) ---- */
+.vidazmo-portada ~ .sections .vidazmo-verticales > .overflowPortraitCard { width: 31vw; min-width: 112px; max-width: 190px; }
+.vidazmo-portada ~ .sections .vidazmo-verticales .cardOverlayButton-br {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inset: 0;
+    width: 44px;
+    height: 44px;
+    margin: auto;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .5);
+    color: #fff;
+}
+.vidazmo-verticales .cardOverlayButton-br .cardOverlayButtonIcon { width: auto; height: auto; margin: 0; padding: 0; background: none; font-size: 28px; }
+.vidazmo-pie { display: block; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---- Tarjeta destacada ---- */
 .vidazmo-destacada { display: flex; flex-direction: column; background: var(--jf-palette-background-paper, #141519); }
 .vidazmo-destacada-media { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--vidazmo-fondo); cursor: pointer; }

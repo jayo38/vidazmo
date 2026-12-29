@@ -67,6 +67,8 @@ public class Registro : IPluginServiceRegistrator
         serviceCollection.AddHostedService<SubtitulosEspanol>();
         serviceCollection.AddSingleton<Actualizacion>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Actualizacion>());
+        serviceCollection.AddSingleton<Novedades>();
+        serviceCollection.AddHostedService(s => s.GetRequiredService<Novedades>());
         serviceCollection.AddSingleton<Tele>();
         serviceCollection.AddSingleton<Movil>();
         serviceCollection.AddSingleton<Pases>();

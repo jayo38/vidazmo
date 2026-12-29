@@ -327,6 +327,75 @@
         }
     }
 
+    /* Algo ha cambiado: se repinta solo si salen otros títulos o va por otro sitio */
+    function firma(d) {
+        return d ? JSON.stringify([d.destacada && [d.destacada]].concat([d.top10, d.porque, d.porqueDe && [d.porqueDe]]).map(function (l) {
+            return (l || []).map(function (x) {
+                var u = x.UserData || {};
+                return [x.Id, u.PlaybackPositionTicks, u.UnplayedItemCount];
+            });
+        })) : '';
+    }
+
+    function ponerAlDia() {
+        var antes = cache;
+        cache = null;
+        var a = window.ApiClient;
+        var caja = document.querySelector('.homePage #homeTab > .vidazmo-filas');
+        if (!caja || !a) return Promise.resolve();
+        return cargarDatos(a).then(function (datos) {
+            if (caja.isConnected && firma(datos) !== firma(antes && antes.datos)) pintarTodo(a, caja, datos);
+        });
+    }
+
+    function duracion(ticks) {
+        var m = Math.max(1, Math.round(ticks / 600000000));
+        return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+    }
+
+    /* «Seguir viendo» y «A continuación», en vertical en el móvil: caben tres y el cartel lleva el título.
+       Se retoca la tarjeta de Jellyfin en vez de hacer otra, para que el play y el menú de mantener pulsado sigan igual */
+    function tarjetas(fila, cosas, html) {
+        var a = window.ApiClient;
+        var suya = /videoplayback/.test(fila.getAttribute('data-monitor') || '') && html.indexOf('overflowBackdropCard') >= 0
+            && cosas.every(function (x) { return x.Type === 'Episode' || x.Type === 'Movie'; });
+        fila.classList.toggle('vidazmo-verticales', false);
+        if (!a || !suya || raiz.classList.contains('layout-tv') || !matchMedia('(max-width: 899px)').matches) return html;
+        var t = document.createElement('template');
+        t.innerHTML = html;
+        cosas.forEach(function (x) {
+            var c = t.content.querySelector('.card[data-id="' + x.Id + '"]');
+            var foto = c && c.querySelector('.cardImageContainer');
+            if (!foto) return;
+            c.classList.replace('overflowBackdropCard', 'overflowPortraitCard');
+            var hueco = c.querySelector('.cardPadder-overflowBackdrop');
+            if (hueco) hueco.classList.replace('cardPadder-overflowBackdrop', 'cardPadder-overflowPortrait');
+            foto.classList.add('coveredImage');
+            var id = x.Type === 'Episode' ? x.SeriesId : x.Id;
+            var tag = x.Type === 'Episode' ? x.SeriesPrimaryImageTag : (x.ImageTags || {}).Primary;
+            if (id && tag) {
+                foto.setAttribute('data-src', a.getScaledImageUrl(id, { type: 'Primary', tag: tag, maxWidth: 400, quality: 90 }));
+                foto.removeAttribute('data-blurhash');
+            }
+            var u = x.UserData || {};
+            var pie = [];
+            if (x.Type === 'Episode' && x.IndexNumber != null && x.ParentIndexNumber != null) {
+                pie.push(x.ParentIndexNumber ? 'T' + x.ParentIndexNumber + ' E' + x.IndexNumber : 'Especial ' + x.IndexNumber);
+            }
+            if (u.PlaybackPositionTicks > 0 && x.RunTimeTicks > u.PlaybackPositionTicks) {
+                pie.push((x.RunTimeTicks - u.PlaybackPositionTicks < 900000000 ? 'Queda ' : 'Quedan ') + duracion(x.RunTimeTicks - u.PlaybackPositionTicks));
+            }
+            var linea = c.querySelector('.cardText-secondary') || c.querySelector('.cardText:not(.cardText-first)'); // sin año, Jellyfin la deja sin nombre
+            if (!linea || !pie.length) return;
+            linea.classList.add('cardText-secondary');
+            linea.textContent = '';
+            pie.forEach(function (p) { linea.appendChild(el('span', 'vidazmo-pie', p)); });
+        });
+        fila.classList.add('vidazmo-verticales');
+        return t.innerHTML;
+    }
+    window.vidazmoFilas = { alDia: ponerAlDia, tarjetas: tarjetas };
+
     var pendiente = false;
     function pronto() {
         if (pendiente) return;

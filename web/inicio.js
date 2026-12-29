@@ -279,7 +279,7 @@
     }
 
     // Para otras piezas del inicio
-    window.vidazmoInicio = { reproducir: reproducir, abrirFicha: abrirFicha, capitulo: capitulo, portada: portada };
+    window.vidazmoInicio = { reproducir: reproducir, abrirFicha: abrirFicha, capitulo: capitulo, portada: portada, alDia: ponerAlDia };
 
     /* En pantalla ancha, dos filas con pocas cosas van juntas en vez de dejar media pantalla negra */
     function juntar(inicio) {
@@ -316,6 +316,40 @@
             });
         }
         return caja;
+    }
+
+    /* Algo ha cambiado (visto, borrado, a medias). nueva: además, otros títulos, como al recargar la página.
+       La portada puesta no se quita hasta tener la siguiente, y solo si de verdad cambia */
+    function ponerAlDia(nueva) {
+        var a = window.ApiClient;
+        Object.keys(guardados).forEach(function (k) { if (guardados[k]) guardados[k].viejo = true; });
+        var inicio = document.querySelector('.homePage #homeTab');
+        var caja = inicio && inicio.querySelector('.vidazmo-portada');
+        if (!caja || !a) return Promise.resolve();
+        var clave = a.serverId() + a.getCurrentUserId();
+        var antes = guardados[clave];
+        if (nueva) {
+            guardados[clave] = null;
+            localStorage.removeItem('vidazmo-portada-' + clave);
+        }
+        var firma = function (l) {
+            return (l || []).map(function (x) { return x.Id + (x.UserData && x.UserData.PlaybackPositionTicks > 0 ? '+' : ''); }).join();
+        };
+        var era = firma(antes && antes.lista);
+        return elegir(a).promesa.then(function (l) {
+            if (!caja.isConnected) return;
+            if (firma(l) !== era) {
+                caja.remove();
+                return montar();
+            }
+            l.forEach(function (x) {
+                var b = x.Type === 'Series' && caja.querySelector('[data-id="' + x.Id + '"] .vidazmo-portada-ver');
+                if (b) capitulo(a, x, b.lastChild);
+            });
+        }, function (e) {
+            if (nueva && !guardados[clave]) guardados[clave] = antes; // sin conexión se queda la que había
+            throw e;
+        });
     }
 
     /* ---- Arranque ---- */

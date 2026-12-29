@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.11.0.0",
+        "changelog": "El inicio se pone al día al marcar como visto o borrar; deslizar hacia abajo recarga y busca novedades; lo que estás viendo, en vertical en el móvil; botones de la ficha ordenados",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.11.0.0.zip",
+        "checksum": "5a606a1263c596fa83efd3299b3fba7b",
+        "timestamp": "2026-12-29T09:35:31Z"
+      },
+      {
         "version": "1.10.1.0",
         "changelog": "La calidad automática en la app oficial de Jellyfin para Android viene encendida; se apaga en los ajustes del complemento",
         "targetAbi": "12.4.0.0",
