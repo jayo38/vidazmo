@@ -16,8 +16,9 @@ Content-Transfer-Encoding: 8bit
  .../mobile/player/source/MediaSourceResolver.kt        |  2 ++
  .../org/jellyfin/mobile/player/ui/PlayerFragment.kt    |  7 +++++--
  .../org/jellyfin/mobile/settings/SettingsFragment.kt   |  3 +++
+ .../java/org/jellyfin/mobile/setup/ConnectFragment.kt  |  6 +++---
  .../java/org/jellyfin/mobile/webapp/WebViewFragment.kt |  7 ++++++-
- 8 files changed, 37 insertions(+), 9 deletions(-)
+ 9 files changed, 40 insertions(+), 12 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 index e655ecb4..1550969e 100644
@@ -240,6 +241,33 @@ index 12753cc4..f5923215 100644
      }
  
      companion object {
+diff --git a/app/src/main/java/org/jellyfin/mobile/setup/ConnectFragment.kt b/app/src/main/java/org/jellyfin/mobile/setup/ConnectFragment.kt
+index cec54e52..e39217dd 100644
+--- a/app/src/main/java/org/jellyfin/mobile/setup/ConnectFragment.kt
++++ b/app/src/main/java/org/jellyfin/mobile/setup/ConnectFragment.kt
+@@ -7,9 +7,9 @@ import android.view.ViewGroup
+ import androidx.compose.ui.platform.ComposeView
+ import androidx.core.view.ViewCompat
+ import androidx.fragment.app.Fragment
++import io.github.jayo38.vidazmo.PantallaServidor
+ import org.jellyfin.mobile.MainViewModel
+ import org.jellyfin.mobile.databinding.FragmentComposeBinding
+-import org.jellyfin.mobile.ui.screens.connect.ConnectScreen
+ import org.jellyfin.mobile.ui.utils.AppTheme
+ import org.jellyfin.mobile.utils.Constants
+ import org.jellyfin.mobile.utils.applyWindowInsetsAsMargins
+@@ -36,9 +36,9 @@ class ConnectFragment : Fragment() {
+ 
+         composeView.setContent {
+             AppTheme {
+-                ConnectScreen(
++                PantallaServidor(
+                     mainViewModel = mainViewModel,
+-                    showExternalConnectionError = encounteredConnectionError,
++                    sinConexion = encounteredConnectionError,
+                 )
+             }
+         }
 diff --git a/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt b/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt
 index 2d4dcc5a..d76bb2b7 100644
 --- a/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt

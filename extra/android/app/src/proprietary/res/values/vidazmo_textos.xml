@@ -3,4 +3,13 @@
     <string name="activity_name_settings">Vidazmo Settings</string>
     <string name="music_notification_channel">Vidazmo Music Player</string>
     <string name="bluetooth_permission_message">To detect when wireless headphones or speakers are disconnected, the app requires Bluetooth access. On Android, this permission is described as access to nearby devices, and warns that Bluetooth devices can be used to infer the current location. However, the Vidazmo app will never use this permission to detect your location.</string>
+    <string name="vidazmo_servidor_titulo">Where is your server?</string>
+    <string name="vidazmo_servidor_explica">Type the address you were given.</string>
+    <string name="vidazmo_servidor_ejemplo">Server address</string>
+    <string name="vidazmo_servidor_borrar">Clear the address</string>
+    <string name="vidazmo_servidor_probando">Connecting…</string>
+    <string name="vidazmo_servidor_fallo">That server doesn’t answer. Check the address and your connection.</string>
+    <string name="vidazmo_servidor_conocidos">Your servers</string>
+    <string name="vidazmo_servidor_en_red">On your Wi-Fi network</string>
+    <string name="vidazmo_servidor_usado">Used before</string>
 </resources>
