@@ -241,33 +241,35 @@
     }
 
     /* ---- Entrada en los menús ---- */
-    function entrada(modelo) {
+    function entrada(modelo, clase, nombre, icono, dibujo, accion) {
         var a = modelo.cloneNode(true);
-        a.classList.add('vidazmo-papelera-entrada');
+        a.classList.remove('vidazmo-papelera-entrada');
+        a.classList.add(clase);
         a.classList.remove('btnSettings', 'editorViewMenu', 'Mui-selected', 'Mui-focusVisible');
         a.removeAttribute('data-itemid');
         a.removeAttribute('id');
         a.setAttribute('href', '#');
-        var icono = a.querySelector('.material-icons');
-        if (icono) icono.className = 'material-icons navMenuOptionIcon delete';
+        var letra = a.querySelector('.material-icons');
+        if (letra) letra.className = 'material-icons navMenuOptionIcon ' + icono;
         var svg = a.querySelector('svg');
         if (svg) {
             svg.removeAttribute('data-testid');
-            svg.innerHTML = '<path d="' + ICONO + '"></path>';
+            svg.innerHTML = '<path d="' + dibujo + '"></path>';
         }
         var texto = a.querySelector('.navMenuOptionText, .MuiListItemText-root .MuiTypography-root, .MuiListItemText-root');
         if (!texto) return null;
-        texto.textContent = 'Papelera';
+        texto.textContent = nombre;
         a.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopImmediatePropagation();
             var menu = a.closest('.MuiModal-root');
             var fondo = menu ? menu.querySelector('.MuiBackdrop-root') : document.querySelector('.tmla-mask');
             if (fondo) fondo.click();
-            abrir();
+            accion();
         }, true);
         return a;
     }
+    window.vidazmoEntrada = entrada; // para actualizar.js
 
     function poner() {
         var id = api() && api().getCurrentUserId();
@@ -279,7 +281,7 @@
             document.querySelectorAll(donde).forEach(function (menu) {
                 if (menu.querySelector('.vidazmo-papelera-entrada')) return;
                 var modelo = menu.querySelector('a[href="#/metadata"]') || menu.querySelector('a[href="#/mypreferencesmenu"], .btnSettings');
-                var nueva = modelo && entrada(modelo);
+                var nueva = modelo && entrada(modelo, 'vidazmo-papelera-entrada', 'Papelera', 'delete', ICONO, abrir);
                 if (nueva) modelo.after(nueva);
             });
         });

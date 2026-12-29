@@ -64,16 +64,17 @@
     align-items: center;
     justify-content: center;
     inset: 0;
-    width: 44px;
-    height: 44px;
+    width: 52px;
+    height: 52px;
     margin: auto;
     padding: 0;
-    border: 2px solid #fff;
+    border: 0;
     border-radius: 50%;
-    background: rgba(0, 0, 0, .5);
-    color: #fff;
+    /* Manda el cartel: una sombra que se deshace, sin círculo */
+    background: radial-gradient(closest-side, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, transparent);
+    color: rgba(255, 255, 255, .8);
 }
-.vidazmo-verticales .cardOverlayButton-br .cardOverlayButtonIcon { width: auto; height: auto; margin: 0; padding: 0; background: none; font-size: 28px; }
+.vidazmo-portada ~ .sections .vidazmo-verticales .cardOverlayButton-br .cardOverlayButtonIcon { width: auto; height: auto; margin: 0; padding: 0; border-radius: 0; background: none !important; box-shadow: none; font-size: 26px; }
 .vidazmo-pie { display: block; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Tarjeta destacada ---- */

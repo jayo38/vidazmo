@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Common.Updates;
 using MediaBrowser.Controller;
@@ -26,12 +28,14 @@ public sealed class Actualizacion(
     ILibraryManager biblioteca,
     ILogger<Actualizacion> logger) : BackgroundService
 {
-    // Cada hora: si falla internet, Jellyfin responde como si no hubiera nada nuevo, y con más espera se perdería medio día
-    private const int PasosEntreConsultas = 12;
+    // Cada minuto se pregunta si el catálogo ha cambiado. Una vez por hora se mira entero, por si la pregunta fallase
+    private const int PasosEntreConsultas = 60;
 
-    // Cada 5 minutos; la variable es solo para poder probarlo deprisa
+    // Cada minuto; la variable es solo para poder probarlo deprisa
     private static readonly TimeSpan Paso = TimeSpan.FromSeconds(
-        int.TryParse(Environment.GetEnvironmentVariable("VIDAZMO_PASO_SEGUNDOS"), CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 300);
+        int.TryParse(Environment.GetEnvironmentVariable("VIDAZMO_PASO_SEGUNDOS"), CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 60);
+
+    private static readonly HttpClient Cliente = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     private static readonly Version Actual = typeof(Actualizacion).Assembly.GetName().Version!;
 
@@ -46,6 +50,10 @@ public sealed class Actualizacion(
 
     private DateTime _mirado = DateTime.MinValue;
 
+    private string? _catalogo;
+
+    private EntityTagHeaderValue? _huella;
+
     public static Version Puesta => Actual;
 
     /// <summary>Vídeos, descargas y restauraciones que se están sirviendo ahora.</summary>
@@ -56,6 +64,7 @@ public sealed class Actualizacion(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         DateTime? pendienteDesde = null;
+        var repasos = 0;
         for (var paso = 0; !stoppingToken.IsCancellationRequested; paso++)
         {
             try
@@ -67,9 +76,15 @@ public sealed class Actualizacion(
                     continue;
                 }
 
-                if (paso % PasosEntreConsultas == 0)
+                if (await Preguntar(stoppingToken).ConfigureAwait(false) == true)
                 {
-                    await Mirar(true, stoppingToken).ConfigureAwait(false);
+                    // Los servidores de GitHub no cambian todos a la vez: Jellyfin puede recibir aún el catálogo viejo
+                    repasos = 6;
+                }
+
+                if (paso % PasosEntreConsultas == 0 || repasos > 0)
+                {
+                    repasos = await Mirar(true, stoppingToken).ConfigureAwait(false) is null ? repasos - 1 : 0;
                 }
 
                 // También la que se haya visto al entrar en la web y se haya dejado para luego
@@ -84,7 +99,7 @@ public sealed class Actualizacion(
                 if (pendienteDesde is null)
                 {
                     pendienteDesde = DateTime.UtcNow;
-                    logger.LogInformation("Vidazmo: la versión {Nueva} está descargada; entra cuando nadie use Jellyfin", nueva);
+                    logger.LogInformation("Vidazmo: la versión {Nueva} está descargada; entra cuando nadie esté viendo nada", nueva);
                 }
 
                 if (!Libre(DateTime.UtcNow - pendienteDesde.Value))
@@ -105,6 +120,56 @@ public sealed class Actualizacion(
             {
                 logger.LogWarning(e, "Vidazmo: no se ha podido actualizar");
             }
+        }
+    }
+
+    /// <summary>
+    /// Si el catálogo de Vidazmo es otro que la última vez; null si no contesta. Solo pregunta por ese, no por los de otros complementos,
+    /// y con la huella: si no ha cambiado, GitHub contesta sin enviar nada. GitHub tarda hasta 5 minutos en enseñarlo.
+    /// </summary>
+    public async Task<bool?> Preguntar(CancellationToken cancelar)
+    {
+        try
+        {
+            if (_catalogo is null)
+            {
+                var id = Complemento.Instancia!.Id;
+                _catalogo = (await instalador.GetAvailablePackages(cancelar).ConfigureAwait(false))
+                    .Where(p => p.Id == id)
+                    .SelectMany(p => p.Versions)
+                    .Select(v => v.RepositoryUrl)
+                    .FirstOrDefault(u => !string.IsNullOrEmpty(u));
+                if (_catalogo is null)
+                {
+                    return null;
+                }
+            }
+
+            using var pregunta = new HttpRequestMessage(HttpMethod.Get, _catalogo);
+            pregunta.Headers.UserAgent.ParseAdd("Jellyfin-Plugin");
+            if (_huella is not null)
+            {
+                pregunta.Headers.IfNoneMatch.Add(_huella);
+            }
+
+            using var respuesta = await Cliente.SendAsync(pregunta, HttpCompletionOption.ResponseHeadersRead, cancelar).ConfigureAwait(false);
+            if (respuesta.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.NotModified))
+            {
+                return null;
+            }
+
+            if (respuesta.StatusCode == HttpStatusCode.NotModified || respuesta.Headers.ETag is not { } huella || huella.Equals(_huella))
+            {
+                return false;
+            }
+
+            _huella = huella;
+            return true;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException && !cancelar.IsCancellationRequested)
+        {
+            logger.LogDebug(e, "Vidazmo: no se ha podido preguntar por el catálogo");
+            return null;
         }
     }
 
@@ -182,10 +247,20 @@ public sealed class Actualizacion(
             return false;
         }
 
-        // Nadie navegando en un rato. Pasado un día basta con que no se esté viendo nada
-        var limite = DateTime.UtcNow - (2 * Paso);
-        return espera > TimeSpan.FromDays(1) || !sesiones.Sessions.Any(s => s.LastActivityDate > limite);
+        // Mejor si nadie está navegando, pero pasados 5 minutos basta con que no se esté viendo nada: son unos segundos
+        var limite = DateTime.UtcNow - Paso;
+        return espera > 5 * Paso || !sesiones.Sessions.Any(s => s.LastActivityDate > limite);
     }
+}
+
+/// <summary>La versión puesta, para que las páginas abiertas sepan que tienen que recargarse. Sin sesión: con ella contaría como alguien usando Jellyfin.</summary>
+[ApiController]
+[AllowAnonymous]
+[Route("Vidazmo/Version")]
+public class VersionController : ControllerBase
+{
+    [HttpGet]
+    public IActionResult Mirar() => Ok(new { version = Actualizacion.Puesta.ToString() });
 }
 
 /// <summary>El aviso de versión nueva de la web. Solo para administradores.</summary>
@@ -195,12 +270,19 @@ public sealed class Actualizacion(
 public class ActualizacionController(Actualizacion actualizacion, ILogger<ActualizacionController> logger) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Mirar(CancellationToken cancelar) => Ok(new Dictionary<string, object?>
+    public async Task<IActionResult> Mirar([FromQuery] bool ya, CancellationToken cancelar)
     {
-        ["actual"] = Actualizacion.Puesta.ToString(),
-        ["nueva"] = (await actualizacion.Mirar(false, cancelar).ConfigureAwait(false))?.ToString(),
-        ["ocupado"] = actualizacion.Ocupado
-    });
+        // Jellyfin no distingue «no hay nada nuevo» de «no hay internet»: con el botón se pregunta aparte
+        var contesta = !ya || await actualizacion.Preguntar(cancelar).ConfigureAwait(false) is not null;
+        var nueva = await actualizacion.Mirar(ya, cancelar).ConfigureAwait(false);
+        return Ok(new Dictionary<string, object?>
+        {
+            ["actual"] = Actualizacion.Puesta.ToString(),
+            ["nueva"] = nueva?.ToString(),
+            ["contesta"] = contesta,
+            ["ocupado"] = actualizacion.Ocupado
+        });
+    }
 
     /// <summary>Descarga la versión nueva y reinicia. Con alguien viendo algo responde 409, salvo que se pida igualmente.</summary>
     [HttpPost]
