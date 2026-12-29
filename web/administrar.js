@@ -153,8 +153,9 @@
         });
     }
 
-    /* campos: [{ nombre, etiqueta, valor, clave }]. revisar(valores) devuelve el texto de lo que esté mal */
-    function pedir(titulo, texto, campos, si, revisar) {
+    /* campos: [{ nombre, etiqueta, valor }]. revisar(valores) devuelve el texto de lo que esté mal.
+       casillas: { nombre, etiqueta, opciones: [{ Id, Name }] }, todas sin marcar; da los Id marcados */
+    function pedir(titulo, texto, campos, si, revisar, casillas) {
         return ventana(titulo, function (caja, hecho) {
             if (texto) caja.appendChild(el('p', 'vidazmo-hoja-texto', texto));
             var entradas = {};
@@ -173,6 +174,22 @@
                 caja.appendChild(l);
                 entradas[c.nombre] = i;
             });
+            var marcas = [];
+            if (casillas) {
+                var g = el('fieldset', 'vidazmo-ajustes-casillas');
+                g.appendChild(el('legend', '', casillas.etiqueta));
+                casillas.opciones.forEach(function (o) {
+                    var l = el('label');
+                    var c = el('input');
+                    c.type = 'checkbox';
+                    c.value = o.Id;
+                    l.appendChild(c);
+                    l.appendChild(el('span', '', o.Name));
+                    g.appendChild(l);
+                    marcas.push(c);
+                });
+                caja.appendChild(g);
+            }
             var mal = el('p', 'vidazmo-hoja-texto vidazmo-ajustes-mal');
             mal.setAttribute('role', 'alert');
             caja.appendChild(mal);
@@ -181,6 +198,7 @@
                 e.preventDefault();
                 var v = {};
                 Object.keys(entradas).forEach(function (k) { v[k] = entradas[k].value.trim(); });
+                if (casillas) v[casillas.nombre] = marcas.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
                 var pega = revisar(v);
                 mal.textContent = pega || '';
                 if (!pega) hecho(v);
@@ -228,12 +246,22 @@
     function claveMala(clave) { return clave.length < 4 ? 'Pon una contraseña de 4 letras o números como mínimo.' : ''; }
 
     function crear(usuarios, cuerpo, recargar) {
-        pedir('Usuario nuevo', '', [{ nombre: 'nombre', etiqueta: 'Nombre' }, { nombre: 'clave', etiqueta: 'Contraseña' }], 'Crear', function (v) {
-            return nombreMalo(v.nombre, usuarios) || claveMala(v.clave);
+        traer('Library/MediaFolders', { IsHidden: false }).then(function (b) {
+            return pedir('Usuario nuevo', '', [{ nombre: 'nombre', etiqueta: 'Nombre' }, { nombre: 'clave', etiqueta: 'Contraseña' }], 'Crear', function (v) {
+                return nombreMalo(v.nombre, usuarios) || claveMala(v.clave) || (v.bibliotecas.length ? '' : 'Marca al menos una biblioteca.');
+            }, { nombre: 'bibliotecas', etiqueta: 'Qué bibliotecas puede ver', opciones: b.Items });
         }).then(function (v) {
             return crearlo('Users/New', { Name: v.nombre, Password: v.clave }).then(function (u) {
-                recargar();
-                usuario(u.Id, recargar, 'Usuario creado. De momento ve todas las bibliotecas: elige abajo cuáles le dejas.');
+                // Jellyfin lo crea viéndolo todo: se limita enseguida y, si no se puede, no se deja creado
+                var p = u.Policy;
+                p.EnableAllFolders = false;
+                p.EnabledFolders = v.bibliotecas;
+                return mandar('Users/' + u.Id + '/Policy', p).catch(function (e) {
+                    return mandar('Users/' + u.Id, null, 'DELETE').then(function () { throw e; });
+                }).then(function () {
+                    recargar();
+                    usuario(u.Id, recargar, 'Usuario creado. Solo ve las bibliotecas que has marcado.');
+                });
             });
         }).catch(function (e) { if (e !== 'cancelado') fallo(cuerpo, e, 'No se ha podido crear el usuario.'); });
     }
