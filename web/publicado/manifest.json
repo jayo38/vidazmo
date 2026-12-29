@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.17.2.0",
+        "changelog": "El menú lateral, el menú de usuario y los ajustes de Jellyfin ya no salen nunca, ni al cargar ni si algo falla. «Mando y teclado», «Conectar otro aparato» y «Mi cuenta», con el mismo diseño.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.17.2.0.zip",
+        "checksum": "0dfd76b88926983969f88d32eea48904",
+        "timestamp": "2026-12-29T23:01:03Z"
+      },
+      {
         "version": "1.17.1.0",
         "changelog": "Un solo menú lateral, a la derecha: sale igual al pulsar la foto que al deslizar, e incluye las opciones de otros complementos.",
         "targetAbi": "12.4.0.0",

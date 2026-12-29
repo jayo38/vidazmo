@@ -4,9 +4,9 @@
 @media (max-width: 899px) {
     .vidazmo-con-nav:not(.layout-tv) header .MuiToolbar-root:has(> .MuiBox-root > button[aria-controls="app-user-menu"]):not(:has(> button [data-testid="ArrowBackIcon"])) > .MuiBox-root:not(:has(> button[aria-controls="app-user-menu"])),
     .vidazmo-en-buscar:not(.layout-tv) header .MuiToolbar-root:has(> .MuiBox-root > button[aria-controls="app-user-menu"]) > .MuiBox-root:not(:has(> button[aria-controls="app-user-menu"])) { justify-content: flex-start !important; }
-    /* El menú de Jellyfin no sale al deslizar: solo hay uno, el de la foto */
-    .vidazmo-con-nav:not(.layout-tv) .PrivateSwipeArea-root { display: none; }
 }
+/* Los menús de Jellyfin no se ven nunca: siguen ahí porque el nuestro pulsa sus entradas (perfil.js) */
+.vidazmo-propio #app-user-menu, .vidazmo-propio .MuiDrawer-root:has(a[href$="/home?tab=1"]) { display: none !important; }
 
 /* ---- Panel lateral ---- */
 .vidazmo-panel-fondo { position: fixed; inset: 0; z-index: 1240; background: rgba(0, 0, 0, .6); animation: vidazmo-aparece .2s; }
@@ -111,7 +111,8 @@ html[data-theme="dark"]:not(.layout-tv) #loginPage .emby-button.raised:not(.butt
 /* ---- Ajustes ---- */
 .vidazmo-globo { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; }
 .vidazmo-globo > .material-icons { font-size: 22px; }
-.vidazmo-ajustes-propios .readOnlyContent { display: none; }
+.vidazmo-ajustes-listos:not(.layout-tv) #myPreferencesMenuPage:not(.vidazmo-ajustes-ajenos) .readOnlyContent { display: none !important; }
+.vidazmo-ajustes-listos:not(.layout-tv) .userPreferencesPage:not(.vidazmo-ajustes-dentro, .vidazmo-ajustes-ajenos, .userPasswordPage) form { visibility: hidden; }
 .vidazmo-ajustes-pagina { max-width: 40em; margin: 0 auto; color: #fff; }
 .vidazmo-ajustes-pagina h1 { margin: 8px 4px 16px; font-size: 30px; font-weight: 700; }
 .vidazmo-buscar { display: flex; align-items: center; gap: 10px; height: 50px; margin-bottom: 18px; padding: 0 16px; border-radius: 25px; background: #24242b; }
@@ -133,7 +134,7 @@ html[data-theme="dark"]:not(.layout-tv) #loginPage .emby-button.raised:not(.butt
 .vidazmo-ajustes-cabeza h1 { margin: 0; font-size: 26px; font-weight: 700; color: #fff; }
 .vidazmo-ajustes-dentro form:not(.vidazmo-todas) .vidazmo-rara { display: none !important; }
 .vidazmo-ajustes-dentro .verticalSection { margin-bottom: 14px; padding: 16px 16px 4px; border-radius: 20px; background: #17171c; }
-.vidazmo-ajustes-dentro .verticalSection:not(:has(.selectContainer:not(.hide), .inputContainer, .checkboxContainer, .listItem, .emby-checkbox-label)) { display: none; }
+.vidazmo-ajustes-dentro:not(#quickConnectPreferencesPage) .verticalSection:not(:has(.selectContainer:not(.hide), .inputContainer, .checkboxContainer, .listItem, .emby-checkbox-label)) { display: none; }
 .vidazmo-ajustes-dentro .verticalSection :is(h2, h3) { margin: 0 0 14px; font-size: 15px; font-weight: 600; opacity: .7; }
 .vidazmo-ajustes-mas { display: block; width: 100%; min-height: 48px; margin: 4px 0 14px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 24px; background: none; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 /* Guardar, siempre a la vista: si no, se cambia algo y se pierde */
@@ -214,3 +215,19 @@ html[data-theme="light"] :is(.vidazmo-ajustes-pagina > h1, .vidazmo-ajustes-cabe
 html[data-theme="light"] .vidazmo-ajustes-mas { border-color: rgba(0, 0, 0, .35); }
 /* Buscar es una pestaña más: el avatar, en vez de la flecha */
 @media (max-width: 899px) { .vidazmo-en-buscar header .MuiToolbar-root > button:has([data-testid="ArrowBackIcon"]) { display: none !important; } }
+
+/* ---- Conectar otro aparato y Mi cuenta ---- */
+#quickConnectPreferencesPage.vidazmo-ajustes-dentro .verticalSection { padding: 18px; }
+#quickConnectPreferencesPage.vidazmo-ajustes-dentro .verticalSection > h2 { display: none; }
+#quickConnectPreferencesPage.vidazmo-ajustes-dentro .selectContainer, #quickConnectPreferencesPage.vidazmo-ajustes-dentro .inputContainer { padding-inline: 0; border: 0 !important; }
+#quickConnectPreferencesPage.vidazmo-ajustes-dentro form button[type="submit"] { position: static; margin: 14px 0 0; box-shadow: none; }
+html:not(.layout-tv) #userProfilePage > div > * { max-width: 40em; margin-inline: auto !important; }
+html:not(.layout-tv) #userProfilePage .readOnlyContent { flex-direction: column !important; padding-top: 12px !important; }
+html:not(.layout-tv) #userProfilePage #image { width: 128px !important; height: 128px !important; }
+html:not(.layout-tv) #userProfilePage .username { font-size: 24px !important; }
+html:not(.layout-tv) :is(#userProfilePage, #quickConnectPreferencesPage) .emby-input { box-sizing: border-box; height: 52px; padding-inline: 20px; border: 0; border-radius: 26px; box-shadow: inset 0 0 0 1px rgba(128, 128, 140, .35); font-size: 16px; }
+html:not(.layout-tv) :is(#userProfilePage, #quickConnectPreferencesPage) .emby-input:focus { box-shadow: inset 0 0 0 2px currentColor; }
+html[data-theme="dark"]:not(.layout-tv) :is(#userProfilePage, #quickConnectPreferencesPage) .emby-input { background: #1a1a20; }
+html:not(.layout-tv) #userProfilePage .inputLabel { margin: 0 0 7px 18px; }
+html:not(.layout-tv) #userProfilePage .emby-button.raised { min-height: 50px; padding-inline: 26px; border-radius: 25px; font-weight: 700; }
+#quickConnectPreferencesPage.vidazmo-ajustes-dentro .selectContainer .emby-select { min-width: 9em; }

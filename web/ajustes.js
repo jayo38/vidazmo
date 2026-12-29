@@ -132,6 +132,8 @@
         ['app', '', 'Tamaño y estilo de los subtítulos en la app', 'letra grande pequeña sombra no se leen', 0, 'vidazmo'],
         ['app', '', 'Reproductor de vídeo de la app', 'cambiar exoplayer segundo plano gestos brillo volumen'],
         ['app', '', 'Versión de la app', 'actualizar'],
+        ['mando', '.chkEnableGamepad', 'Usar un mando de juegos', 'gamepad consola'],
+        ['mando', '.chkSmoothScroll', 'Desplazamiento suave', 'movimiento'],
         ['descargas', '', 'Ver o borrar lo descargado', 'sin internet guardado espacio memoria avion'],
         ['conectar', '', 'Entrar en la tele con un código', 'conexion rapida quick connect iniciar sesion ordenador'],
 
@@ -191,7 +193,9 @@
         '[name="maxDaysForNextUp"]': 'date_range',
         '[name="enableRewatchingInNextUp"]': 'repeat',
         '[name="libraryPageSize"]': 'view_module',
-        '.chkHidePlayedFromLatest': 'visibility_off'
+        '.chkHidePlayedFromLatest': 'visibility_off',
+        '.chkEnableGamepad': 'gamepad',
+        '.chkSmoothScroll': 'swap_vert'
     };
 
     function admin() { return !!(window.vidazmoAdministrar && window.vidazmoAdministrar.es()); }
@@ -290,7 +294,9 @@
     }
 
     function puesto(c) {
-        var f = (quien && quien.Configuration) || {};
+        if (c === 'app' && esVidazmo()) return 'Vidazmo ' + window.ApiClient.appVersion();
+        if (!quien || !quien.Configuration) return '';
+        var f = quien.Configuration;
         if (c === 'video') {
             // En casa y fuera se guardan aparte; se enseña la de donde se está si se sabe, y si no, nada
             var sin = localStorage.getItem('enableautobitratebitrate-Video-false');
@@ -305,7 +311,6 @@
             return [idioma(f.SubtitleLanguagePreference), modo].filter(Boolean).join(' · ');
         }
         if (c === 'capitulos') return f.EnableNextEpisodeAutoPlay === false ? 'El siguiente no se pone solo' : 'El siguiente se pone solo';
-        if (c === 'app' && esVidazmo()) return 'Vidazmo ' + window.ApiClient.appVersion();
         return '';
     }
 
@@ -387,27 +392,32 @@
         var id = a && a.accessToken() && a.getCurrentUserId();
         document.querySelectorAll('#myPreferencesMenuPage').forEach(function (p) {
             var perfil = p.querySelector('.lnkUserProfile');
-            // Los ajustes de otra persona, vistos desde el panel, y la tele, como los da Jellyfin
-            if (!id || !perfil || perfil.getAttribute('href').indexOf(id) < 0 || raiz.classList.contains('layout-tv') || !window.vidazmoCara) return;
+            if (!id || !perfil || raiz.classList.contains('layout-tv')) return;
+            // Los ajustes de otra persona, vistos desde el panel, como los da Jellyfin
+            var ajenos = perfil.getAttribute('href').indexOf(id) < 0;
+            p.classList.toggle('vidazmo-ajustes-ajenos', ajenos);
+            if (ajenos) return;
             if (!quien || quien.Id !== id) {
                 if (pide !== id) {
                     pide = id;
                     ultimo = '';
-                    a.getUser(id).then(function (u) { quien = u; pronto(); }).catch(function () { pide = ''; });
+                    a.getUser(id).then(function (u) { quien = u; pronto(); }).catch(function () { setTimeout(function () { pide = ''; pronto(); }, 3000); });
                 }
-                return;
             }
+            // Sin esperar la respuesta: el nombre ya está en la página, y lo demás se pone al llegar
+            var sabido = quien && quien.Id === id;
+            var nombre = p.querySelector('.headerUsername');
+            var u = sabido ? quien : { Id: id, Name: (nombre && nombre.textContent.trim()) || 'Mi cuenta' };
             var caja = p.querySelector('.vidazmo-ajustes-pagina');
             // Se vuelve a pintar solo si cambia lo que hay (otro complemento tarda en llegar)
-            var firma = [id, admin(), vez, sueltas(p).length, Object.keys(CATEGORIAS).filter(function (c) { return hay(p, c); })].join();
+            var firma = [id, sabido, admin(), vez, sueltas(p).length, Object.keys(CATEGORIAS).filter(function (c) { return hay(p, c); })].join();
             if (caja && caja.dataset.firma === firma) return;
             if (!caja) {
                 caja = el('div', 'vidazmo-ajustes-pagina');
                 p.querySelector('.readOnlyContent').parentNode.appendChild(caja);
-                p.classList.add('vidazmo-ajustes-propios');
             }
             caja.dataset.firma = firma;
-            pintar(p, caja, quien);
+            pintar(p, caja, u);
         });
     }
 
@@ -468,7 +478,9 @@
             var p = f.closest('.userPreferencesPage');
             if (p.classList.contains('userPasswordPage') || raiz.classList.contains('layout-tv')) return;
             var c = f.querySelector('#selectAudioLanguage') ? parte : f.querySelector('#selectSubtitleLanguage') ? 'subtitulos'
-                : f.querySelector('#selectHomeSection1') ? 'inicio' : p.id === 'displayPreferencesPage' ? 'aspecto' : '';
+                : f.querySelector('#selectHomeSection1') ? 'inicio' : { displayPreferencesPage: 'aspecto', controlsPreferencesPage: 'mando', quickConnectPreferencesPage: 'conectar' }[p.id] || '';
+            // Una que Jellyfin añada y aquí no se conozca
+            p.classList.toggle('vidazmo-ajustes-ajenos', !c);
             if (!c) return;
             if (!p.classList.contains('vidazmo-ajustes-dentro')) p.classList.add('vidazmo-ajustes-dentro');
             var raras = 0;
@@ -527,7 +539,8 @@
             cabeza.appendChild(el('h1', '', CATEGORIAS[c].titulo));
             f.prepend(cabeza);
             f.dataset.desde = Date.now();
-            if (f.requestSubmit) f.classList.add('vidazmo-solo');
+            // Un código no se manda hasta que se pulsa el botón
+            if (f.requestSubmit && c !== 'conectar') f.classList.add('vidazmo-solo');
             f.style.setProperty('--vidazmo-tono', CATEGORIAS[c].color);
             var guardar = f.querySelector('button[type="submit"]');
             if (mas || !guardar) return;
@@ -628,6 +641,9 @@
         }).catch(function () { /* se queda lo de antes */ });
     }
 
+    // Desde ya, los de Jellyfin no se ven ni mientras cargan (perfil.css)
+    if (window.vidazmoCara) raiz.classList.add('vidazmo-ajustes-listos');
+    var fallos = 0;
     var pendiente = false;
     function pronto() {
         if (pendiente) return;
@@ -637,8 +653,18 @@
             var menu = /^#\/mypreferencesmenu/.test(location.hash);
             if (menu && !enMenu && quien) releer();
             enMenu = menu;
-            if (!/^#\/(mypreferences|userprofile)/.test(location.hash)) return;
-            try { pagina(); dentro(); llevar(); } catch (e) { console.debug('Vidazmo', e); }
+            if (!/^#\/(mypreferences|userprofile|quickconnect)/.test(location.hash)) return;
+            try {
+                pagina();
+                dentro();
+                llevar();
+                fallos = 0;
+            } catch (e) {
+                console.debug('Vidazmo', e);
+                // Mejor los de Jellyfin que una página en blanco, pero solo si no hay manera
+                if (++fallos > 4) raiz.classList.remove('vidazmo-ajustes-listos');
+                else setTimeout(pronto, 400);
+            }
         }, 60);
     }
 

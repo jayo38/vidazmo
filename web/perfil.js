@@ -1,5 +1,6 @@
 /* Quién está usando la app: panel lateral (al tocar la foto), cambio de perfil y pantalla de contraseña.
-   El panel pulsa las entradas del menú de Jellyfin, que sigue ahí escondido: si algo falla, sale el suyo. */
+   El panel pulsa las entradas de los dos menús de Jellyfin, que siguen ahí escondidos: no se ven nunca, y si algo
+   los abre, se cierran y sale el nuestro. */
 (function () {
     'use strict';
     var raiz = document.documentElement;
@@ -217,7 +218,7 @@
         panel.appendChild(otras);
     }
 
-    function abrir(menu) {
+    function abrir(menu, u) {
         var fondo = window.vidazmoCapas.abrir('vidazmo-panel-fondo', 'Menú', function () {
             // Se va hacia el lado, como ha venido
             var sombra = fondo.cloneNode(true);
@@ -230,7 +231,7 @@
         fondo.addEventListener('click', function (e) { if (e.target === fondo) window.vidazmoCapas.cerrar(); });
         var panel = el('div', 'vidazmo-panel');
         fondo.appendChild(panel);
-        pintar(panel, yo, menu);
+        pintar(panel, u, menu);
         var x = 0;
         var y = 0;
         fondo.addEventListener('touchstart', function (e) { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
@@ -240,21 +241,53 @@
         }, { passive: true });
         panel.tabIndex = -1;
         panel.focus({ preventScroll: true });
+        return panel;
     }
 
-    // Falso si no se puede: entonces sale el menú de Jellyfin
+    function puede() { return !!(window.vidazmoCapas && window.vidazmoCara) && !raiz.classList.contains('layout-tv'); }
+
+    // Falso si no se puede
     function abrirPanel() {
         var menu = document.getElementById('app-user-menu');
-        if (!menu || !window.vidazmoCapas || !window.vidazmoCara || !yo || yo.Id !== api().getCurrentUserId() || raiz.classList.contains('layout-tv')) return false;
+        if (!menu || !puede() || !api().getCurrentUserId()) return false;
         if (document.querySelector('.vidazmo-panel-fondo:not(.vidazmo-panel-sale)')) return true;
-        abrir(menu);
+        // Recién abierta la app puede no saberse aún quién es: sale igual, y el nombre llega después
+        var sabido = yo && yo.Id === api().getCurrentUserId();
+        var panel = abrir(menu, sabido ? yo : { Id: api().getCurrentUserId(), Name: 'Mi cuenta' });
         // Por si ha cambiado la foto o el nombre
-        api().getCurrentUser(false).then(function (u) { yo = u; }).catch(function () { /* vale el que había */ });
+        api().getCurrentUser(false).then(function (u) {
+            yo = u;
+            if (!sabido && panel.isConnected) pintar(panel, u, menu);
+        }).catch(function () { /* vale el que había */ });
         return true;
     }
 
+    /* ---- Los menús de Jellyfin: escondidos (perfil.css) y sin manera de abrirse ---- */
+    // El lateral se reconoce por su enlace a Favoritos; el del panel de administración es otro y se queda
+    function lateral() {
+        var a = document.querySelector('.MuiDrawer-root a[href$="/home?tab=1"]');
+        return a && a.closest('.MuiDrawer-root');
+    }
+
+    var cerrado = 0;
+    function cerrarViejos() {
+        if (!puede()) return;
+        [lateral(), document.getElementById('app-user-menu')].forEach(function (m) {
+            if (!m || m.classList.contains('MuiModal-hidden') || !m.classList.contains('MuiModal-root')) return;
+            // Mientras se cierra sigue pareciendo abierto, y otro toque lo volvería a abrir
+            if (Date.now() - cerrado < 600) { setTimeout(cerrarViejos, 650); return; }
+            var fuera = m.querySelector('.MuiBackdrop-root');
+            if (!fuera) return;
+            cerrado = Date.now();
+            fuera.click();
+            setTimeout(abrirPanel, 0);
+        });
+    }
+
     window.addEventListener('click', function (e) {
-        if (!e.target.closest || !e.target.closest('button[aria-controls="app-user-menu"]') || !abrirPanel()) return;
+        var b = e.target.closest && e.target.closest('button');
+        // La foto y, mientras no se esconde, el botón de las tres rayas
+        if (!b || !(b.matches('[aria-controls="app-user-menu"]') || (b.matches('header *') && b.querySelector('[data-testid="MenuIcon"]') && lateral())) || !abrirPanel()) return;
         e.preventDefault();
         e.stopImmediatePropagation();
     }, true);
@@ -262,6 +295,8 @@
     // En el móvil, también deslizando desde el borde derecho
     var dedo = null;
     window.addEventListener('touchstart', function (e) {
+        // La franja con la que Jellyfin abre el suyo
+        if (e.target.closest && e.target.closest('.PrivateSwipeArea-root') && puede() && lateral()) e.stopImmediatePropagation();
         var t = e.touches[0];
         var vale = e.touches.length === 1 && t.clientX > window.innerWidth - 24 && raiz.classList.contains('vidazmo-con-nav')
             && !document.querySelector('.vidazmo-panel-fondo, .MuiModal-root:not(.MuiModal-hidden), .dialogContainer');
@@ -329,6 +364,8 @@
 
     /* ---- Arranque ---- */
     function revisar() {
+        if (raiz.classList.contains('vidazmo-propio') !== puede()) raiz.classList.toggle('vidazmo-propio', puede());
+        cerrarViejos();
         var a = api();
         var id = a && a.accessToken() && a.getCurrentUserId();
         if (id && (!yo || yo.Id !== id) && revisar.pide !== id) {
@@ -351,6 +388,9 @@
 
     function empezar() {
         new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true });
+        // Al abrir uno de sus menús, Jellyfin bloquea el desplazamiento de la página
+        new MutationObserver(cerrarViejos).observe(document.body, { attributes: true, attributeFilter: ['style'] });
+        if (puede()) raiz.classList.add('vidazmo-propio');
         pronto();
     }
     if (document.body) empezar(); else document.addEventListener('DOMContentLoaded', empezar);
