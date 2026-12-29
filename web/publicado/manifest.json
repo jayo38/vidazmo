@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.16.0.0",
+        "changelog": "Ajustes > Vidazmo para administradores: usuarios, ajustes rápidos y servidor en una pantalla sencilla. Arregla las listas del mando de la tele en el ordenador",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.16.0.0.zip",
+        "checksum": "6903403acb86892a9462c4adef1bd453",
+        "timestamp": "2026-12-29T15:19:57Z"
+      },
+      {
         "version": "1.15.0.0",
         "changelog": "Borrar y papelera para todos los administradores, papelera en forma de lista e iniciales de color en los usuarios sin foto",
         "targetAbi": "12.4.0.0",
