@@ -189,6 +189,8 @@
         });
     }
 
+    window.vidazmoComprobar = comprobar; // para administrar.js
+
     function ponerEntrada() {
         var a = window.ApiClient;
         var quien = a && a.accessToken && a.accessToken() ? a.serverAddress() + a.getCurrentUserId() : '';

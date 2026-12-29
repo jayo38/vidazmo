@@ -47,6 +47,8 @@
         });
     }
 
+    window.vidazmoLetra = poner; // para administrar.js
+
     var pendiente = false;
     function pronto() {
         if (pendiente) return;

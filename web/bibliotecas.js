@@ -84,7 +84,7 @@
         if (hoja) return cerrarHoja();
         var a = api();
         if (!a || !window.vidazmoCapas) return;
-        var h = hoja = window.vidazmoCapas.abrir('vidazmo-hoja', 'Bibliotecas', function () {
+        var h = hoja = window.vidazmoCapas.abrir('vidazmo-hoja-bibliotecas', 'Bibliotecas', function () {
             hoja = null;
             ponerBarra();
         });

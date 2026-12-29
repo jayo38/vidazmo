@@ -1,7 +1,7 @@
 /* Páginas de biblioteca y barra inferior del móvil (bibliotecas.js) */
 
 /* ---- Barra inferior ---- */
-.vidazmo-nav, .vidazmo-hoja { display: none; }
+.vidazmo-nav, .vidazmo-hoja-bibliotecas { display: none; }
 @media (max-width: 899px) {
     .vidazmo-con-nav { --vidazmo-nav: 56px; }
     .vidazmo-con-nav .vidazmo-nav {
@@ -53,7 +53,7 @@
     .vidazmo-con-nav header.MuiAppBar-root > .MuiToolbar-root:first-child a[href*="/search"] { display: none; }
 
     /* ---- Hoja de bibliotecas ---- */
-    .vidazmo-hoja {
+    .vidazmo-hoja-bibliotecas {
         position: fixed;
         z-index: 1180;
         inset: 0;
@@ -200,5 +200,5 @@ html:not(.layout-tv) .vertical-list .listItem:is([data-type="Movie"], [data-type
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .vidazmo-hoja, .vidazmo-hoja-panel { animation: none; }
+    .vidazmo-hoja-bibliotecas, .vidazmo-hoja-panel { animation: none; }
 }

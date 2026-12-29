@@ -90,6 +90,58 @@ button.vidazmo-papelera-abrir { cursor: pointer; }
 .headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound) { position: relative; }
 .headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound)::after { content: attr(data-vidazmo-letra); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: .8em; font-weight: 500; }
 
+/* ---- Ajustes > Vidazmo ---- */
+/* Por debajo de los avisos (1300): «Comprobar actualizaciones» contesta ahí */
+.vidazmo-ajustes {
+    position: fixed;
+    inset: 0;
+    z-index: 1250;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) max(1em, env(safe-area-inset-right)) max(5em, env(safe-area-inset-bottom)) max(1em, env(safe-area-inset-left));
+    background: #101010;
+    color: #fff;
+}
+.vidazmo-ajustes > * { box-sizing: border-box; max-width: 40em; margin-left: auto; margin-right: auto; }
+.vidazmo-ajustes h3 { margin: 24px 4px 8px; font-size: 14px; font-weight: 600; opacity: .65; }
+.vidazmo-ajustes-grupo { border-radius: 12px; overflow: hidden; background: #1c1c1c; }
+.vidazmo-ajustes-grupo > .vidazmo-papelera-texto { margin: 0; padding: 16px; }
+.vidazmo-ajustes-fila { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; box-sizing: border-box; padding: 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.vidazmo-ajustes-fila + .vidazmo-ajustes-fila, .vidazmo-ajustes-sueltas > * { border-top: 1px solid rgba(255, 255, 255, .07); }
+.vidazmo-ajustes-fila:active { background: rgba(255, 255, 255, .07); }
+@media (hover: hover) { .vidazmo-ajustes-fila:hover { background: rgba(255, 255, 255, .05); } }
+.vidazmo-ajustes-fila > .material-icons { flex: none; font-size: 24px; opacity: .8; }
+.vidazmo-ajustes-fila > .material-icons:first-child { width: 40px; text-align: center; }
+.vidazmo-ajustes-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.vidazmo-ajustes-texto strong { font-size: 15.5px; font-weight: 500; }
+.vidazmo-ajustes-texto small { font-size: 13px; line-height: 1.35; opacity: .65; }
+.vidazmo-ajustes-sueltas .vidazmo-ajustes-fila { padding-left: 32px; min-height: 52px; }
+.vidazmo-ajustes-rojo { color: #ff7b72; }
+.vidazmo-ajustes-palanca { flex: none; position: relative; width: 46px; height: 26px; border-radius: 13px; background: #555; transition: background .15s; }
+.vidazmo-ajustes-palanca::before { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+[aria-checked="true"] > .vidazmo-ajustes-palanca { background: #00a4dc; }
+[aria-checked="true"] > .vidazmo-ajustes-palanca::before { transform: translateX(20px); }
+.vidazmo-ajustes-cara { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: var(--vidazmo-color, #333); color: #fff; font-size: 19px; font-weight: 500; }
+.vidazmo-ajustes-cara::before { content: attr(data-vidazmo-letra); line-height: 1; }
+.vidazmo-ajustes-cara img { width: 100%; height: 100%; object-fit: cover; }
+.vidazmo-ajustes-quien { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 0 20px; font-size: 14px; }
+.vidazmo-ajustes-quien .vidazmo-ajustes-cara { width: 84px; height: 84px; font-size: 40px; }
+.vidazmo-ajustes-quien > span:last-child { opacity: .65; }
+.vidazmo-ajustes-campo { display: block; padding: 0 1.25em 1em; font-size: 14px; }
+.vidazmo-ajustes-campo input { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px; border: 1px solid #555; border-radius: 8px; background: #111; color: #fff; font: inherit; font-size: 16px; }
+.vidazmo-ajustes-campo input:focus { outline: 2px solid #00a4dc; outline-offset: -1px; }
+.vidazmo-ajustes-mal { color: #ff7b72; }
+.vidazmo-ajustes-mal:empty { display: none; }
+.vidazmo-ajustes-botones { display: flex; justify-content: flex-end; gap: 10px; padding: 4px 1.25em 1.25em; }
+.vidazmo-ajustes-botones .vidazmo-papelera-boton { min-height: 42px; padding: 0 18px; border-radius: 21px; font-size: 14px; }
+.vidazmo-ajustes-si { border-color: #fff; background: #fff; color: #000; }
+.vidazmo-ajustes-peligro { border-color: #d93025; background: #d93025; }
+.vidazmo-ajustes button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+body > .vidazmo-hoja.vidazmo-ajustes-ventana { z-index: 1260; }
+.vidazmo-hoja.vidazmo-ajustes-escribir { align-items: flex-start; padding: calc(env(safe-area-inset-top) + 12px) 12px 0; }
+.vidazmo-ajustes-escribir .vidazmo-hoja-caja { max-height: none; padding-bottom: 0; border-radius: 1.2em; }
+.vidazmo-ajustes-fuera { display: none !important; }
+
 /* ---- Chromecast ---- */
 /* La barra de abajo de Jellyfin, como un minirreproductor. Solo mientras se envía a una tele */
 .vidazmo-enviando .appfooter.headroom--unpinned { transform: none !important; }
