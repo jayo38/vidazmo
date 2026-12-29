@@ -1,7 +1,7 @@
 /* Páginas de biblioteca y barra inferior del móvil (bibliotecas.js) */
 
 /* ---- Barra inferior ---- */
-.vidazmo-nav, .vidazmo-hoja-bibliotecas { display: none; }
+.vidazmo-nav { display: none; }
 @media (max-width: 899px) {
     .vidazmo-con-nav { --vidazmo-nav: 56px; }
     .vidazmo-con-nav .vidazmo-nav {
@@ -14,30 +14,42 @@
         box-sizing: content-box;
         height: var(--vidazmo-nav);
         padding-bottom: env(safe-area-inset-bottom);
-        background: var(--jf-palette-background-paper, #141519);
+        /* Deja pasar un poco lo de detrás, con una línea fina arriba */
+        --fondo-nav: rgba(8, 8, 11, .88);
+        background: var(--fondo-nav);
+        -webkit-backdrop-filter: blur(18px) saturate(1.4);
+        backdrop-filter: blur(18px) saturate(1.4);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
         user-select: none;
     }
+    html[data-theme="light"] .vidazmo-nav { --fondo-nav: rgba(255, 255, 255, .9); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .1); }
     .vidazmo-nav-boton {
         flex: 1;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 2px;
+        gap: 4px;
         min-width: 0;
         padding: 0;
         border: 0;
         background: none;
-        color: var(--jf-palette-text-secondary, #a0a0a0);
+        color: #9a9aa3;
         font: inherit;
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 500;
+        letter-spacing: .01em;
         text-decoration: none;
         cursor: pointer;
     }
-    .vidazmo-nav-boton .material-icons { font-size: 25px; transition: transform .12s; }
-    .vidazmo-nav-boton:active .material-icons { transform: scale(.88); }
-    .vidazmo-nav-boton[aria-current] { color: var(--jf-palette-text-primary, #fff); }
+    .vidazmo-nav-boton svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform .12s; }
+    .vidazmo-nav-boton:active svg { transform: scale(.88); }
+    .vidazmo-nav-boton[aria-current] { color: var(--jf-palette-text-primary, #fff); font-weight: 700; }
+    .vidazmo-nav-boton[aria-current] svg { fill: currentColor; }
+    .vidazmo-nav-boton[aria-current] svg .hueco { fill: var(--fondo-nav); stroke: var(--fondo-nav); stroke-width: 1; }
+    /* La lupa rellena no se entendería: más gruesa */
+    .vidazmo-nav-boton[aria-current] svg:has(circle) { fill: none; stroke-width: 2.8; }
+    html[data-theme="light"] .vidazmo-nav-boton:not([aria-current]) { color: #62626c; }
     .vidazmo-nav-boton:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
     .vidazmo-escribiendo .vidazmo-nav { display: none; }
     .vidazmo-escribiendo { --vidazmo-nav: 0px; }
@@ -51,43 +63,29 @@
     .vidazmo-con-nav header.MuiAppBar-root > .MuiToolbar-root:first-child > button:first-child:not(:only-of-type),
     .vidazmo-con-nav header.MuiAppBar-root > .MuiToolbar-root:first-child > button:only-of-type,
     .vidazmo-con-nav header.MuiAppBar-root > .MuiToolbar-root:first-child a[href*="/search"] { display: none; }
-
-    /* ---- Hoja de bibliotecas ---- */
-    .vidazmo-hoja-bibliotecas {
-        position: fixed;
-        z-index: 1180;
-        inset: 0;
-        display: flex;
-        align-items: flex-end;
-        background: rgba(0, 0, 0, .6);
-        animation: vidazmo-hoja-fondo .18s;
-    }
-    .vidazmo-hoja-panel {
-        box-sizing: border-box;
-        width: 100%;
-        max-height: 80%;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: 18px 16px calc(var(--vidazmo-nav, 0px) + 18px + env(safe-area-inset-bottom));
-        border-radius: 16px 16px 0 0;
-        background: var(--jf-palette-background-paper, #141519);
-        color: var(--jf-palette-text-primary, #fff);
-        animation: vidazmo-hoja-sube .22s cubic-bezier(.2, 0, 0, 1);
-    }
-    .vidazmo-hoja-panel h2 { margin: 0 0 14px; font-size: 19px; font-weight: 700; }
-    .vidazmo-hoja-rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 90px; }
-    .vidazmo-hoja-biblioteca { display: flex; flex-direction: column; gap: 6px; color: inherit; font-size: 14px; font-weight: 600; text-decoration: none; }
-    .vidazmo-hoja-biblioteca img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: rgba(128, 128, 128, .2); }
-    .vidazmo-hoja-biblioteca span:only-child { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; border-radius: 8px; background: rgba(128, 128, 128, .2); }
-    .vidazmo-hoja-biblioteca:active { opacity: .7; }
 }
 /* Móvil apaisado: más baja, con el nombre al lado del icono */
 @media (max-width: 899px) and (max-height: 480px) {
     .vidazmo-con-nav { --vidazmo-nav: 40px; }
     .vidazmo-nav-boton { flex-direction: row; gap: 8px; font-size: 12px; }
 }
-@keyframes vidazmo-hoja-fondo { from { background: transparent; } }
-@keyframes vidazmo-hoja-sube { from { transform: translateY(100%); } }
+
+/* ---- Bibliotecas: su pantalla, dentro de la del inicio ---- */
+.vidazmo-pantalla-biblios { display: none; }
+.vidazmo-en-bibliotecas .homePage > :not(.vidazmo-pantalla-biblios) { display: none !important; }
+.vidazmo-en-bibliotecas .vidazmo-pantalla-biblios { display: block; box-sizing: border-box; max-width: 1100px; margin: 0 auto; padding: 8px 16px 24px; color: var(--jf-palette-text-primary, #fff); }
+.vidazmo-pantalla-biblios h1 { margin: 0 0 16px; font-size: 30px; font-weight: 700; }
+.vidazmo-biblios-rejilla { display: grid; grid-template-columns: 1fr; gap: 22px; }
+.vidazmo-biblios-muchas { grid-template-columns: 1fr 1fr; gap: 18px 12px; }
+@media (min-width: 600px) { .vidazmo-biblios-rejilla { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px 18px; } }
+.vidazmo-biblios-una { display: block; min-width: 0; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.vidazmo-biblios-una-foto { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; margin-bottom: 9px; overflow: hidden; border-radius: 14px; background: #1c1c22; color: rgba(255, 255, 255, .35); transition: transform .12s; }
+.vidazmo-biblios-una-foto .material-icons { font-size: 56px; }
+.vidazmo-biblios-una-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vidazmo-biblios-una:active .vidazmo-biblios-una-foto { transform: scale(.98); }
+.vidazmo-biblios-una:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 14px; }
+.vidazmo-biblios-una strong { display: block; overflow: hidden; font-size: 17px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.vidazmo-biblios-una small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--jf-palette-text-secondary, #a0a0a0); }
 
 /* ---- Cabecera de la biblioteca: título y pestañas a la vista, en vez de un desplegable ---- */
 .vidazmo-biblio-cabecera { display: contents; }

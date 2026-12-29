@@ -4,7 +4,7 @@
 html:not(.layout-tv) header .MuiToolbar-root > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { order: -1; margin-inline-end: 8px; }
 @media (max-width: 899px) {
     /* Con la flecha de volver no cabe todo a la izquierda: la foto está en las pantallas principales */
-    .vidazmo-con-nav header .MuiToolbar-root:has(> button [data-testid="ArrowBackIcon"]) > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { display: none; }
+    .vidazmo-con-nav:not(.vidazmo-en-buscar) header .MuiToolbar-root:has(> button [data-testid="ArrowBackIcon"]) > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { display: none; }
 }
 
 /* ---- Panel lateral ---- */
@@ -88,8 +88,19 @@ html:not(.layout-tv) #loginPage #divUsers .card { width: 118px; padding: 0; }
 html:not(.layout-tv) #loginPage #divUsers .cardBox { margin: 0; background: none; box-shadow: none; }
 html:not(.layout-tv) #loginPage #divUsers .cardFooter { background: none; box-shadow: none; padding: 12px 0 0; }
 html:not(.layout-tv) #loginPage #divUsers .cardText { padding: 0; font-size: 16px; font-weight: 600; color: #fff; }
-#loginPage .vidazmo-con-ojo input { padding-right: 52px; }
-#loginPage .vidazmo-ojo { height: 38px; }
+html:not(.layout-tv) #loginPage .vidazmo-con-ojo .emby-input { padding-inline-end: 56px; }
+/* Todo redondeado y centrado */
+html:not(.layout-tv) #loginPage > div { max-width: 420px; margin-inline: auto; }
+html:not(.layout-tv) #loginPage h1 { font-size: 26px; font-weight: 700; }
+html:not(.layout-tv) #loginPage .inputContainer { margin-bottom: 16px; }
+html:not(.layout-tv) #loginPage .inputLabel { margin: 0 0 7px 18px; font-size: 14px; }
+html:not(.layout-tv) #loginPage .emby-input { box-sizing: border-box; height: 52px; padding-inline: 20px; border: 0; border-radius: 26px; box-shadow: inset 0 0 0 1px rgba(128, 128, 140, .35); font-size: 16px; }
+html:not(.layout-tv) #loginPage .emby-input:focus { box-shadow: inset 0 0 0 2px currentColor; }
+html[data-theme="dark"]:not(.layout-tv) #loginPage .emby-input { background: #1a1a20; }
+html:not(.layout-tv) #loginPage .checkboxContainer { margin: 4px 0 20px 6px; }
+html:not(.layout-tv) #loginPage .emby-button.raised { min-height: 50px; margin: 0 0 10px; border-radius: 25px; font-size: 15.5px; font-weight: 700; }
+html[data-theme="dark"]:not(.layout-tv) #loginPage .emby-button.raised:not(.button-submit) { background: #1f1f26; color: #fff; }
+#loginPage .vidazmo-ojo { height: 52px; }
 .vidazmo-login-quien { display: flex; flex-direction: column; align-items: center; }
 .vidazmo-login-perfil .manualLoginForm > :has(> .sectionTitle),
 .vidazmo-login-perfil .inputContainer:has(#txtManualName),
@@ -199,3 +210,5 @@ html:not(.layout-tv) #loginPage #divUsers .cardText { padding: 0; font-size: 16p
 /* Con el tema claro, lo que va fuera de las tarjetas */
 html[data-theme="light"] :is(.vidazmo-ajustes-pagina > h1, .vidazmo-ajustes-cabeza h1, .vidazmo-ajustes-rotulo, .vidazmo-ajustes-mas, .vidazmo-sug-nombre) { color: #111; }
 html[data-theme="light"] .vidazmo-ajustes-mas { border-color: rgba(0, 0, 0, .35); }
+/* Buscar es una pestaña más: el avatar, en vez de la flecha */
+@media (max-width: 899px) { .vidazmo-en-buscar header .MuiToolbar-root > button:has([data-testid="ArrowBackIcon"]) { display: none !important; } }

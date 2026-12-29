@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.17.0.0",
+        "changelog": "Panel lateral con perfiles, Ajustes ordenados que se guardan solos y con buscador, Bibliotecas como pestaña, buscador con carteles, colores de usuario sin repetir y entrada más bonita.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.17.0.0.zip",
+        "checksum": "e4b56f50e646005493ee4c2f4c13b315",
+        "timestamp": "2026-12-29T21:06:40Z"
+      },
+      {
         "version": "1.16.1.0",
         "changelog": "Al crear un usuario desde Ajustes > Vidazmo hay que elegir qué bibliotecas puede ver",
         "targetAbi": "12.4.0.0",

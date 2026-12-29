@@ -29,7 +29,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Calidad automática en la app oficial de Jellyfin para Android (en pruebas): si el servidor convierte, sube y baja sola; si el original se queda cargando, sigue convertido en el mismo punto. Se apaga en Panel de control → Complementos → Vidazmo.
 - Panel lateral al tocar el avatar: cambiar de perfil con su contraseña, Ajustes y, para administradores, Administrador (usuarios, papelera, actualizaciones y servidor).
 - Ajustes ordenados por categorías, con buscador, y se guardan solos. Usan las opciones de Jellyfin.
-- Buscador con carteles de sugerencias, que completa los títulos al escribir.
+- Buscador con carteles de sugerencias, que completa los títulos al escribir. En el móvil, Bibliotecas es una pestaña más de la barra de abajo.
 - Papelera en el menú de usuario, para las cuentas que pueden borrar (el complemento da ese permiso una vez a cada administrador): ver lo borrado y restaurarlo. Necesita un servicio aparte en el servidor (`PapeleraUrl` en la configuración del complemento); sin él no aparece.
 - El complemento se actualiza solo: instala la versión nueva y **reinicia Jellyfin** cuando nadie lo está usando (sin nada reproduciéndose, descargándose ni tareas en marcha). Se quita con `ActualizarSolo` en `false` en su configuración.
 

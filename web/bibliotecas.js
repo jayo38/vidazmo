@@ -4,7 +4,6 @@
     'use strict';
     var raiz = document.documentElement;
     var barra = null;
-    var hoja = null;
 
     function el(tipo, clase, texto) {
         var e = document.createElement(tipo);
@@ -26,11 +25,16 @@
 
     /* ---- Barra inferior ---- */
     var SIN_BARRA = /^#\/(video|login|selectserver|addserver|wizard|forgotpassword|dashboard|configurationpage|metadata)/;
+    // Propia, colgada del inicio de Jellyfin: así tiene dirección, y «atrás» y recargar funcionan
+    var PAGINA = '#/home?bibliotecas=1';
+    function enPagina() { return /^#\/home\?(.*&)?bibliotecas=1/.test(location.hash); }
+
+    // Dibujos de línea; el de la pestaña abierta se rellena. «hueco» es lo que queda del color del fondo
     var BOTONES = [
-        { texto: 'Inicio', icono: 'home', a: '#/home', es: function (h) { return /^#\/home/.test(h) && !/tab=1/.test(h); } },
-        { texto: 'Bibliotecas', icono: 'video_library', accion: abrirHoja, es: function (h) { return /[?&](topParentId|parentId)=/i.test(h) && !/^#\/(details|search)/.test(h); } },
-        { texto: 'Buscar', icono: 'search', a: '#/search', es: function (h) { return /^#\/search/.test(h); } },
-        { texto: 'Favoritos', icono: 'favorite', a: '#/home?tab=1', es: function (h) { return /^#\/home.*tab=1/.test(h); } }
+        { texto: 'Inicio', dibujo: '<path d="M3.6 10.6 12 3.6l8.4 7v8.6a1.4 1.4 0 0 1-1.4 1.4h-4.4v-6h-5.2v6H5a1.4 1.4 0 0 1-1.4-1.4z"/>', a: '#/home', es: function (h) { return /^#\/home/.test(h) && !/tab=1|bibliotecas=1/.test(h); } },
+        { texto: 'Bibliotecas', dibujo: '<rect x="3.6" y="8.8" width="16.8" height="11.8" rx="2.2"/><path d="M5.8 5.9h12.4M8.4 3h7.2"/><path class="hueco" d="m10.3 11.9 4.6 2.8-4.6 2.8z"/>', a: PAGINA, exacta: enPagina, es: function (h) { return enPagina() || (/[?&](topParentId|parentId)=/i.test(h) && !/^#\/(details|search)/.test(h)); } },
+        { texto: 'Buscar', dibujo: '<circle cx="10.6" cy="10.6" r="6.8"/><path d="m15.7 15.7 4.9 4.9"/>', a: '#/search', es: function (h) { return /^#\/search/.test(h); } },
+        { texto: 'Favoritos', dibujo: '<path d="M12 20.4S3.4 15.6 3.4 9.3A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 8.6 2.9c0 6.3-8.6 11.1-8.6 11.1z"/>', a: '#/home?tab=1', es: function (h) { return /^#\/home.*tab=1/.test(h); } }
     ];
 
     function ponerBarra() {
@@ -41,19 +45,15 @@
             barra = el('nav', 'vidazmo-nav');
             barra.setAttribute('aria-label', 'Principal');
             BOTONES.forEach(function (d) {
-                var b = el(d.a ? 'a' : 'button', 'vidazmo-nav-boton');
+                var b = el('a', 'vidazmo-nav-boton');
                 b.draggable = false;
-                if (d.a) b.href = d.a; else b.type = 'button';
-                b.appendChild(icono(d.icono));
+                b.href = d.a;
+                b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + d.dibujo + '</svg>';
                 b.appendChild(el('span', '', d.texto));
                 b.addEventListener('click', function (e) {
-                    if (d.accion) return d.accion();
-                    if (!hoja && !d.es(location.hash)) return; // enlace normal
+                    if (!(d.exacta ? d.exacta() : d.es(location.hash))) return; // enlace normal
                     e.preventDefault();
-                    cerrarHoja(function () {
-                        if (!d.es(location.hash)) location.hash = d.a;
-                        else window.scrollTo({ top: 0, behavior: 'smooth' }); // ya estamos ahí: arriba del todo
-                    });
+                    window.scrollTo({ top: 0, behavior: 'smooth' }); // ya estamos ahí: arriba del todo
                 });
                 barra.appendChild(b);
             });
@@ -61,64 +61,116 @@
         if (!barra.isConnected) document.body.appendChild(barra);
         BOTONES.forEach(function (d, n) {
             var b = barra.children[n];
-            var activo = hoja ? !!d.accion : d.es(location.hash);
+            var activo = d.es(location.hash);
             if (activo === b.hasAttribute('aria-current')) return;
             if (activo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
         });
     }
 
-    /* ---- Bibliotecas, en una hoja que sube desde abajo ---- */
+    /* ---- Bibliotecas: su pantalla ---- */
     function ruta(v) {
         var pagina = { movies: 'movies', tvshows: 'tv', music: 'music', livetv: 'livetv', homevideos: 'homevideos', musicvideos: 'musicvideos', books: 'books', boxsets: 'boxsets', playlists: 'playlists' }[v.CollectionType];
         if (pagina) return '#/' + pagina + '?topParentId=' + v.Id + '&collectionType=' + v.CollectionType;
         return '#/mixed?topParentId=' + v.Id + '&collectionType=' + (v.CollectionType || 'unknown');
     }
 
-    /* La abre y la cierra el sistema de capas de mando.js: así el botón atrás la cierra */
-    function cerrarHoja(despues) {
-        if (hoja) window.vidazmoCapas.cerrar(despues);
-        else if (despues) despues();
+    var vistas = null; // lo último que se vio, para pintar sin esperar
+    var deQuien = '';
+    var dentro = false;
+
+    function cuantas(v, t) {
+        var que = { movies: ['Movie', 'película', 'películas'], tvshows: ['Series', 'serie', 'series'], music: ['MusicAlbum', 'disco', 'discos'], books: ['Book', 'libro', 'libros'], boxsets: ['BoxSet', 'colección', 'colecciones'], playlists: ['Playlist', 'lista', 'listas'] }[v.CollectionType];
+        var a = api();
+        if (!que || !a) return;
+        a.getItems(a.getCurrentUserId(), { ParentId: v.Id, IncludeItemTypes: que[0], Recursive: true, Limit: 0 }).then(function (r) {
+            var n = r.TotalRecordCount;
+            v.vidazmoCuantas = n ? n + ' ' + que[n === 1 ? 1 : 2] : 'Vacía';
+            t.textContent = v.vidazmoCuantas;
+        }).catch(function () { /* se queda sin número */ });
     }
 
-    function abrirHoja() {
-        if (hoja) return cerrarHoja();
+    function pintarBibliotecas(p) {
+        var c = p.lastChild;
         var a = api();
-        if (!a || !window.vidazmoCapas) return;
-        var h = hoja = window.vidazmoCapas.abrir('vidazmo-hoja-bibliotecas', 'Bibliotecas', function () {
-            hoja = null;
-            ponerBarra();
+        c.textContent = '';
+        c.classList.toggle('vidazmo-biblios-muchas', vistas.length > 4);
+        if (!vistas.length) c.appendChild(el('p', '', 'No tienes ninguna biblioteca. Pídele acceso a quien lleva el servidor.'));
+        vistas.forEach(function (v) {
+            var t = el('a', 'vidazmo-biblios-una');
+            t.draggable = false;
+            // El enlace que ya usa Jellyfin en su menú, si está; si no, el equivalente
+            var suyo = document.querySelector('.MuiDrawer-root a[href*="' + v.Id + '"], .vidazmo-pastillas a[href*="' + v.Id + '"]');
+            t.href = suyo ? suyo.getAttribute('href') : ruta(v);
+            var f = el('span', 'vidazmo-biblios-una-foto');
+            var tag = v.ImageTags && v.ImageTags.Primary;
+            f.appendChild(icono({ movies: 'movie', tvshows: 'tv', music: 'music_note', books: 'book', livetv: 'live_tv', playlists: 'playlist_play' }[v.CollectionType] || 'video_library'));
+            if (tag) {
+                var i = el('img');
+                i.alt = '';
+                i.src = a.getScaledImageUrl(v.Id, { type: 'Primary', tag: tag, maxWidth: 960, quality: 85 });
+                i.onerror = function () { i.remove(); };
+                f.appendChild(i);
+            }
+            t.appendChild(f);
+            t.appendChild(el('strong', '', v.Name));
+            var n = el('small', '', v.vidazmoCuantas || '\u00a0');
+            t.appendChild(n);
+            c.appendChild(t);
+            cuantas(v, n);
         });
-        h.addEventListener('click', function (e) { if (e.target === h) cerrarHoja(); });
-        var d = el('div', 'vidazmo-hoja-panel');
-        d.appendChild(el('h2', '', 'Bibliotecas'));
-        var c = el('div', 'vidazmo-hoja-rejilla');
-        d.appendChild(c);
-        h.appendChild(d);
-        ponerBarra();
-        a.getUserViews({}, a.getCurrentUserId()).then(function (r) {
-            if (hoja !== h) return;
-            r.Items.forEach(function (v) {
-                var t = el('a', 'vidazmo-hoja-biblioteca');
-                t.draggable = false;
-                // El enlace que ya usa Jellyfin en su menú, si está; si no, el equivalente
-                var suyo = document.querySelector('.MuiDrawer-root a[href*="' + v.Id + '"], .vidazmo-pastillas a[href*="' + v.Id + '"]');
-                t.href = suyo ? suyo.getAttribute('href') : ruta(v);
-                var tag = v.ImageTags && v.ImageTags.Primary;
-                if (tag) {
-                    var i = el('img');
-                    i.alt = '';
-                    i.src = a.getScaledImageUrl(v.Id, { type: 'Primary', tag: tag, maxWidth: 480, quality: 80 });
-                    i.onerror = function () { i.remove(); };
-                    t.appendChild(i);
-                }
-                t.appendChild(el('span', '', v.Name));
-                t.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    cerrarHoja(function () { location.hash = t.getAttribute('href'); });
-                });
-                c.appendChild(t);
-            });
-        }).catch(function (e) { console.debug('Vidazmo', e); cerrarHoja(); });
+    }
+
+    function bibliotecas() {
+        var a = api();
+        var esta = !!a && enPagina() && !raiz.classList.contains('layout-tv');
+        if (raiz.classList.contains('vidazmo-en-bibliotecas') !== esta) raiz.classList.toggle('vidazmo-en-bibliotecas', esta);
+        if (!esta) { dentro = false; return; }
+        var todas = document.querySelectorAll('.homePage');
+        var casa = todas[todas.length - 1];
+        if (!casa) return;
+        var id = a.getCurrentUserId();
+        if (deQuien !== id) { deQuien = id; vistas = null; dentro = false; }
+        var p = casa.querySelector('.vidazmo-pantalla-biblios');
+        if (!p) {
+            p = el('div', 'vidazmo-pantalla-biblios');
+            p.appendChild(el('h1', '', 'Bibliotecas'));
+            p.appendChild(el('div', 'vidazmo-biblios-rejilla'));
+            casa.appendChild(p);
+            if (vistas) pintarBibliotecas(p);
+        }
+        if (dentro) return;
+        dentro = true;
+        window.scrollTo(0, 0);
+        a.getUserViews({}, id).then(function (r) {
+            if (deQuien !== id) return;
+            function firma(l) { return JSON.stringify((l || []).map(function (v) { return [v.Id, v.Name, (v.ImageTags || {}).Primary]; })); }
+            if (vistas && firma(vistas) === firma(r.Items)) {
+                // Lo mismo que antes: solo se ponen al día los números
+                p.querySelectorAll('small').forEach(function (n, i) { cuantas(vistas[i], n); });
+                return;
+            }
+            vistas = r.Items;
+            if (p.isConnected) pintarBibliotecas(p);
+        }).catch(function (e) {
+            console.debug('Vidazmo', e);
+            if (!vistas) p.lastChild.textContent = 'No se han podido cargar. Desliza hacia abajo para probar otra vez.';
+            dentro = false;
+        });
+    }
+
+    /* Jellyfin cierra la app con «atrás» en todo lo que cuelga del inicio. En las otras pestañas, mejor volver a Inicio.
+       Las capas de mando.js ponen lo suyo encima y lo quitan al cerrarse: se vuelve a poner en la siguiente revisión */
+    function alInicio() { location.hash = '#/home'; }
+    function atras() {
+        // Buscar dentro de una biblioteca no es la pestaña: de ahí se vuelve a la biblioteca
+        var busca = raiz.classList.contains('vidazmo-con-nav') && /^#\/search/.test(location.hash) && !/[?&]parentId=/i.test(location.hash);
+        raiz.classList.toggle('vidazmo-en-buscar', busca);
+        var n = window.NavigationHelper;
+        if (!n) return;
+        var toca = busca || (raiz.classList.contains('vidazmo-con-nav') && (enPagina() || /^#\/home.*tab=1/.test(location.hash)));
+        var suyo = Object.prototype.hasOwnProperty.call(n, 'goBack');
+        if (toca && !suyo) n.goBack = alInicio;
+        else if (!toca && suyo && n.goBack === alInicio) delete n.goBack;
     }
 
     /* ---- Página de una biblioteca ---- */
@@ -250,6 +302,8 @@
             pendiente = false;
             try {
                 ponerBarra();
+                bibliotecas();
+                atras();
                 favoritos();
                 menus();
                 if (!/^#\/video/.test(location.hash)) pagina();
