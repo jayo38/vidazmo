@@ -129,6 +129,21 @@ html:not(.layout-tv) .libraryPage .itemsViewSettingsContainer :is(.btnPlay, .btn
 #filter-popover .MuiAccordionSummary-root { min-height: 50px; background: none; }
 #filter-popover .MuiAccordionSummary-root .MuiTypography-root { font-weight: 600; }
 
+/* ---- Vista de lista: la portada en un cuadradito, como las canciones de Spotify ---- */
+/* Jellyfin la quita en el móvil, solo en películas y series */
+html:not(.layout-tv) .vertical-list .listItem:is([data-type="Movie"], [data-type="Series"]) > .listItemImage {
+    display: flex;
+    width: 52px;
+    height: 52px;
+    margin: 6px 0;
+    border-radius: 5px;
+    overflow: hidden;
+}
+/* El cartel es alto: se recorta más por abajo, que las caras suelen ir arriba */
+html:not(.layout-tv) .vertical-list .listItem:is([data-type="Movie"], [data-type="Series"]) > .listItemImage img { object-position: 50% 25%; }
+/* Ya lo dice el tick de la derecha */
+html:not(.layout-tv) .vertical-list .listItem:is([data-type="Movie"], [data-type="Series"]) > .listItemImage .playedIndicator { display: none; }
+
 /* ---- Carteles ---- */
 :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .cardScalable, :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .cardImageContainer { border-radius: 6px; }
 :is(.vidazmo-biblio .libraryPage, #searchPage, #favoritesTab) .cardTextCentered { text-align: start !important; }

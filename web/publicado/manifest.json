@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.12.1.0",
+        "changelog": "La vista de lista de películas y series lleva la portada en pequeño a la izquierda, también en el móvil",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.12.1.0.zip",
+        "checksum": "21525761d24e506fdf6155f251113573",
+        "timestamp": "2026-12-29T11:34:34Z"
+      },
+      {
         "version": "1.12.0.0",
         "changelog": "Se actualiza sola a los pocos minutos; «Comprobar actualizaciones» en el menú de los administradores; pantalla de aviso mientras el servidor se reinicia; play más discreto en las tarjetas",
         "targetAbi": "12.4.0.0",
