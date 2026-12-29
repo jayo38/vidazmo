@@ -40,6 +40,8 @@ public class Ajustes : BasePluginConfiguration
     public string ReiniciadoPara { get; set; } = string.Empty;
 
     public Guid[] UsuariosRevisados { get; set; } = [];
+
+    public Guid[] AdministradoresRevisados { get; set; } = [];
 }
 
 public class Complemento : BasePlugin<Ajustes>, IHasWebPages
@@ -65,6 +67,8 @@ public class Registro : IPluginServiceRegistrator
     {
         serviceCollection.AddTransient<IStartupFilter, Filtro>();
         serviceCollection.AddHostedService<SubtitulosEspanol>();
+        serviceCollection.AddHostedService<Administradores>();
+        serviceCollection.AddScoped<IEventConsumer<UserUpdatedEventArgs>, Administradores>();
         serviceCollection.AddSingleton<Actualizacion>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Actualizacion>());
         serviceCollection.AddSingleton<Novedades>();

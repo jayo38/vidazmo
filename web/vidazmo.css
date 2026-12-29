@@ -33,26 +33,62 @@
     background: #101010;
     color: #fff;
 }
-.vidazmo-papelera > * { box-sizing: border-box; max-width: 60em; margin-left: auto; margin-right: auto; }
-.vidazmo-papelera-cabecera { display: flex; align-items: center; gap: .5em; }
-.vidazmo-papelera-cabecera h2 { margin: .7em 0; }
-.vidazmo-papelera-atras { background: none; border: 0; color: inherit; font-size: 1.5em; padding: .4em; cursor: pointer; }
-.vidazmo-papelera-aviso { position: sticky; top: 0; border-radius: .3em; background: #1b4d2b; }
-.vidazmo-papelera-aviso:not(:empty) { padding: .8em 1em; margin-bottom: 1em; }
+.vidazmo-papelera > * { box-sizing: border-box; max-width: 46em; margin-left: auto; margin-right: auto; }
+.vidazmo-papelera-cabecera { display: flex; align-items: center; gap: 8px; padding: 10px 0 14px; }
+.vidazmo-papelera-cabecera h2 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; }
+.vidazmo-papelera-resumen { font-size: 13px; opacity: .65; }
+.vidazmo-papelera-atras { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -10px; padding: 0; background: none; border: 0; color: inherit; font-size: 24px; cursor: pointer; }
+.vidazmo-papelera-aviso { position: sticky; z-index: 1; top: 8px; border-radius: 8px; background: #1b4d2b; font-size: 14px; line-height: 1.4; }
+.vidazmo-papelera-aviso:not(:empty) { padding: 12px 14px; margin-bottom: 12px; }
 .vidazmo-papelera-aviso.vidazmo-papelera-error { background: #6b1f1f; }
 .vidazmo-papelera-texto { opacity: .8; }
-.vidazmo-papelera-ficha { background: #202020; border-radius: .4em; padding: .9em 1em; margin: .7em 0; }
-.vidazmo-papelera-fila { display: flex; align-items: center; gap: 1em; }
-.vidazmo-papelera-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25em; overflow-wrap: anywhere; }
-.vidazmo-papelera-datos span { opacity: .8; font-size: .92em; }
-.vidazmo-papelera-portada { flex: none; width: 4.4em; aspect-ratio: 2 / 3; border-radius: .3em; overflow: hidden; background: #303030; display: flex; align-items: center; justify-content: center; }
-.vidazmo-papelera-portada .material-icons { font-size: 2em; opacity: .5; }
-.vidazmo-papelera-portada img { width: 100%; height: 100%; object-fit: cover; }
-.vidazmo-papelera-boton { flex: none; background: #00a4dc; color: #000; font: inherit; font-weight: 600; border: 0; border-radius: .3em; padding: .6em 1em; cursor: pointer; }
+/* Cada cosa borrada, como una canción en una lista: portada, nombre, una línea de datos y restaurar */
+.vidazmo-papelera-fila { display: flex; align-items: center; gap: 12px; min-height: 68px; }
+.vidazmo-papelera-abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+button.vidazmo-papelera-abrir { cursor: pointer; }
+.vidazmo-papelera-abrir > .material-icons { flex: none; font-size: 22px; opacity: .6; transition: transform .15s; }
+.vidazmo-abierta .vidazmo-papelera-abrir > .material-icons { transform: rotate(180deg); }
+.vidazmo-papelera-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.vidazmo-papelera-datos > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vidazmo-papelera-datos strong { font-size: 15.5px; font-weight: 600; }
+.vidazmo-papelera-datos span { font-size: 13px; opacity: .65; }
+.vidazmo-papelera-portada { flex: none; width: 56px; height: 56px; border-radius: 5px; overflow: hidden; background: #282828; display: flex; align-items: center; justify-content: center; }
+.vidazmo-papelera-portada .material-icons { font-size: 26px; opacity: .5; }
+.vidazmo-papelera-portada img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.vidazmo-papelera-sueltos { display: none; padding: 0 0 8px 68px; }
+.vidazmo-abierta .vidazmo-papelera-sueltos { display: block; }
+.vidazmo-papelera-sueltos .vidazmo-papelera-fila { min-height: 54px; }
+.vidazmo-papelera-sueltos strong { font-size: 14px; font-weight: 500; }
+.vidazmo-papelera-boton { flex: none; min-height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 18px; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.vidazmo-papelera-boton:active { background: #fff; color: #000; }
+@media (hover: hover) { .vidazmo-papelera-boton:hover { border-color: #fff; } }
 .vidazmo-papelera-boton:disabled { opacity: .5; cursor: default; }
-.vidazmo-papelera button:focus-visible, .vidazmo-papelera summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.vidazmo-papelera summary { cursor: pointer; padding: .7em 0 .3em; }
-.vidazmo-papelera details .vidazmo-papelera-fila { padding: .4em 0; }
+.vidazmo-papelera-vacia { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22vh 1em 0; text-align: center; }
+.vidazmo-papelera-vacia .material-icons { font-size: 56px; opacity: .35; }
+.vidazmo-papelera-vacia strong { font-size: 18px; }
+.vidazmo-papelera-vacia span:last-child { font-size: 14px; opacity: .65; }
+.vidazmo-papelera button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---- Usuarios sin foto: su inicial sobre un color ---- */
+/* Las condiciones miran si hay foto: al ponerla, manda ella */
+.MuiAvatar-root[data-vidazmo-letra]:not(:has(img)),
+.headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound) > .person,
+.cardImage[data-vidazmo-letra]:has(> .person),
+#image[data-vidazmo-letra][style*="avatar.png"] { background: var(--vidazmo-color) !important; color: #fff; }
+.MuiAvatar-root[data-vidazmo-letra]:not(:has(img)) > svg,
+.cardImage[data-vidazmo-letra] > .person { display: none; }
+.MuiAvatar-root[data-vidazmo-letra]:not(:has(img))::before,
+.cardImage[data-vidazmo-letra]:has(> .person)::before,
+#image[data-vidazmo-letra][style*="avatar.png"]::before { content: attr(data-vidazmo-letra); font-weight: 500; line-height: 1; }
+.MuiAvatar-root[data-vidazmo-letra]::before { font-size: 20px; }
+.cardImage[data-vidazmo-letra] { container-type: size; }
+.cardImage[data-vidazmo-letra]::before { font-size: 64px; font-size: 48cqmin; }
+#image[data-vidazmo-letra][style*="avatar.png"] { display: flex; align-items: center; justify-content: center; }
+#image[data-vidazmo-letra]::before { font-size: 96px; }
+.headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound) > .person { display: inline-flex; align-items: center; justify-content: center; width: 1.4em; height: 1.4em; border-radius: 50%; font-size: 1em; }
+.headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound) > .person::before { content: none; }
+.headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound) { position: relative; }
+.headerUserButton[data-vidazmo-letra]:not(.headerUserButtonRound)::after { content: attr(data-vidazmo-letra); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: .8em; font-weight: 500; }
 
 /* ---- Chromecast ---- */
 /* La barra de abajo de Jellyfin, como un minirreproductor. Solo mientras se envía a una tele */

@@ -25,7 +25,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, Movil movil,
     [GeneratedRegex(@"/web/(?:favicons/)?(icon-transparent|banner-light|banner-dark|favicon|notificationicon|touchicon\d*)(?:\.[0-9a-f]{8,})?\.(png|ico)$", RegexOptions.IgnoreCase)]
     private static partial Regex Imagen();
 
-    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js|actualizar\.js|recargar\.js|(?:inicio|filas|bibliotecas|ficha)\.(?:js|css))$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"/web/(vidazmo\.(?:js|css)|papelera\.js|mando\.js|actualizar\.js|recargar\.js|usuarios\.js|(?:inicio|filas|bibliotecas|ficha)\.(?:js|css))$", RegexOptions.IgnoreCase)]
     private static partial Regex Propio();
 
     // La página que abre el Chromecast
@@ -283,7 +283,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, Movil movil,
 
         // Va delante: vidazmo.js lo mira nada más cargar
         var extra = (Complemento.Instancia?.Configuration.ReceptorTele is { } codigo && Codigo().IsMatch(codigo) ? $"<script>window.vidazmoReceptor='{codigo}'</script>" : string.Empty)
-            + $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script><script src=\"actualizar.js?v={Version}\"></script><script src=\"recargar.js?v={Version}\"></script>"
+            + $"<link rel=\"stylesheet\" href=\"vidazmo.css?v={Version}\"><script src=\"vidazmo.js?v={Version}\"></script><script src=\"papelera.js?v={Version}\"></script><script src=\"mando.js?v={Version}\"></script><script src=\"actualizar.js?v={Version}\"></script><script src=\"recargar.js?v={Version}\"></script><script src=\"usuarios.js?v={Version}\"></script>"
             + (Complemento.Instancia?.Configuration.InicioPropio == false ? string.Empty : string.Concat(Rediseno.Select(n => $"<link rel=\"stylesheet\" href=\"{n}.css?v={Version}\"><script src=\"{n}.js?v={Version}\"></script>")))
             // Si el mando no llega, la web sigue cargando los demás complementos
             + "<script>window.vidazmoMando=window.vidazmoMando||function(){return Promise.resolve(function(){this.id=this.name=this.type='vidazmo-mando'})}</script>";

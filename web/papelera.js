@@ -110,7 +110,10 @@
         atras.setAttribute('aria-label', 'Volver');
         atras.appendChild(el('span', 'material-icons arrow_back'));
         cabecera.appendChild(atras);
-        cabecera.appendChild(el('h2', '', 'Papelera'));
+        var titulo = el('div', '');
+        titulo.appendChild(el('h2', '', 'Papelera'));
+        titulo.appendChild(el('span', 'vidazmo-papelera-resumen'));
+        cabecera.appendChild(titulo);
         panel.appendChild(cabecera);
         var aviso = el('div', 'vidazmo-papelera-aviso');
         aviso.setAttribute('role', 'status');
@@ -173,43 +176,64 @@
     function pintar(lista, d) {
         var elementos = d.elementos || [];
         lista.textContent = '';
+        panel.querySelector('.vidazmo-papelera-resumen').textContent = elementos.length
+            ? elementos.length + (elementos.length === 1 ? ' título' : ' títulos') + ' · ' + tamano(d.tamano) + ' · se guarda ' + d.dias + ' días' : '';
         if (!elementos.length) {
-            lista.appendChild(el('p', 'vidazmo-papelera-texto', 'La papelera está vacía.'));
-        } else {
-            lista.appendChild(el('p', 'vidazmo-papelera-texto',
-                'Lo borrado se guarda ' + d.dias + ' días. Ahora ocupa ' + tamano(d.tamano) + '.'));
+            var vacia = el('div', 'vidazmo-papelera-vacia');
+            vacia.appendChild(el('span', 'material-icons delete_outline'));
+            vacia.appendChild(el('strong', '', 'La papelera está vacía'));
+            vacia.appendChild(el('span', '', 'Lo que borres se guarda aquí ' + (d.dias || 7) + ' días.'));
+            lista.appendChild(vacia);
         }
         elementos.forEach(function (x) { lista.appendChild(ficha(x)); });
     }
 
+    function queda(texto) {
+        var d = new Date(/^\d{4}-\d\d-\d\d$/.test(texto) ? texto + 'T12:00:00' : texto);
+        if (isNaN(d)) return '';
+        var dias = Math.round((new Date(d).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / 86400000);
+        return dias <= 0 ? 'Se elimina hoy' : dias === 1 ? 'Queda 1 día' : 'Quedan ' + dias + ' días';
+    }
+
+    /* Una fila como las de una lista de Spotify. En las series, al tocarla salen los vídeos sueltos */
     function ficha(x) {
         var videos = x.videos || [];
+        var varios = videos.length > 1;
         var f = el('div', 'vidazmo-papelera-ficha');
         var fila = el('div', 'vidazmo-papelera-fila');
         var datos = el('div', 'vidazmo-papelera-datos');
         datos.appendChild(el('strong', '', x.nombre));
-        if (x.tipo === 'serie' && videos.length === 1) datos.appendChild(el('span', '', videos[0].nombre));
         datos.appendChild(el('span', '', [
-            x.tipo === 'serie' ? 'Serie, ' + videos.length + (videos.length === 1 ? ' vídeo' : ' vídeos') : 'Película',
-            tamano(x.tamano), 'borrado el ' + fecha(x.borrado)
-        ].join(' · ')));
-        datos.appendChild(el('span', '', 'Se elimina del todo el ' + fecha(x.se_elimina)));
-        fila.appendChild(portada(x));
-        fila.appendChild(datos);
-        fila.appendChild(restaurar(videos.length > 1 ? 'Restaurar todo' : 'Restaurar', x.id, x.nombre));
+            queda(x.se_elimina),
+            x.tipo !== 'serie' ? 'Película' : varios ? videos.length + ' vídeos' : videos.length ? videos[0].nombre : 'Serie',
+            tamano(x.tamano)
+        ].filter(Boolean).join(' · ')));
+        datos.title = 'Borrado el ' + fecha(x.borrado) + '. Se elimina del todo el ' + fecha(x.se_elimina);
+        var toca = varios ? boton('', 'vidazmo-papelera-abrir', function () {
+            var abierta = f.classList.toggle('vidazmo-abierta');
+            toca.setAttribute('aria-expanded', abierta);
+        }) : el('div', 'vidazmo-papelera-abrir');
+        toca.appendChild(portada(x));
+        toca.appendChild(datos);
+        if (varios) {
+            toca.setAttribute('aria-expanded', 'false');
+            toca.appendChild(el('span', 'material-icons expand_more'));
+        }
+        fila.appendChild(toca);
+        fila.appendChild(restaurar('Restaurar', x.id, x.nombre));
         f.appendChild(fila);
-        if (videos.length > 1) {
-            var d = el('details', '');
-            d.appendChild(el('summary', '', 'Elegir vídeos sueltos'));
+        if (varios) {
+            var sueltos = el('div', 'vidazmo-papelera-sueltos');
             videos.forEach(function (v) {
                 var l = el('div', 'vidazmo-papelera-fila');
                 var t = el('div', 'vidazmo-papelera-datos');
-                t.appendChild(el('span', '', v.nombre + ' · ' + tamano(v.tamano)));
+                t.appendChild(el('strong', '', v.nombre));
+                t.appendChild(el('span', '', tamano(v.tamano)));
                 l.appendChild(t);
                 l.appendChild(restaurar('Restaurar', v.id, v.nombre));
-                d.appendChild(l);
+                sueltos.appendChild(l);
             });
-            f.appendChild(d);
+            f.appendChild(sueltos);
         }
         return f;
     }
