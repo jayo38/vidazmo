@@ -132,12 +132,28 @@
         ['[data-testid="CloseIcon"]', 'close', 'Salir de la app']
     ];
 
+    // El menú de Jellyfin (bibliotecas y demás) está escondido: lo que otros complementos pongan ahí, aquí
+    var DE_OTROS = '.MuiDrawer-paper .jellyfinEnhancedSection .navMenuOption, .MuiDrawer-paper a.MuiListItemButton-root[target="_blank"]';
+
     function fila(donde, dibujo, texto, accion) {
         var b = boton('vidazmo-panel-fila', function () { window.vidazmoCapas.cerrar(accion); });
         b.appendChild(typeof dibujo === 'string' ? icono(dibujo) : dibujo);
         b.appendChild(el('span', '', texto));
         donde.appendChild(b);
         return b;
+    }
+
+    // Una entrada de otro complemento, tal cual
+    function copiar(donde, m) {
+        var copia = m.cloneNode(true);
+        var dibujo = copia.querySelector('svg, .material-icons, i, img');
+        if (dibujo) {
+            dibujo.remove();
+            dibujo.classList.remove('navMenuOptionIcon');
+            dibujo.removeAttribute('style');
+        }
+        var texto = copia.textContent.trim();
+        if (texto) fila(donde, dibujo || 'extension', texto, function () { m.click(); });
     }
 
     function perfiles(panel, cabeza, u) {
@@ -187,16 +203,16 @@
         if (window.vidazmoAdministrar && window.vidazmoAdministrar.es()) fila(g, 'shield', 'Administrador', window.vidazmoAdministrar.abrir);
         panel.appendChild(g);
 
+        var extras = el('div', 'vidazmo-panel-grupo');
+        document.querySelectorAll(DE_OTROS).forEach(function (m) { copiar(extras, m); });
+        panel.appendChild(extras);
+
         var otras = el('div', 'vidazmo-panel-grupo');
         menu.querySelectorAll('[role="menuitem"]').forEach(function (m) {
             if (m.matches(EN_OTRO_SITIO)) return;
             var c = CONOCIDAS.filter(function (x) { return m.querySelector(x[0]); })[0];
             if (c) return fila(otras, c[1], c[2], function () { m.click(); });
-            // De otro complemento: tal cual
-            var copia = m.cloneNode(true);
-            var dibujo = copia.querySelector('svg, .material-icons, i, img');
-            if (dibujo) dibujo.remove();
-            fila(otras, dibujo || 'extension', copia.textContent.trim(), function () { m.click(); });
+            copiar(otras, m);
         });
         panel.appendChild(otras);
     }
@@ -220,23 +236,52 @@
         fondo.addEventListener('touchstart', function (e) { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
         fondo.addEventListener('touchend', function (e) {
             var t = e.changedTouches[0];
-            if (x - t.clientX > 60 && Math.abs(t.clientY - y) < 60) window.vidazmoCapas.cerrar();
+            if (t.clientX - x > 60 && Math.abs(t.clientY - y) < 60) window.vidazmoCapas.cerrar();
         }, { passive: true });
         panel.tabIndex = -1;
         panel.focus({ preventScroll: true });
     }
 
-    window.addEventListener('click', function (e) {
-        var b = e.target.closest && e.target.closest('button[aria-controls="app-user-menu"]');
-        var menu = b && document.getElementById('app-user-menu');
-        if (!menu || !window.vidazmoCapas || !window.vidazmoCara || !yo || yo.Id !== api().getCurrentUserId() || raiz.classList.contains('layout-tv')) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (document.querySelector('.vidazmo-panel-fondo:not(.vidazmo-panel-sale)')) return;
+    // Falso si no se puede: entonces sale el menú de Jellyfin
+    function abrirPanel() {
+        var menu = document.getElementById('app-user-menu');
+        if (!menu || !window.vidazmoCapas || !window.vidazmoCara || !yo || yo.Id !== api().getCurrentUserId() || raiz.classList.contains('layout-tv')) return false;
+        if (document.querySelector('.vidazmo-panel-fondo:not(.vidazmo-panel-sale)')) return true;
         abrir(menu);
         // Por si ha cambiado la foto o el nombre
         api().getCurrentUser(false).then(function (u) { yo = u; }).catch(function () { /* vale el que había */ });
+        return true;
+    }
+
+    window.addEventListener('click', function (e) {
+        if (!e.target.closest || !e.target.closest('button[aria-controls="app-user-menu"]') || !abrirPanel()) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
     }, true);
+
+    // En el móvil, también deslizando desde el borde derecho
+    var dedo = null;
+    window.addEventListener('touchstart', function (e) {
+        var t = e.touches[0];
+        var vale = e.touches.length === 1 && t.clientX > window.innerWidth - 24 && raiz.classList.contains('vidazmo-con-nav')
+            && !document.querySelector('.vidazmo-panel-fondo, .MuiModal-root:not(.MuiModal-hidden), .dialogContainer');
+        dedo = vale ? { x: t.clientX, y: t.clientY } : null;
+    }, { passive: true, capture: true });
+    window.addEventListener('touchmove', function (e) {
+        if (!dedo) return;
+        var t = e.touches[0];
+        var x = dedo.x - t.clientX;
+        var y = Math.abs(t.clientY - dedo.y);
+        if (y > 24 && y > x) { dedo = null; return; }
+        // El gesto es del panel: que no mueva además la fila o la portada de debajo
+        if (x > y) {
+            e.stopImmediatePropagation();
+            if (e.cancelable) e.preventDefault();
+        }
+        if (x < 36 || x < y) return;
+        dedo = null;
+        abrirPanel();
+    }, { passive: false, capture: true });
 
     /* ---- Pantalla de entrada: al elegir a alguien, su foto y solo la contraseña ---- */
     var elegido = null;

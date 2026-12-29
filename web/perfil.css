@@ -1,10 +1,11 @@
 /* Entrada, panel lateral y Ajustes (perfil.js y ajustes.js) */
 
-/* ---- La foto, a la izquierda ---- */
-html:not(.layout-tv) header .MuiToolbar-root > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { order: -1; margin-inline-end: 8px; }
+/* ---- Cabecera: la foto a la derecha y, en las pestañas del móvil, lo demás a la izquierda ---- */
 @media (max-width: 899px) {
-    /* Con la flecha de volver no cabe todo a la izquierda: la foto está en las pantallas principales */
-    .vidazmo-con-nav:not(.vidazmo-en-buscar) header .MuiToolbar-root:has(> button [data-testid="ArrowBackIcon"]) > .MuiBox-root:has(> button[aria-controls="app-user-menu"]) { display: none; }
+    .vidazmo-con-nav:not(.layout-tv) header .MuiToolbar-root:has(> .MuiBox-root > button[aria-controls="app-user-menu"]):not(:has(> button [data-testid="ArrowBackIcon"])) > .MuiBox-root:not(:has(> button[aria-controls="app-user-menu"])),
+    .vidazmo-en-buscar:not(.layout-tv) header .MuiToolbar-root:has(> .MuiBox-root > button[aria-controls="app-user-menu"]) > .MuiBox-root:not(:has(> button[aria-controls="app-user-menu"])) { justify-content: flex-start !important; }
+    /* El menú de Jellyfin no sale al deslizar: solo hay uno, el de la foto */
+    .vidazmo-con-nav:not(.layout-tv) .PrivateSwipeArea-root { display: none; }
 }
 
 /* ---- Panel lateral ---- */
@@ -13,9 +14,10 @@ html:not(.layout-tv) header .MuiToolbar-root > .MuiBox-root:has(> button[aria-co
     box-sizing: border-box;
     width: min(86vw, 340px);
     height: 100%;
+    margin-left: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: calc(env(safe-area-inset-top) + 14px) 10px calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 10px);
+    padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 14px) 10px;
     background-color: #07070d;
     /* El color de cada uno, que se apaga hacia abajo */
     background-image: linear-gradient(rgba(7, 7, 13, .35), #07070d 300px), linear-gradient(var(--vidazmo-color, #7b1fa2), var(--vidazmo-color, #7b1fa2));
@@ -28,8 +30,8 @@ html:not(.layout-tv) header .MuiToolbar-root > .MuiBox-root:has(> button[aria-co
 .vidazmo-panel-sale .vidazmo-panel { animation: vidazmo-panel-sale .17s cubic-bezier(.4, 0, 1, 1) forwards; }
 @keyframes vidazmo-aparece { from { opacity: 0; } }
 @keyframes vidazmo-desaparece { to { opacity: 0; } }
-@keyframes vidazmo-panel-entra { from { transform: translateX(-100%); } }
-@keyframes vidazmo-panel-sale { to { transform: translateX(-100%); } }
+@keyframes vidazmo-panel-entra { from { transform: translateX(100%); } }
+@keyframes vidazmo-panel-sale { to { transform: translateX(100%); } }
 .vidazmo-panel button { font: inherit; color: inherit; text-align: start; cursor: pointer; }
 .vidazmo-panel-yo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none; }
 .vidazmo-panel-yo:disabled { cursor: default; }
