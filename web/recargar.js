@@ -55,7 +55,78 @@
         return [].slice.call(document.querySelectorAll('.homePage .itemsContainer')).filter(function (f) { return f.refreshItems; });
     }
 
+    /* Cuándo se vio por última vez algo de cada serie: Jellyfin no lo dice en «A continuación» */
+    function vistas() {
+        var a = window.ApiClient;
+        return a.getItems(a.getCurrentUserId(), {
+            Recursive: true, IncludeItemTypes: 'Episode', Filters: 'IsPlayed', SortBy: 'DatePlayed', SortOrder: 'Descending',
+            Limit: 200, EnableImages: false, EnableTotalRecordCount: false
+        }).then(function (r) {
+            var fechas = {};
+            r.Items.forEach(function (x) {
+                var f = Date.parse((x.UserData || {}).LastPlayedDate) || 0;
+                if (x.SeriesId && !(fechas[x.SeriesId] >= f)) fechas[x.SeriesId] = f;
+            });
+            return fechas;
+        });
+    }
+
+    function numero(x) { return (x.ParentIndexNumber || 0) * 10000 + (x.IndexNumber || 0); }
+
+    /* Una tarjeta por serie, por donde se va: el capítulo a medias o el siguiente. Primero, lo último que se ha visto */
+    function mezclar(aMedias, siguientes, fechas) {
+        var lista = [];
+        var series = {};
+        function poner(x, fecha) {
+            var p = { x: x, fecha: fecha, orden: lista.length };
+            if (x.SeriesId) series[x.SeriesId] = p;
+            lista.push(p);
+        }
+        aMedias.forEach(function (x) {
+            var fecha = Date.parse((x.UserData || {}).LastPlayedDate) || 0;
+            var ya = x.SeriesId && series[x.SeriesId];
+            if (!ya) poner(x, fecha);
+            else if (fecha > ya.fecha) { ya.x = x; ya.fecha = fecha; }
+        });
+        siguientes.forEach(function (x) {
+            var fecha = fechas[x.SeriesId] || 0;
+            var ya = x.SeriesId && series[x.SeriesId];
+            if (!ya) poner(x, fecha);
+            // Se dejó uno a medias, pero después se han visto otros más adelante
+            else if (fecha > ya.fecha && numero(x) > numero(ya.x)) { ya.x = x; ya.fecha = fecha; }
+        });
+        return lista.sort(function (p, q) { return q.fecha - p.fecha || p.orden - q.orden; }).slice(0, 24).map(function (p) { return p.x; });
+    }
+
+    /* «A continuación» se mete en «Seguir viendo»: es seguir con la misma serie. Si falta una de las dos, no se toca nada */
+    function juntar() {
+        if (raiz.classList.contains('layout-tv')) return;
+        document.querySelectorAll('.homePage .sections').forEach(function (s) {
+            var enlace = s.querySelector('.sectionTitleContainer a[href*="nextup"]');
+            var seccion = enlace && enlace.closest('.verticalSection');
+            var siguiente = seccion && seccion.querySelector('.itemsContainer');
+            var viendo = [].slice.call(s.querySelectorAll('.itemsContainer[data-monitor="videoplayback,markplayed"]')).find(function (f) { return f !== siguiente; });
+            if (!siguiente || !viendo || siguiente.vidazmoJunta || !siguiente.fetchData || !viendo.fetchData) return;
+            siguiente.vidazmoJunta = true;
+            var medias = viendo.fetchData;
+            var luego = siguiente.fetchData;
+            siguiente.fetchData = function () { return Promise.resolve([]); };
+            viendo.fetchData = function () {
+                return Promise.all([
+                    medias.call(viendo),
+                    luego.call(siguiente).catch(function (e) { console.debug('Vidazmo', e); return []; }),
+                    vistas().catch(function (e) { console.debug('Vidazmo', e); return {}; })
+                ]).then(function (r) { return mezclar(r[0].Items || r[0], r[1].Items || r[1], r[2]); });
+            };
+            // Por si Jellyfin ya las había pedido por separado
+            [viendo, siguiente].forEach(function (f) {
+                if (f.vidazmo || f.children.length) fila(f).catch(function (e) { console.debug('Vidazmo', e); });
+            });
+        });
+    }
+
     function preparar() {
+        juntar();
         filas().forEach(function (f) {
             if (f.vidazmo || !f.getItemsHtml) return;
             f.vidazmo = true;

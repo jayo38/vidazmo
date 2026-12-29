@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.14.0.0",
+        "changelog": "«Seguir viendo» y «A continuación», en una sola fila: una tarjeta por serie, con lo último que has visto primero",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.14.0.0.zip",
+        "checksum": "594c03ed0615b2f57e354f1e979a7446",
+        "timestamp": "2026-12-29T13:00:24Z"
+      },
+      {
         "version": "1.13.0.0",
         "changelog": "«Seguir viendo» y «A continuación» en horizontal, con la imagen de cada capítulo y lo que queda",
         "targetAbi": "12.4.0.0",
