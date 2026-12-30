@@ -55,6 +55,12 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
 
     private static readonly Guid Tope = Guid.Parse("b7d0c1e4-5a3f-4c58-9e0b-2f6d8a417c33");
 
+    private const string App = "la app";
+
+    // Cada trozo se ve sin el anterior. Sin decírselo, el reproductor de Android solo cambia de calidad si le sobra vídeo
+    // guardado, y en una conexión mala se queda parado en la alta
+    private const string Sueltos = "#EXT-X-INDEPENDENT-SEGMENTS";
+
     private static readonly int[] Escalones = [10_000_000, 6_000_000, 4_000_000, 2_500_000, 1_500_000, 700_000];
 
     // Con estos motivos la imagen no se convierte, solo cambia el envase o el sonido
@@ -212,7 +218,7 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         var video = (fuente["MediaStreams"] as JsonArray)?.FirstOrDefault(s => (string?)s?["Type"] == "Video") as JsonObject;
         var calidades = Calidades(pedido, false, video, fuente);
         var primera = Array.FindIndex(calidades, c => c + Audio <= limite);
-        Apuntar(sesion, datos.GetValueOrDefault("DeviceId").ToString(), calidades, null, false, "la app", primera < 0 ? calidades.Length - 1 : primera);
+        Apuntar(sesion, datos.GetValueOrDefault("DeviceId").ToString(), calidades, null, false, App, primera < 0 ? calidades.Length - 1 : primera);
         if (caida && _emisiones.TryGetValue(sesion, out var emision))
         {
             // El reproductor aún recuerda la velocidad de antes y empezaría demasiado alto
@@ -337,6 +343,11 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         var ficha = string.Join(',', Atributos(lineas[i]["#EXT-X-STREAM-INF:".Length..])
             .Where(a => !a.StartsWith("BANDWIDTH=", StringComparison.Ordinal) && !a.StartsWith("AVERAGE-BANDWIDTH=", StringComparison.Ordinal)));
         var salida = new StringBuilder().AppendJoin('\n', lineas[..i]).Append('\n');
+        if (emision.Quien == App && !lista.Contains(Sueltos, StringComparison.Ordinal))
+        {
+            salida.Append(Sueltos).Append('\n');
+        }
+
         // El reproductor de Android empieza por la primera de la lista
         foreach (var n in Enumerable.Range(0, emision.Calidades.Length).OrderBy(n => n == emision.Primera ? 0 : 1))
         {

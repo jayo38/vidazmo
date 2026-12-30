@@ -9,16 +9,16 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- app/src/main/java/org/jellyfin/mobile/MainActivity.kt  |  5 +++++
- .../org/jellyfin/mobile/app/ApiClientController.kt     |  7 ++++---
- .../java/org/jellyfin/mobile/player/PlayerViewModel.kt | 10 +++++++++-
- .../org/jellyfin/mobile/player/queue/QueueManager.kt   |  5 +++--
- .../mobile/player/source/MediaSourceResolver.kt        |  2 ++
- .../org/jellyfin/mobile/player/ui/PlayerFragment.kt    |  7 +++++--
- .../org/jellyfin/mobile/settings/SettingsFragment.kt   |  3 +++
- .../java/org/jellyfin/mobile/setup/ConnectFragment.kt  |  6 +++---
- .../java/org/jellyfin/mobile/webapp/WebViewFragment.kt |  7 ++++++-
- 9 files changed, 40 insertions(+), 12 deletions(-)
+ .../main/java/org/jellyfin/mobile/MainActivity.kt  |  5 +++++
+ .../org/jellyfin/mobile/app/ApiClientController.kt |  7 ++++---
+ .../org/jellyfin/mobile/player/PlayerViewModel.kt  | 14 ++++++++++++--
+ .../jellyfin/mobile/player/queue/QueueManager.kt   |  5 +++--
+ .../mobile/player/source/MediaSourceResolver.kt    |  2 ++
+ .../jellyfin/mobile/player/ui/PlayerFragment.kt    |  7 +++++--
+ .../jellyfin/mobile/settings/SettingsFragment.kt   |  3 +++
+ .../org/jellyfin/mobile/setup/ConnectFragment.kt   |  6 +++---
+ .../org/jellyfin/mobile/webapp/WebViewFragment.kt  |  7 ++++++-
+ 9 files changed, 43 insertions(+), 13 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 index e655ecb4..1550969e 100644
@@ -82,28 +82,40 @@ index 56f5a3f4..62ed9cb7 100644
              deviceInfo = baseDeviceInfo.copy(id = baseDeviceInfo.id + serverUser.user.userId),
          )
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
-index 0083d486..66b8fe4c 100644
+index 0083d486..051035f4 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
-@@ -27,6 +27,8 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+@@ -27,6 +27,9 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  import androidx.media3.exoplayer.source.MediaSource
  import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
  import androidx.media3.exoplayer.util.EventLogger
 +import io.github.jayo38.vidazmo.Calidad
++import io.github.jayo38.vidazmo.Medidor
 +import io.github.jayo38.vidazmo.NoDisponible
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.Job
-@@ -110,6 +112,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -108,8 +111,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+     val notificationHelper: PlayerNotificationHelper by lazy { PlayerNotificationHelper(this) }
+ 
      // Media source handling
-     private val trackSelector = DefaultTrackSelector(getApplication())
+-    private val trackSelector = DefaultTrackSelector(getApplication())
++    private val trackSelector = DefaultTrackSelector(getApplication(), Medidor.seleccion())
      val trackSelectionHelper = TrackSelectionHelper(this, trackSelector)
 +    val calidad = Calidad(this)
 +    val noDisponible = NoDisponible(this)
      val queueManager = QueueManager(this)
      val mediaSourceOrNull: JellyfinMediaSource?
          get() = queueManager.getCurrentMediaSourceOrNull()
-@@ -283,6 +287,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -276,6 +281,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+         _player.value = ExoPlayer.Builder(getApplication(), renderersFactory, get()).apply {
+             setUsePlatformDiagnostics(false)
+             setTrackSelector(trackSelector)
++            setBandwidthMeter(Medidor.de(getApplication()))
+             setAnalyticsCollector(analyticsCollector)
+             setLoadControl(loadControl)
+             setWakeMode(C.WAKE_MODE_NETWORK)
+@@ -283,6 +289,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
          }.build().apply {
              addListener(this@PlayerViewModel)
              applyDefaultAudioAttributes(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -112,7 +124,7 @@ index 0083d486..66b8fe4c 100644
          }
      }
  
-@@ -511,6 +517,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -511,6 +519,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
  
      suspend fun stopTranscoding(mediaSource: RemoteJellyfinMediaSource) {
          if (mediaSource.playMethod == PlayMethod.TRANSCODE) {
@@ -120,7 +132,7 @@ index 0083d486..66b8fe4c 100644
              withContext(Dispatchers.IO) {
                  hlsSegmentApi.stopEncodingProcess(
                      deviceId = apiClient.deviceInfo.id,
-@@ -665,6 +672,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -665,6 +674,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      }
  
      suspend fun changeBitrate(bitrate: Int?): Boolean {
@@ -128,7 +140,7 @@ index 0083d486..66b8fe4c 100644
          return queueManager.changeBitrate(bitrate)
      }
  
-@@ -789,7 +797,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -789,7 +799,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
              fallbackRetryJob = viewModelScope.launch {
                  val retried = queueManager.restartPlaybackWithFallback(startPosition)
                  if (!retried) {

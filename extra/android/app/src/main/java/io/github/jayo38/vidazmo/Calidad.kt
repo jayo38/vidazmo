@@ -17,7 +17,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.source.MediaSource
-import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +37,7 @@ import org.koin.core.component.inject
 import timber.log.Timber
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 
 /**
  * Calidad automática. Cuando el servidor convierte el vídeo, se le ofrecen al reproductor varias calidades y
@@ -51,6 +51,13 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
     private var enCasa = false
     private var elegidaAMano = false
     private var sesiones: List<String> = emptyList()
+    private var bitrates: List<Int> = emptyList()
+    private var enUso: String? = null
+    private var pidiendo: String? = null
+    private val abiertas = mutableSetOf<String>()
+
+    /** El vídeo que se ha quedado parado: ya no se copia la imagen original, se convierte. */
+    private var parado: UUID? = null
 
     private val activa: Boolean
         get() = Ajustes.calidadAutomatica && !elegidaAMano &&
@@ -107,6 +114,7 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
     /** Lista con varias calidades del mismo vídeo, o null para dejarlo como lo hace la app. */
     fun fuente(source: JellyfinMediaSource, url: String, item: MediaItem): MediaSource? {
         sesiones = emptyList()
+        enUso = null
         if (!activa || source.playMethod != PlayMethod.TRANSCODE) return null
         val uri = url.toUri()
         val pedido = uri.dato("VideoBitrate")?.toIntOrNull()
@@ -115,24 +123,36 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
         if (uri.dato("SubtitleMethod").equals("Hls", ignoreCase = true)) return null
 
         val video = source.selectedVideoStream ?: return null
-        val tope = maxOf(pedido, minOf(video.bitRate ?: pedido, MAXIMO_CONVERTIDO))
+        // No más que el original (el doble si es de otro formato, que ocupa menos): por la conexión se pide muchísimo
+        val original = video.bitRate ?: pedido
+        val tope = maxOf(pedido, minOf(original, MAXIMO_CONVERTIDO))
+            .coerceAtMost(maxOf(if (video.codec == "h264") original else original * 2, MINIMO))
+        // Si se copia la imagen original, los trozos se cortan en otros sitios y el reproductor puede no lograr bajar de ahí.
+        // Solo se copia si cabe en la conexión
+        val copiar = pedido >= (video.bitRate ?: Int.MAX_VALUE) && parado != source.itemId
         val calidades = listOf(tope) + ESCALONES.filter { it <= tope * SEPARACION }
         if (calidades.size < 2) return null
 
         // Cada calidad necesita su propia sesión: el servidor nombra los trozos de vídeo según ella
         val nombres = calidades.indices.map { i -> if (i == 0) sesion else "${sesion}v$i" }
         // El reproductor empieza por la primera de la lista: que sea una que quepa en la conexión
-        val conexion = DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate * MARGEN
+        // y en lo que se ha pedido, que es lo que ha medido la web o lo que ha decidido bajar()
+        val conexion = minOf(Medidor.de(context).bitrateEstimate * MARGEN, pedido.toDouble() + AUDIO)
         val primera = calidades.indexOfFirst { it + AUDIO <= conexion }.takeIf { it >= 0 } ?: calidades.lastIndex
         val lista = buildString {
             appendLine("#EXTM3U")
+            // Cada trozo se ve sin el anterior. Sin decirlo, el reproductor solo cambia si le sobra vídeo guardado: en una
+            // conexión mala, justo cuando hay que bajar, se quedaba para siempre en la calidad alta
+            appendLine("#EXT-X-INDEPENDENT-SEGMENTS")
             for (i in listOf(primera) + (calidades.indices - primera)) {
                 val bitrate = calidades[i]
                 appendLine("#EXT-X-STREAM-INF:BANDWIDTH=${bitrate + AUDIO},AVERAGE-BANDWIDTH=${bitrate + AUDIO}")
-                appendLine(uri.con(bitrate, nombres[i]))
+                appendLine(uri.con(bitrate, nombres[i], copiar))
             }
         }
         sesiones = nombres
+        bitrates = calidades
+        Medidor.de(context).empezar(((calidades[primera] + AUDIO) / MARGEN).toLong() + 1)
         Timber.i("Vidazmo: %d calidades, hasta %d b/s", calidades.size, tope)
         val datos = Base64.encodeToString(lista.toByteArray(), Base64.NO_WRAP)
         val nuevo = item.buildUpon()
@@ -145,23 +165,41 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
     private fun android.net.Uri.dato(nombre: String): String? =
         queryParameterNames.find { it.equals(nombre, ignoreCase = true) }?.let(::getQueryParameter)
 
-    private fun android.net.Uri.con(bitrate: Int, sesion: String): String {
+    private fun android.net.Uri.con(bitrate: Int, sesion: String, copiar: Boolean): String {
         val nueva = buildUpon().clearQuery().path(path!!.removeSuffix("master.m3u8") + "main.m3u8")
         for (nombre in queryParameterNames) {
             val valor = when (nombre.lowercase()) {
                 "videobitrate" -> bitrate.toString()
                 "playsessionid" -> sesion
+                "allowvideostreamcopy" -> if (copiar) getQueryParameter(nombre) else continue
                 else -> getQueryParameter(nombre)
             }
             nueva.appendQueryParameter(nombre, valor)
         }
+        if (!copiar) nueva.appendQueryParameter("AllowVideoStreamCopy", "false")
+        // Entre 2 y 3 Mb/s Jellyfin no reduce la imagen, y a 4 sí: se vería peor cuanto más alto
+        if (bitrate in MINIMO..HASTA_720P && dato("MaxWidth") == null) nueva.appendQueryParameter("MaxWidth", ANCHO_720P)
         return nueva.build().toString()
     }
 
-    /** Para en el servidor las conversiones que no se usan. */
-    fun parar(menos: String? = null) {
-        val sobrantes = sesiones.filter { it != menos }
-        if (sesiones.isEmpty()) return
+    /** Para en el servidor todas las conversiones de este vídeo. */
+    fun parar() {
+        abiertas.clear()
+        parar(sesiones)
+    }
+
+    /** Ha cambiado de calidad: para las que ya no usa. Con un respiro, por si acaba de pedir otra o vuelve a la anterior. */
+    private fun pararViejas() {
+        viewModel.viewModelScope.launch {
+            delay(RESPIRO_MS)
+            val viejas = abiertas.filter { it != enUso && it != pidiendo }
+            abiertas -= viejas.toSet()
+            parar(viejas)
+        }
+    }
+
+    private fun parar(sobrantes: List<String>) {
+        if (sobrantes.isEmpty()) return
         val dispositivo = apiClient.deviceInfo.id
         CoroutineScope(Dispatchers.IO).launch {
             for (sesion in sobrantes) {
@@ -208,41 +246,55 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
         )
         player.addAnalyticsListener(
             object : AnalyticsListener {
-                private var enUso: String? = null
+                override fun onLoadStarted(t: AnalyticsListener.EventTime, carga: LoadEventInfo, datos: MediaLoadData, intento: Int) {
+                    if (datos.dataType != C.DATA_TYPE_MEDIA || sesiones.isEmpty()) return
+                    val sesion = carga.uri.dato("PlaySessionId")?.takeIf { it in sesiones } ?: return
+                    pidiendo = sesion
+                    abiertas += sesion
+                }
 
                 override fun onLoadCompleted(t: AnalyticsListener.EventTime, carga: LoadEventInfo, datos: MediaLoadData) {
                     if (datos.dataType != C.DATA_TYPE_MEDIA || sesiones.isEmpty()) return
                     val sesion = carga.uri.dato("PlaySessionId")?.takeIf { it in sesiones } ?: return
                     if (sesion == enUso) return
-                    if (enUso != null) parar(menos = sesion)
                     enUso = sesion
+                    pararViejas()
                     Timber.i("Vidazmo: calidad %d de %d", sesiones.indexOf(sesion) + 1, sesiones.size)
                 }
             },
         )
     }
 
-    /** El original no llega a tiempo: pedir una versión que quepa en la conexión. */
+    /** No llega a tiempo, ni el original ni la calidad en la que está: pedir una que quepa en la conexión. */
     private suspend fun bajar(player: ExoPlayer) {
         val source = viewModel.mediaSourceOrNull as? RemoteJellyfinMediaSource ?: return
-        if (!activa || source.playMethod == PlayMethod.TRANSCODE || viewModel.playerOrNull !== player) return
-        val original = source.sourceInfo.bitrate ?: return
-        val conexion = DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate
-        val nuevo = minOf(conexion * MARGEN, original * MARGEN).toInt().coerceAtLeast(MINIMO)
+        if (!activa || viewModel.playerOrNull !== player) return
+        val convertido = source.playMethod == PlayMethod.TRANSCODE
+        // Convertido, el reproductor baja solo; esto es por si se queda esperando un trozo demasiado grande
+        val actual = (if (convertido) bitrates.getOrNull(sesiones.indexOf(enUso)) else source.sourceInfo.bitrate) ?: return
+        if (actual <= MINIMO) return
+        // Con el original lo medido es de hace rato: manda lo que está llegando ahora
+        val medidor = Medidor.de(context)
+        val conexion = minOf(medidor.bitrateEstimate, medidor.ahora())
+        val nuevo = minOf(conexion * MARGEN, actual * MARGEN).toInt().coerceAtLeast(MINIMO)
+        parado = source.itemId
         Timber.i("Vidazmo: se para, se baja a %d b/s", nuevo)
         if (!viewModel.queueManager.changeBitrate(nuevo)) player.play()
     }
 
     companion object {
-        private const val MARGEN = 0.7
+        const val MARGEN = 0.7
         private const val SEPARACION = 0.75
         private const val AUDIO = 200_000
         private const val MINIMO = 700_000
+        private const val HASTA_720P = 3_000_000
+        private const val ANCHO_720P = "1280"
         private const val MAXIMO_CONVERTIDO = 20_000_000
         private const val MAXIMO_EN_CASA = 140_000_000
         private val ESCALONES = listOf(10_000_000, 6_000_000, 4_000_000, 2_500_000, 1_500_000, 700_000)
         private const val VENTANA_MS = 120_000L
-        private const val PARADA_LARGA_MS = 8_000L
+        private const val PARADA_LARGA_MS = 5_000L
+        private const val RESPIRO_MS = 1_500L
         private const val ESPERA_MS = 5_000
         private const val PRUEBA_CORTA = 500_000
         private const val PRUEBA_LARGA = 3_000_000
