@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.17.3.0",
+        "changelog": "Calidad automática en la app de Jellyfin para Android: con mala conexión baja antes y no se queda cargando. El buscador de Ajustes encuentra «datos móviles» y «wifi».",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.17.3.0.zip",
+        "checksum": "c755c2ed9e949f8a1bf060dcf46afdcc",
+        "timestamp": "2026-12-30T15:42:37Z"
+      },
+      {
         "version": "1.17.2.0",
         "changelog": "El menú lateral, el menú de usuario y los ajustes de Jellyfin ya no salen nunca, ni al cargar ni si algo falla. «Mando y teclado», «Conectar otro aparato» y «Mi cuenta», con el mismo diseño.",
         "targetAbi": "12.4.0.0",
