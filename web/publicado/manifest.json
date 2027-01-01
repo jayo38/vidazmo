@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.19.0.0",
+        "changelog": "«Se va pronto»: avisa 14 días antes de las películas que se van a borrar, con etiqueta, fecha y fila en el inicio (apagado de fábrica). El panel lateral se abre deslizando desde cualquier sitio.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.19.0.0.zip",
+        "checksum": "946032bde11b7b93aed784919ddabf14",
+        "timestamp": "2027-01-01T14:59:49Z"
+      },
+      {
         "version": "1.18.0.0",
         "changelog": "Mover películas y series a otra carpeta con Radarr y Sonarr (solo administradores, apagado de fábrica). Seleccionar varias desde los 3 puntos de la biblioteca. Solicitudes rediseñada, «atrás» cierra siempre la ventana abierta y los textos grandes ya no se cortan.",
         "targetAbi": "12.4.0.0",
