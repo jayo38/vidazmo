@@ -1,204 +1,98 @@
 package io.github.jayo38.vidazmo.tv
 
-import android.app.Activity
-import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
-import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.leanback.widget.VerticalGridView
-import androidx.recyclerview.widget.RecyclerView
-import coil3.load
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Cuadrícula completa de una biblioteca (Películas, Series, Anime…) con ordenación. */
-class BibliotecaActivity : Activity() {
-    private val tareas = MainScope()
+/** Una biblioteca entera (Películas, Series, Anime…), con orden. */
+class BibliotecaActivity : Pantalla() {
     private val id by lazy { intent.getStringExtra("id").orEmpty() }
-    private val nombre by lazy { intent.getStringExtra("nombre").orEmpty() }
-    private val ligero by lazy { Equipo.ligero(this) }
 
     private var orden = "reciente"
     private var total = 0
-    private var cargando = false
     private var trabajo: Job? = null
-    private val items = mutableListOf<Tarjeta>()
+    private var cosas: List<Tarjeta> = emptyList()
 
     private lateinit var grid: VerticalGridView
-    private lateinit var barraOrden: LinearLayout
     private lateinit var aviso: TextView
-    private val adaptador = Adaptador()
+    private val tarjetas by lazy { Tarjetas(this, "cartel", ::abrirFicha) }
 
-    private val ordenes = listOf(
-        "reciente" to "Recientes",
-        "titulo" to "A–Z",
-        "nota" to "Mejor nota",
-        "anio" to "Año",
-    )
+    private val ordenes = listOf("reciente" to "Recientes", "titulo" to "A–Z", "nota" to "Mejor nota", "anio" to "Año")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val raiz = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
-            setPadding(dp(36), dp(22), dp(36), dp(16))
-        }
-
-        val cab = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        cab.addView(ImageView(this).apply {
-            setImageResource(R.drawable.icono)
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) }
-        })
-        cab.addView(TextView(this).apply {
-            text = nombre
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            paint.isFakeBoldText = true
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        barraOrden = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        cab.addView(barraOrden)
-        raiz.addView(cab)
-
+        val (raiz, arriba) = cabecera(intent.getStringExtra("nombre").orEmpty())
+        val botones = ordenes.map { (clave, nombre) -> boton(nombre) { if (orden != clave) ordenar(clave) } }
+        botones.forEach(arriba::addView)
         aviso = TextView(this).apply {
-            textSize = 15f
-            setTextColor(Color.parseColor("#B4BAC4"))
-            setPadding(0, dp(24), 0, 0)
-            visibility = View.GONE
+            textSize = 16f
+            setTextColor(getColor(R.color.suave))
+            setPadding(dp(40), dp(24), dp(40), 0)
         }
         raiz.addView(aviso)
-
         grid = VerticalGridView(this).apply {
-            setNumColumns(5)
-            setHorizontalSpacing(dp(16))
+            setNumColumns(COLUMNAS)
+            // Seis carteles de lado a lado, con los mismos márgenes que el resto
+            setHorizontalSpacing((dp(960 - 80) - COLUMNAS * dp(Tarjetas.ANCHO_CARTEL)) / (COLUMNAS - 1))
             setVerticalSpacing(dp(18))
             itemAnimator = null
             clipToPadding = false
-            setPadding(0, dp(18), 0, dp(32))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            adapter = adaptador
+            clipChildren = false
+            setPadding(dp(40), dp(18), dp(40), dp(28))
+            adapter = tarjetas
         }
-        raiz.addView(grid)
+        raiz.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(raiz)
+        tarjetas.alFinal = { if (cosas.size < total && trabajo?.isActive != true) cargar() }
+        pintarOrden = { ordenes.forEachIndexed { i, (clave, _) -> botones[i].isSelected = clave == orden } }
+        ordenar(orden)
+    }
 
+    private var pintarOrden: () -> Unit = {}
+
+    private fun ordenar(clave: String) {
+        orden = clave
         pintarOrden()
-        cargar(reiniciar = true)
+        trabajo?.cancel()
+        cosas = emptyList()
+        tarjetas.submitList(null)
+        aviso.setText(R.string.cargando)
+        aviso.visibility = View.VISIBLE
+        cargar()
     }
 
-    override fun onDestroy() {
-        tareas.cancel()
-        super.onDestroy()
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun pintarOrden() {
-        barraOrden.removeAllViews()
-        for ((clave, etiqueta) in ordenes) {
-            val activo = clave == orden
-            barraOrden.addView(TextView(this).apply {
-                text = etiqueta
-                textSize = 13f
-                setTextColor(if (activo) Color.BLACK else Color.WHITE)
-                background = if (activo) Tema.botonBlanco(this@BibliotecaActivity) else Tema.botonOscuro(this@BibliotecaActivity)
-                isFocusable = true
-                isClickable = true
-                setPadding(dp(14), dp(7), dp(14), dp(7))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = dp(8)
-                }
-                setOnClickListener {
-                    if (orden != clave) {
-                        orden = clave
-                        pintarOrden()
-                        cargar(reiniciar = true)
-                    }
-                }
-            })
-        }
-    }
-
-    private fun cargar(reiniciar: Boolean) {
-        if (cargando && !reiniciar) return
-        if (reiniciar) {
-            trabajo?.cancel()
-            items.clear()
-            adaptador.notifyDataSetChanged()
-            aviso.setText(R.string.cargando)
-            aviso.visibility = View.VISIBLE
-        }
-        cargando = true
-        val inicio = items.size
+    private fun cargar() {
         trabajo = tareas.launch {
             try {
-                val r = Servidor.objeto("GET", "Vidazmo/Tv/Biblioteca/$id?orden=$orden&inicio=$inicio&limite=60")
-                total = r.optInt("total", 0)
-                val arr = r.optJSONArray("cosas")
-                val nuevos = if (arr != null) (0 until arr.length()).map { Tarjeta(arr.getJSONObject(it)) } else emptyList()
-                val antes = items.size
-                items.addAll(nuevos)
-                adaptador.notifyItemRangeInserted(antes, nuevos.size)
-                aviso.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-                if (items.isEmpty()) aviso.text = "No hay títulos en esta biblioteca"
-                if (reiniciar && items.isNotEmpty()) grid.requestFocus()
-            } catch (_: Exception) {
-                if (items.isEmpty()) {
-                    aviso.setText(R.string.sin_conexion)
-                    aviso.visibility = View.VISIBLE
+                val primera = cosas.isEmpty()
+                val r = Servidor.objeto("GET", "Vidazmo/Tv/Biblioteca/$id?orden=$orden&inicio=${cosas.size}&limite=60")
+                val nuevas = r.optJSONArray("cosas").objetos().map(::Tarjeta)
+                cosas = (cosas + nuevas).distinctBy { it.id }
+                // Si no llega nada, se acabó, diga lo que diga el total
+                total = if (nuevas.isEmpty()) 0 else r.optInt("total", 0)
+                aviso.visibility = if (cosas.isEmpty()) View.VISIBLE else View.GONE
+                aviso.text = getString(R.string.biblioteca_vacia)
+                tarjetas.submitList(cosas) {
+                    if (primera && cosas.isNotEmpty()) {
+                        grid.scrollToPosition(0)
+                        grid.requestFocus()
+                    }
                 }
-            } finally {
-                cargando = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (cosas.isEmpty()) aviso.setText(R.string.sin_conexion_ficha)
             }
         }
     }
 
-    private inner class Adaptador : RecyclerView.Adapter<Holder>() {
-        override fun getItemCount() = items.size
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            Holder(LayoutInflater.from(parent.context).inflate(R.layout.tarjeta, parent, false))
-
-        override fun onBindViewHolder(h: Holder, position: Int) {
-            h.poner(items[position])
-            if (position >= items.size - 10 && items.size < total && !cargando) {
-                cargar(reiniciar = false)
-            }
-        }
-    }
-
-    private inner class Holder(v: View) : RecyclerView.ViewHolder(v) {
-        private val marco = v.findViewById<View>(R.id.marco)
-        private val imagen = v.findViewById<ImageView>(R.id.imagen)
-        private val nota = v.findViewById<TextView>(R.id.nota)
-        private val titulo = v.findViewById<TextView>(R.id.titulo)
-        private val detalle = v.findViewById<TextView>(R.id.detalle)
-
-        fun poner(t: Tarjeta) {
-            itemView.layoutParams = RecyclerView.LayoutParams(dp(152), ViewGroup.LayoutParams.WRAP_CONTENT)
-            marco.layoutParams = marco.layoutParams.apply { height = dp(224) }
-            marco.foreground = Tema.marcoFoco(this@BibliotecaActivity)
-            itemView.findViewById<View>(R.id.progreso).visibility = View.GONE
-            if (t.imagen.isNotEmpty()) imagen.load(Servidor.imagenUrl(t.imagen, if (ligero) 200 else 260)) else imagen.setImageDrawable(null)
-            nota.visibility = if (t.nota > 0) View.VISIBLE else View.GONE
-            if (t.nota > 0) nota.text = "★ ${t.nota}"
-            titulo.text = t.titulo
-            detalle.text = t.detalle
-            itemView.setOnClickListener {
-                startActivity(Intent(this@BibliotecaActivity, FichaActivity::class.java).putExtra("id", t.id).putExtra("titulo", t.titulo))
-            }
-        }
+    private companion object {
+        const val COLUMNAS = 6
     }
 }

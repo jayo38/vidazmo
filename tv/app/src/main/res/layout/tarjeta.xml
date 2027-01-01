@@ -11,8 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="100dp"
         android:background="@drawable/redondo"
-        android:duplicateParentState="true"
-        android:foreground="@drawable/marco">
+        android:duplicateParentState="true">
 
         <ImageView
             android:id="@+id/imagen"
@@ -21,33 +20,15 @@
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
 
-        <!-- Badge superior izquierdo (ej. «A continuación») -->
         <TextView
             android:id="@+id/etiqueta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|start"
-            android:layout_margin="6dp"
-            android:paddingStart="6dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="2dp"
-            android:textColor="#000000"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <!-- Nota arriba a la derecha (carteles) -->
-        <TextView
-            android:id="@+id/nota"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:background="#BF000000"
-            android:paddingStart="6dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="2dp"
+            android:layout_margin="7dp"
+            android:background="@drawable/etiqueta"
+            android:paddingHorizontal="7dp"
+            android:paddingVertical="2dp"
             android:textColor="@color/texto"
             android:textSize="11sp"
             android:textStyle="bold"
@@ -59,26 +40,23 @@
             android:layout_width="match_parent"
             android:layout_height="4dp"
             android:layout_gravity="bottom"
-            android:layout_margin="6dp"
-            android:max="1000"
-            android:progressDrawable="@drawable/barra" />
+            android:max="1000" />
     </FrameLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="7dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- Puesto Top 10 (en color de apoyo, como filas.css) -->
         <TextView
             android:id="@+id/puesto"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:textColor="@color/azul"
-            android:textSize="26sp"
+            android:layout_marginEnd="7dp"
+            android:includeFontPadding="false"
+            android:textSize="30sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
@@ -95,7 +73,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/texto"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -105,7 +83,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/suave"
-                android:textSize="11.5sp" />
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -1,8 +1,12 @@
+<!-- Lo que tiene el foco, en blanco. Lo elegido (pestañas), gris claro. Lo demás, gris como en la web -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><solid android:color="@color/azul" /><corners android:radius="6dp" /></shape>
+        <shape><solid android:color="#FFFFFF" /><corners android:radius="6dp" /></shape>
+    </item>
+    <item android:state_selected="true">
+        <shape><solid android:color="#B3808491" /><corners android:radius="6dp" /></shape>
     </item>
     <item>
-        <shape><solid android:color="#2A2E35" /><corners android:radius="6dp" /></shape>
+        <shape><solid android:color="#4D808491" /><corners android:radius="6dp" /></shape>
     </item>
 </selector>

@@ -9,13 +9,45 @@
     <style name="Boton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">40dp</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/boton</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
-        <item name="android:textColor">@color/texto</item>
+        <item name="android:textColor">@color/boton_texto</item>
+        <item name="android:drawableTint">@color/boton_texto</item>
+        <item name="android:drawablePadding">8dp</item>
         <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
+    <!-- Botones redondos del reproductor -->
+    <style name="Mando">
+        <item name="android:layout_width">46dp</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:layout_marginHorizontal">8dp</item>
+        <item name="android:background">@drawable/boton_redondo</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:tint">@color/boton_texto</item>
+    </style>
+
+    <!-- Panel que entra por la derecha -->
+    <style name="Panel" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/panel</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/PanelEntra</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+
+    <style name="PanelEntra">
+        <item name="android:windowEnterAnimation">@anim/panel_entra</item>
+        <item name="android:windowExitAnimation">@anim/panel_sale</item>
     </style>
 </resources>

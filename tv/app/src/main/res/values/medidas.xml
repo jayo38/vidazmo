@@ -1,5 +1,0 @@
-<resources>
-    <!-- Cartel (116 o 168) + título y detalle + márgenes. En sp para que la letra grande quepa -->
-    <dimen name="fila_ancha">186sp</dimen>
-    <dimen name="fila_cartel">238sp</dimen>
-</resources>

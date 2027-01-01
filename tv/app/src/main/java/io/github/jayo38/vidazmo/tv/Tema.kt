@@ -60,6 +60,16 @@ object Tema {
         get() = prefs.getString("saltar_intro", "boton") ?: "boton"
         set(v) = prefs.edit { putString("saltar_intro", v) }
 
+    /** Hueco en los bordes, en % de la pantalla, para las teles que los recortan. */
+    var margen: Int
+        get() = prefs.getInt("margen", 0)
+        set(v) = prefs.edit { putInt("margen", v) }
+
+    /** Calidad, red y paradas, en el reproductor. */
+    var datosTecnicos: Boolean
+        get() = prefs.getBoolean("datos_tecnicos", false)
+        set(v) = prefs.edit { putBoolean("datos_tecnicos", v) }
+
     fun tamanoSubsSp(): Float = when (tamanoSubs) {
         "normal" -> 20f
         "enorme" -> 30f
@@ -72,65 +82,11 @@ object Tema {
     fun marcoFoco(context: Context, radioDp: Int = 6): Drawable {
         val focused = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
-            setStroke(dp(context, 3), acento)
+            setStroke(dp(context, 4), acento)
             cornerRadius = dp(context, radioDp).toFloat()
         }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), focused)
-        }
-    }
-
-    /** Botón principal estilo Vidazmo web: blanco con texto negro, y resalte del tono de apoyo al enfocar. */
-    fun botonBlanco(context: Context, radioDp: Int = 6): Drawable {
-        val r = dp(context, radioDp).toFloat()
-        val focused = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(context, 3), acento)
-            cornerRadius = r
-        }
-        val normal = GradientDrawable().apply {
-            setColor(Color.parseColor("#E6FFFFFF"))
-            cornerRadius = r
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), normal)
-        }
-    }
-
-    /** Botón secundario oscuro: gris carbón en reposo, borde y tinte del tono de apoyo al enfocar. */
-    fun botonOscuro(context: Context, radioDp: Int = 6): Drawable {
-        val r = dp(context, radioDp).toFloat()
-        val focused = GradientDrawable().apply {
-            setColor(Color.parseColor("#2A2D36"))
-            setStroke(dp(context, 2), acento)
-            cornerRadius = r
-        }
-        val normal = GradientDrawable().apply {
-            setColor(Color.parseColor("#B8252830"))
-            cornerRadius = r
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), normal)
-        }
-    }
-
-    /** Entrada del rail lateral o de listas de ajustes. */
-    fun itemLista(context: Context, activo: Boolean = false): Drawable {
-        val r = dp(context, 8).toFloat()
-        val focused = GradientDrawable().apply {
-            setColor(Color.parseColor("#26FFFFFF"))
-            setStroke(dp(context, 2), acento)
-            cornerRadius = r
-        }
-        val normal = GradientDrawable().apply {
-            setColor(if (activo) Color.parseColor("#18FFFFFF") else Color.TRANSPARENT)
-            cornerRadius = r
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), normal)
         }
     }
 
@@ -162,11 +118,5 @@ object Tema {
             setId(1, android.R.id.secondaryProgress)
             setId(2, android.R.id.progress)
         }
-    }
-
-    /** Pastilla sólida del tono de apoyo (badges, indicadores activos). */
-    fun pastillaAcento(context: Context, radioDp: Int = 4): Drawable = GradientDrawable().apply {
-        setColor(acento)
-        cornerRadius = dp(context, radioDp).toFloat()
     }
 }

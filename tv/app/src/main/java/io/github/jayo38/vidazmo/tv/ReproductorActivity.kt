@@ -1,19 +1,19 @@
 package io.github.jayo38.vidazmo.tv
 
-import android.app.Activity
-import android.app.AlertDialog
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.format.DateFormat
 import android.util.Log
 import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ProgressBar
+import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -53,19 +53,19 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.util.Date
 import java.util.Locale
 
 /**
  * Ve un vídeo. La calidad la prepara el servidor (Movil.cs y Tele.cs): da el original solo si la red va sobrada o, si no, una
- * lista con varias calidades. Añade selector de audio (con VO), subtítulos y saltar intro.
+ * lista con varias calidades. Mandos en pantalla, audio, subtítulos, saltar intro y capítulo siguiente.
  */
 @OptIn(UnstableApi::class)
-class ReproductorActivity : Activity() {
+class ReproductorActivity : Pantalla() {
     private data class PistaAudio(val indice: Int, val idioma: String, val titulo: String, val esVo: Boolean)
     private data class PistaSub(val indice: Int, val idioma: String, val titulo: String, val forzado: Boolean, val codec: String, val url: String)
     private data class SegmentoIntro(val inicioMs: Long, val finMs: Long)
 
-    private val tareas = MainScope()
     private val id by lazy { intent.getStringExtra("id").orEmpty() }
     private lateinit var player: ExoPlayer
     private lateinit var medidor: DefaultBandwidthMeter
@@ -97,6 +97,7 @@ class ReproductorActivity : Activity() {
     private var intros: List<SegmentoIntro> = emptyList()
     private var introActiva: SegmentoIntro? = null
     private var introSaltadaAuto = false
+    private var siguiente: JSONObject? = null
 
     /** Hasta dónde había vídeo guardado en los últimos segundos. */
     private val llegado = ArrayDeque<Long>()
@@ -119,23 +120,12 @@ class ReproductorActivity : Activity() {
             pistaElegidaManual = true
         }
 
-        // Estilos dinámicos según tono de apoyo y tamaño de subtítulos
-        findViewById<ProgressBar>(R.id.barra).progressDrawable = Tema.barraProgreso(this)
-        texto(R.id.subtitulo).textSize = Tema.tamanoSubsSp()
-        val btnIntro = texto(R.id.btn_saltar_intro)
-        btnIntro.background = Tema.botonBlanco(this)
-        btnIntro.setOnClickListener { saltarIntroAhora() }
-        val btnAudio = texto(R.id.btn_audio)
-        val btnSubs = texto(R.id.btn_subs)
-        btnAudio.background = Tema.botonOscuro(this)
-        btnSubs.background = Tema.botonOscuro(this)
-        btnAudio.setOnClickListener { abrirSelectorAudio() }
-        btnSubs.setOnClickListener { abrirSelectorSubs() }
+        prepararMandos()
 
         // En un aparato justo, la memoria es para el vídeo
         if (Equipo.ligero(this)) SingletonImageLoader.get(this).memoryCache?.clear()
-        mostrar(false)
         cargarSegmentosIntro()
+        buscarSiguiente()
         abrir()
         tareas.launch {
             var n = 0
@@ -145,7 +135,7 @@ class ReproductorActivity : Activity() {
                 pintar()
                 comprobarIntro()
                 prever()
-                if (++n % AVISO_S == 0) avisar("Sessions/Playing/Progress")
+                if (++n % AVISO_S == 0) contar("Sessions/Playing/Progress")
             }
         }
     }
@@ -183,7 +173,7 @@ class ReproductorActivity : Activity() {
                 val lista = mutableListOf<SegmentoIntro>()
                 for (i in 0 until arr.length()) {
                     val s = arr.getJSONObject(i)
-                    if (s.optString("Type").equals("Intro", ignoreCase = true)) {
+                    if (s.texto("Type").equals("Intro", ignoreCase = true)) {
                         val ini = s.optLong("StartTicks", 0L) / 10_000
                         val fin = s.optLong("EndTicks", 0L) / 10_000
                         if (fin > ini + 2_000) lista += SegmentoIntro(ini, fin)
@@ -208,11 +198,12 @@ class ReproductorActivity : Activity() {
         if (Tema.saltarIntro == "auto" && !introSaltadaAuto) {
             introSaltadaAuto = true
             saltarIntroAhora()
-            Toast.makeText(this, "Intro saltada", Toast.LENGTH_SHORT).show()
+            avisar("Intro saltada")
             return
         }
         if (btn.visibility != View.VISIBLE) {
             btn.visibility = View.VISIBLE
+            if (!mandosVisibles) btn.requestFocus()
         }
     }
 
@@ -222,6 +213,7 @@ class ReproductorActivity : Activity() {
         saltando = true
         player.seekTo(seg.finMs)
         introActiva = null
+        if (mandosVisibles) btnPlay.requestFocus()
         texto(R.id.btn_saltar_intro).visibility = View.GONE
     }
 
@@ -233,18 +225,18 @@ class ReproductorActivity : Activity() {
         val subs = mutableListOf<PistaSub>()
         for (i in 0 until streams.length()) {
             val s = streams.getJSONObject(i)
-            when (s.optString("Type")) {
+            when (s.texto("Type")) {
                 "Audio" -> {
-                    val lang = s.optString("Language")
-                    val title = s.optString("DisplayTitle").ifEmpty { s.optString("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Audio ${auds.size + 1}" } } }
+                    val lang = s.texto("Language")
+                    val title = s.texto("DisplayTitle").ifEmpty { s.texto("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Audio ${auds.size + 1}" } } }
                     val esVo = auds.isEmpty() && !lang.startsWith("es", true) && !lang.startsWith("spa", true)
                     auds += PistaAudio(s.getInt("Index"), lang, title, esVo)
                 }
                 "Subtitle" -> {
-                    val lang = s.optString("Language")
-                    val title = s.optString("DisplayTitle").ifEmpty { s.optString("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Subtítulo ${subs.size + 1}" } } }
-                    val url = s.optString("DeliveryUrl")
-                    subs += PistaSub(s.getInt("Index"), lang, title, s.optBoolean("IsForced"), s.optString("Codec"), url)
+                    val lang = s.texto("Language")
+                    val title = s.texto("DisplayTitle").ifEmpty { s.texto("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Subtítulo ${subs.size + 1}" } } }
+                    val url = s.texto("DeliveryUrl")
+                    subs += PistaSub(s.getInt("Index"), lang, title, s.optBoolean("IsForced"), s.texto("Codec"), url)
                 }
             }
         }
@@ -264,48 +256,19 @@ class ReproductorActivity : Activity() {
                     ?: subs.firstOrNull { it.idioma.startsWith("es", true) || it.idioma.startsWith("spa", true) }?.indice ?: -1
             }
         }
-        actualizarEtiquetasPistas()
     }
 
-    private fun actualizarEtiquetasPistas() {
-        val a = pistasAudio.firstOrNull { it.indice == audioIndex }
-        texto(R.id.btn_audio).text = if (a != null) {
-            "Audio: ${a.idioma.uppercase(Locale.ROOT).ifEmpty { a.titulo.take(8) }}${if (a.esVo) " VO" else ""}"
-        } else {
-            getString(R.string.audio)
+    private fun elegirAudio() = Panel.elegir(
+        this, getString(R.string.audio), pistasAudio.map { it.titulo + if (it.esVo) " (VO)" else "" }.ifEmpty { listOf("No hay más") },
+        pistasAudio.indexOfFirst { it.indice == audioIndex }, { mostrar() },
+    ) { i ->
+        val elegida = pistasAudio.getOrNull(i)
+        if (elegida != null && elegida.indice != audioIndex) {
+            audioIndex = elegida.indice
+            pistaElegidaManual = true
+            // En el original están todas las pistas: se cambia sin volver a abrir
+            if (!(directo && aplicarAudioDirecto(elegida.idioma))) abrir()
         }
-        val s = pistasSubs.firstOrNull { it.indice == subIndex }
-        texto(R.id.btn_subs).text = if (s != null) {
-            "Subs: ${s.idioma.uppercase(Locale.ROOT).ifEmpty { s.titulo.take(8) }}"
-        } else {
-            "Subs: Off"
-        }
-    }
-
-    private fun abrirSelectorAudio() {
-        if (pistasAudio.isEmpty()) {
-            Toast.makeText(this, "Sin pistas de audio adicionales", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val nombres = pistasAudio.map { p ->
-            val marca = if (p.indice == audioIndex) "✓ " else ""
-            val vo = if (p.esVo) " [VO]" else ""
-            "$marca${p.titulo}$vo"
-        }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Pista de audio")
-            .setItems(nombres) { _, which ->
-                val elegida = pistasAudio[which]
-                if (elegida.indice != audioIndex) {
-                    audioIndex = elegida.indice
-                    pistaElegidaManual = true
-                    actualizarEtiquetasPistas()
-                    // Si estamos en directo y ExoPlayer tiene esa pista por idioma, intentamos cambio instantáneo
-                    val aplicada = directo && aplicarAudioDirecto(elegida.idioma)
-                    if (!aplicada) abrir()
-                }
-            }
-            .show()
     }
 
     private fun aplicarAudioDirecto(idioma: String): Boolean {
@@ -323,28 +286,53 @@ class ReproductorActivity : Activity() {
         return true
     }
 
-    private fun abrirSelectorSubs() {
-        val opciones = mutableListOf((if (subIndex == -1) "✓ " else "") + getString(R.string.desactivados))
-        opciones.addAll(pistasSubs.map { s -> (if (s.indice == subIndex) "✓ " else "") + s.titulo })
-        AlertDialog.Builder(this)
-            .setTitle("Subtítulos")
-            .setItems(opciones.toTypedArray()) { _, which ->
-                val nuevo = if (which == 0) -1 else pistasSubs[which - 1].indice
-                if (nuevo != subIndex) {
-                    subIndex = nuevo
-                    pistaElegidaManual = true
-                    actualizarEtiquetasPistas()
-                    texto(R.id.subtitulo).visibility = View.GONE
-                    if (nuevo == -1 && ::player.isInitialized) {
-                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .build()
-                    } else {
-                        abrir()
-                    }
-                }
+    private fun elegirSubtitulos() = Panel.elegir(
+        this, getString(R.string.subtitulos), listOf(getString(R.string.desactivados)) + pistasSubs.map { it.titulo },
+        pistasSubs.indexOfFirst { it.indice == subIndex } + 1, { mostrar() },
+    ) { i ->
+        val nuevo = if (i == 0) -1 else pistasSubs[i - 1].indice
+        if (nuevo != subIndex) {
+            subIndex = nuevo
+            pistaElegidaManual = true
+            texto(R.id.subtitulo).visibility = View.GONE
+            if (nuevo == -1 && ::player.isInitialized) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            } else {
+                abrir()
             }
-            .show()
+        }
+    }
+
+    // ---- Capítulo siguiente ----
+
+    private fun buscarSiguiente() {
+        tareas.launch {
+            try {
+                siguiente = Servidor.siguiente(id)
+                findViewById<View>(R.id.btn_siguiente).visibility = if (siguiente == null) View.GONE else View.VISIBLE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Solo falta el botón
+            }
+        }
+    }
+
+    private fun verSiguiente() {
+        val c = siguiente ?: return
+        // Antes de abrir el otro: los aparatos justos no pueden con dos vídeos a la vez
+        parar()
+        abriendo?.cancel()
+        vigilante?.cancel()
+        if (::player.isInitialized) player.release()
+        startActivity(
+            Intent(this, ReproductorActivity::class.java)
+                .putExtra("id", c.getString("Id").replace("-", ""))
+                .putExtra("titulo", intent.getStringExtra("titulo"))
+                .putExtra("detalle", Servidor.nombreCapitulo(c))
+                .putExtra("posicion", (c.optJSONObject("UserData")?.optLong("PlaybackPositionTicks") ?: 0) / 10_000),
+        )
+        finish()
     }
 
     // ---- Abrir y volver a abrir ----
@@ -391,7 +379,7 @@ class ReproductorActivity : Activity() {
 
         val r = Servidor.objeto("POST", "Items/$id/PlaybackInfo?userId=${Servidor.usuario}", peticion)
         val f = r.optJSONArray("MediaSources")?.optJSONObject(0)
-        if (r.optString("ErrorCode") == "RateLimitExceeded") throw Rechazo(503)
+        if (r.texto("ErrorCode") == "RateLimitExceeded") throw Rechazo(503)
         if (f == null) return rendirse()
         leerPistas(f)
 
@@ -452,7 +440,7 @@ class ReproductorActivity : Activity() {
 
         player.prepare()
         player.playWhenReady = seguir
-        avisar("Sessions/Playing")
+        contar("Sessions/Playing")
     }
 
     private fun crear(cabe: Long) {
@@ -537,7 +525,7 @@ class ReproductorActivity : Activity() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            avisar("Sessions/Playing/Progress")
+            contar("Sessions/Playing/Progress")
             pintar()
         }
 
@@ -600,13 +588,13 @@ class ReproductorActivity : Activity() {
     }
 
     private fun rendirse() {
-        Toast.makeText(this, R.string.nada, Toast.LENGTH_LONG).show()
+        avisar(R.string.nada)
         finish()
     }
 
     // ---- Avisos al servidor ----
 
-    private fun avisar(ruta: String) {
+    private fun contar(ruta: String) {
         val s = sesion ?: return
         val cuerpo = JSONObject()
             .put("ItemId", id).put("MediaSourceId", fuente).put("PlaySessionId", s)
@@ -647,26 +635,60 @@ class ReproductorActivity : Activity() {
     }
 
     private val controles get() = findViewById<View>(R.id.controles)
+    private val mandosVisibles get() = controles.visibility == View.VISIBLE
+    private val barra get() = findViewById<SeekBar>(R.id.barra)
+    private val btnPlay get() = findViewById<ImageView>(R.id.btn_play)
+    private val enMarcha get() = !::player.isInitialized || player.playWhenReady
 
-    private fun mostrar(quedarse: Boolean) {
+    private fun prepararMandos() {
+        barra.progressDrawable = Tema.barraProgreso(this)
+        texto(R.id.subtitulo).textSize = Tema.tamanoSubsSp()
+        texto(R.id.estado).visibility = if (Tema.datosTecnicos) View.VISIBLE else View.GONE
+        texto(R.id.btn_saltar_intro).setOnClickListener { saltarIntroAhora() }
+        btnPlay.setOnClickListener { pausa(enMarcha) }
+        findViewById<View>(R.id.btn_atras).setOnClickListener { mover(-ATRAS_MS) }
+        findViewById<View>(R.id.btn_adelante).setOnClickListener { mover(ADELANTE_MS) }
+        findViewById<View>(R.id.btn_siguiente).setOnClickListener { verSiguiente() }
+        findViewById<View>(R.id.btn_audio).setOnClickListener { elegirAudio() }
+        findViewById<View>(R.id.btn_subs).setOnClickListener { elegirSubtitulos() }
+        mostrar(btnPlay)
+    }
+
+    /** Enseña los mandos y los esconde solos al rato, menos en pausa. */
+    private fun mostrar(foco: View? = null) {
         controles.visibility = View.VISIBLE
+        foco?.requestFocus()
+        texto(R.id.subtitulo).translationY = -dp(SUBE_SUBS).toFloat()
         pintar()
         esconder?.cancel()
-        if (!quedarse) esconder = tareas.launch {
+        esconder = tareas.launch {
             delay(CONTROLES_MS)
-            controles.visibility = View.GONE
+            if (enMarcha) ocultar()
         }
     }
 
+    private fun ocultar() {
+        esconder?.cancel()
+        controles.visibility = View.GONE
+        texto(R.id.subtitulo).translationY = 0f
+        texto(R.id.btn_saltar_intro).let { if (it.visibility == View.VISIBLE) it.requestFocus() }
+    }
+
     private fun pintar() {
-        if (!::player.isInitialized || controles.visibility != View.VISIBLE) return
+        // El icono dice lo que hace el botón; el del centro, que está parado
+        btnPlay.setImageResource(if (enMarcha) R.drawable.ic_pausa else R.drawable.ic_play)
+        btnPlay.contentDescription = getString(if (enMarcha) R.string.pausar else R.string.reproducir)
+        findViewById<View>(R.id.en_pausa).visibility = if (enMarcha || findViewById<View>(R.id.espera).visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (!::player.isInitialized || !mandosVisibles) return
         val total = player.duration.takeIf { it > 0 } ?: 0
-        val barra = findViewById<ProgressBar>(R.id.barra)
         if (total > 0) {
             barra.progress = (aqui() * 1000 / total).toInt()
             barra.secondaryProgress = (player.bufferedPosition * 1000 / total).toInt()
+            texto(R.id.total).text = hora(total)
+            texto(R.id.acaba).text = getString(R.string.acaba, DateFormat.getTimeFormat(this).format(Date(System.currentTimeMillis() + total - aqui())))
         }
-        texto(R.id.tiempo).text = (if (player.playWhenReady) "" else "❚❚  ") + hora(aqui()) + " / " + hora(total)
+        texto(R.id.tiempo).text = hora(aqui())
+        if (!Tema.datosTecnicos) return
         val ahora = calidad
         val cual = if (directo) getString(R.string.directo) else (ahora?.bitrate ?: 0).takeIf { it > 0 }?.let { mega(it.toLong()) + " Mb/s" }.orEmpty()
         texto(R.id.estado).text = getString(R.string.estado, "${ahora?.height ?: 0}p $cual", player.totalBufferedDuration / 1000, mega(medidor.bitrateEstimate), paradas)
@@ -682,65 +704,58 @@ class ReproductorActivity : Activity() {
     // ---- Mando ----
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        val focoEnBotones = controles.visibility == View.VISIBLE &&
-            (currentFocus?.id == R.id.btn_audio || currentFocus?.id == R.id.btn_subs)
-
-        // Si el foco está en los botones de Audio/Subs, dejamos que cruceta izquierda/derecha y OK funcionen sobre ellos
-        if (focoEnBotones && e.keyCode in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) {
-            if (e.action == KeyEvent.ACTION_DOWN) mostrar(true)
-            return super.dispatchKeyEvent(e)
+        val baja = e.action == KeyEvent.ACTION_DOWN
+        // Las teclas de vídeo hacen lo suyo siempre, esté donde esté el foco
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> return true.also { if (baja && e.repeatCount == 0) pausa(enMarcha) }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> return true.also { if (baja) pausa(false) }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> return true.also { if (baja) pausa(true) }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> return true.also { if (baja) mover(-ATRAS_MS, e.repeatCount) }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> return true.also { if (baja) mover(ADELANTE_MS, e.repeatCount) }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> return true.also { if (baja && e.repeatCount == 0) verSiguiente() }
         }
-
-        val salto = when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> -ATRAS_MS
-            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> ADELANTE_MS
+        val lado = when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> -ATRAS_MS
+            KeyEvent.KEYCODE_DPAD_RIGHT -> ADELANTE_MS
             else -> 0
         }
-        if (salto != 0L) {
-            if (e.action == KeyEvent.ACTION_DOWN) mover(salto * (1 + e.repeatCount / 10))
+        val ok = e.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+        val flecha = lado != 0L || e.keyCode == KeyEvent.KEYCODE_DPAD_UP || e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        if (!ok && !flecha) return super.dispatchKeyEvent(e)
+
+        if (!mandosVisibles) {
+            if (!baja) return true
+            when {
+                lado != 0L -> mover(lado, e.repeatCount)
+                e.repeatCount > 0 -> Unit
+                ok && introActiva != null -> saltarIntroAhora()
+                ok -> pausa(enMarcha)
+                else -> mostrar(btnPlay)
+            }
             return true
         }
-        val propia = e.keyCode in listOf(
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-            KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
-        )
-        if (!propia) return super.dispatchKeyEvent(e)
-        if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return true
-        when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                mostrar(true)
-                findViewById<View>(R.id.btn_audio).requestFocus()
-                return true
-            }
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                mostrar(false)
-                findViewById<View>(R.id.raiz).requestFocus()
-                return true
-            }
-            KeyEvent.KEYCODE_MEDIA_PLAY -> pausa(false)
-            KeyEvent.KEYCODE_MEDIA_PAUSE -> pausa(true)
-            else -> {
-                // Si el botón Saltar Intro está visible y los controles ocultos, OK salta la intro
-                if (controles.visibility != View.VISIBLE && texto(R.id.btn_saltar_intro).visibility == View.VISIBLE) {
-                    saltarIntroAhora()
-                    return true
-                }
-                pausa(::player.isInitialized && player.playWhenReady)
-            }
+        // Mantener OK no pulsa muchas veces
+        if (ok && e.repeatCount > 0) return true
+        if (baja) mostrar()
+        if (currentFocus === barra) {
+            if (lado != 0L) return true.also { if (baja) mover(lado, e.repeatCount) }
+            if (ok) return true.also { if (baja) pausa(enMarcha) }
         }
-        mostrar(::player.isInitialized && !player.playWhenReady)
-        return true
+        return super.dispatchKeyEvent(e)
     }
 
     private fun pausa(si: Boolean) {
-        if (::player.isInitialized) player.playWhenReady = !si
+        if (!::player.isInitialized) return
+        player.playWhenReady = !si
+        mostrar(if (mandosVisibles) null else btnPlay)
     }
 
-    private fun mover(ms: Long) {
+    /** Con la tecla pulsada, cada vez más deprisa. Si los mandos no estaban, el foco va a la barra para seguir moviéndose. */
+    private fun mover(paso: Long, veces: Int = 0) {
         if (!::player.isInitialized || !visto) return
         val total = player.duration.takeIf { it > 0 } ?: return
-        destino = (aqui() + ms).coerceIn(0, (total - 5_000).coerceAtLeast(0))
-        mostrar(!player.playWhenReady)
+        destino = (aqui() + paso * (1 + veces / 10)).coerceIn(0, (total - 5_000).coerceAtLeast(0))
+        mostrar(if (mandosVisibles) null else barra)
         saltar?.cancel()
         saltar = tareas.launch {
             delay(600)
@@ -753,9 +768,8 @@ class ReproductorActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (controles.visibility == View.VISIBLE && visto) {
-            esconder?.cancel()
-            controles.visibility = View.GONE
+        if (mandosVisibles && visto) {
+            ocultar()
         } else {
             finish()
         }
@@ -769,6 +783,7 @@ class ReproductorActivity : Activity() {
         const val MIRAR_S = 5
         const val POCO_MS = 12_000L
         const val CONTROLES_MS = 4_500L
+        const val SUBE_SUBS = 112
         const val ATRAS_MS = 10_000L
         const val ADELANTE_MS = 30_000L
         const val MAXIMO_FALLOS = 5

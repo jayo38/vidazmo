@@ -1,6 +1,5 @@
 package io.github.jayo38.vidazmo.tv
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -8,27 +7,19 @@ import android.widget.EditText
 import android.widget.TextView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.IOException
 
 /** Primero la dirección, una sola vez; después, el código que se aprueba en el móvil. */
-class EntradaActivity : Activity() {
-    private val tareas = MainScope()
+class EntradaActivity : Pantalla() {
     private var codigo: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.entrada)
         if (Servidor.direccion.isEmpty()) pedirDireccion() else pedirCodigo()
-    }
-
-    override fun onDestroy() {
-        tareas.cancel()
-        super.onDestroy()
     }
 
     private fun texto(id: Int) = findViewById<TextView>(id)

@@ -6,21 +6,22 @@
     android:orientation="vertical">
 
     <TextView
-        android:id="@+id/titulo"
+        android:id="@+id/titulo_fila"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="36dp"
+        android:layout_marginStart="40dp"
         android:layout_marginTop="14dp"
         android:textColor="@color/texto"
-        android:textSize="17sp"
+        android:textSize="18sp"
         android:textStyle="bold" />
 
+    <!-- El alto lo pone FilaVista midiendo una tarjeta: escrito a mano, cortaba el texto -->
     <androidx.leanback.widget.HorizontalGridView
         android:id="@+id/cosas"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingHorizontal="36dp"
+        android:paddingHorizontal="40dp"
         android:paddingVertical="10dp" />
 </LinearLayout>

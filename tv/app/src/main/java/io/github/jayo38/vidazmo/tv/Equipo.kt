@@ -143,11 +143,17 @@ object Equipo {
             .put("procesador", listOfNotNull(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null, Build.HARDWARE, Build.BOARD, Build.SUPPORTED_ABIS.first()).distinct().joinToString(" / "))
             .put("ramMb", ramMb(context))
             .put("memoriaAppMb", memoria(context).memoryClass)
-            .put("resolucion", "${modo.physicalWidth}x${modo.physicalHeight} ${modo.refreshRate.toInt()} Hz")
+            .put("resolucion", "${modo.physicalWidth}x${modo.physicalHeight} ${modo.refreshRate.toInt()} Hz, ${medidas(context)}")
             .put("hdr", hdr(context).joinToString(", ").ifEmpty { "no" })
             .put("wifi", banda(context))
             .put("app", BuildConfig.VERSION_NAME)
             .put("codecs", JSONArray(videos.map { "${it.nombre} ${it.ancho}x${it.alto}" + if (it.diezBits) " 10 bits" else "" } + sonidos(context)))
+    }
+
+    /** Las del aparato, no las que se pone la app (Pantalla.kt). */
+    private fun medidas(context: Context): String {
+        val r = context.applicationContext.resources
+        return "densidad ${r.displayMetrics.densityDpi}, app ${r.displayMetrics.widthPixels}x${r.displayMetrics.heightPixels}, letra ${r.configuration.fontScale}"
     }
 
     @Suppress("DEPRECATION")

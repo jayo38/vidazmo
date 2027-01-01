@@ -1,6 +1,5 @@
 package io.github.jayo38.vidazmo.tv
 
-import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -10,17 +9,16 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import coil3.load
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Listado de solicitudes (Seerr) con Pendientes primero y botones Aprobar/Rechazar para administradores. */
-class SolicitudesActivity : Activity() {
-    private val tareas = MainScope()
+class SolicitudesActivity : Pantalla() {
+    private var trabajo: Job? = null
     private var filtro = "pending"
     private var esAdmin = false
 
@@ -31,63 +29,16 @@ class SolicitudesActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val raiz = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
-            setPadding(dp(36), dp(22), dp(36), dp(16))
-        }
-
-        val cab = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        cab.addView(ImageView(this).apply {
-            setImageResource(R.drawable.icono)
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) }
-        })
-        cab.addView(TextView(this).apply {
-            text = getString(R.string.solicitudes)
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            paint.isFakeBoldText = true
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-
-        btnPend = TextView(this).apply {
-            text = "Pendientes"
-            textSize = 13.5f
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            setOnClickListener {
-                filtro = "pending"
-                actualizarTabs()
-                cargar()
-            }
-        }
-        btnTodas = TextView(this).apply {
-            text = "Todas"
-            textSize = 13.5f
-            isFocusable = true
-            isClickable = true
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dp(8)
-            }
-            setOnClickListener {
-                filtro = "all"
-                actualizarTabs()
-                cargar()
-            }
-        }
-        cab.addView(btnPend)
-        cab.addView(btnTodas)
-        raiz.addView(cab)
+        val (raiz, arriba) = cabecera(getString(R.string.solicitudes))
+        btnPend = boton("Pendientes") { filtrar("pending") }
+        btnTodas = boton("Todas") { filtrar("all") }
+        arriba.addView(btnPend)
+        arriba.addView(btnTodas)
 
         aviso = TextView(this).apply {
             textSize = 15f
             setTextColor(Color.parseColor("#B4BAC4"))
-            setPadding(0, dp(24), 0, 0)
+            setPadding(dp(40), dp(24), dp(40), 0)
             visibility = View.GONE
         }
         raiz.addView(aviso)
@@ -98,36 +49,28 @@ class SolicitudesActivity : Activity() {
         }
         lista = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(16), 0, dp(32))
+            setPadding(dp(40), dp(16), dp(40), dp(28))
         }
         scroll.addView(lista)
         raiz.addView(scroll)
         setContentView(raiz)
 
-        actualizarTabs()
+        filtrar(filtro)
+    }
+
+    private fun filtrar(cual: String) {
+        filtro = cual
+        btnPend.isSelected = cual == "pending"
+        btnTodas.isSelected = cual == "all"
         cargar()
-    }
-
-    override fun onDestroy() {
-        tareas.cancel()
-        super.onDestroy()
-    }
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    private fun actualizarTabs() {
-        val pend = filtro == "pending"
-        btnPend.background = if (pend) Tema.botonBlanco(this) else Tema.botonOscuro(this)
-        btnPend.setTextColor(if (pend) Color.BLACK else Color.WHITE)
-        btnTodas.background = if (!pend) Tema.botonBlanco(this) else Tema.botonOscuro(this)
-        btnTodas.setTextColor(if (!pend) Color.BLACK else Color.WHITE)
     }
 
     private fun cargar() {
         lista.removeAllViews()
         aviso.setText(R.string.cargando)
         aviso.visibility = View.VISIBLE
-        tareas.launch {
+        trabajo?.cancel()
+        trabajo = tareas.launch {
             try {
                 val r = Servidor.objeto("GET", "Vidazmo/Solicitudes/Lista?filtro=$filtro&limite=60")
                 esAdmin = r.optBoolean("esAdmin", Servidor.esAdmin)
@@ -143,7 +86,9 @@ class SolicitudesActivity : Activity() {
                 for (i in 0 until arr.length()) {
                     lista.addView(filaSolicitud(arr.getJSONObject(i)))
                 }
-                lista.getChildAt(0)?.requestFocus()
+                if (esAdmin) lista.getChildAt(0)?.requestFocus()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 aviso.text = "No se pudieron cargar las solicitudes"
                 aviso.visibility = View.VISIBLE
@@ -153,18 +98,18 @@ class SolicitudesActivity : Activity() {
 
     private fun filaSolicitud(s: JSONObject): LinearLayout {
         val id = s.optInt("id")
-        val titulo = s.optString("titulo", "Sin título")
-        val tipo = if (s.optString("tipo") == "tv") "Serie" else "Película"
-        val anio = s.optString("anio")
-        val quien = s.optString("solicitante")
+        val titulo = s.texto("titulo", "Sin título")
+        val tipo = if (s.texto("tipo") == "tv") "Serie" else "Película"
+        val anio = s.texto("anio")
+        val quien = s.texto("solicitante")
         val estado = s.optInt("estado", 0)
         val estadoMedia = s.optInt("estadoMedia", 0)
-        val poster = s.optString("poster")
+        val poster = s.texto("poster")
 
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#141519"))
+            setBackgroundResource(R.drawable.redondo)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = dp(10)
@@ -197,30 +142,8 @@ class SolicitudesActivity : Activity() {
             addView(info)
 
             if (esAdmin && estado == 1) {
-                addView(TextView(this@SolicitudesActivity).apply {
-                    text = "Aprobar"
-                    textSize = 13.5f
-                    setTextColor(Color.BLACK)
-                    paint.isFakeBoldText = true
-                    background = Tema.botonBlanco(this@SolicitudesActivity)
-                    isFocusable = true
-                    isClickable = true
-                    setPadding(dp(16), dp(8), dp(16), dp(8))
-                    setOnClickListener { resolver(id, aprobar = true, titulo = titulo) }
-                })
-                addView(TextView(this@SolicitudesActivity).apply {
-                    text = "Rechazar"
-                    textSize = 13.5f
-                    setTextColor(Color.WHITE)
-                    background = Tema.botonOscuro(this@SolicitudesActivity)
-                    isFocusable = true
-                    isClickable = true
-                    setPadding(dp(16), dp(8), dp(16), dp(8))
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        marginStart = dp(8)
-                    }
-                    setOnClickListener { resolver(id, aprobar = false, titulo = titulo) }
-                })
+                addView(boton("Aprobar", R.drawable.ic_visto) { resolver(id, aprobar = true, titulo = titulo) })
+                addView(boton("Rechazar") { resolver(id, aprobar = false, titulo = titulo) })
             } else {
                 val txtEstado = when {
                     estadoMedia == 5 -> "Disponible"
@@ -245,11 +168,11 @@ class SolicitudesActivity : Activity() {
             val ruta = if (aprobar) "Vidazmo/Solicitudes/$id/Aprobar" else "Vidazmo/Solicitudes/$id/Rechazar"
             runCatching { Servidor.pedir("POST", ruta, JSONObject()) }
                 .onSuccess {
-                    Toast.makeText(this@SolicitudesActivity, if (aprobar) "Aprobada: $titulo" else "Rechazada: $titulo", Toast.LENGTH_SHORT).show()
+                    avisar(if (aprobar) "Aprobada: $titulo" else "Rechazada: $titulo")
                     cargar()
                 }
                 .onFailure {
-                    Toast.makeText(this@SolicitudesActivity, "No se pudo completar la acción", Toast.LENGTH_LONG).show()
+                    avisar("No se pudo completar la acción")
                 }
         }
     }

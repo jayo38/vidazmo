@@ -87,7 +87,7 @@ object Servidor {
         val u = respuesta.getJSONObject("User")
         putString("clave", respuesta.getString("AccessToken"))
         putString("usuario", u.getString("Id"))
-        putString("nombreUsuario", u.optString("Name"))
+        putString("nombreUsuario", u.texto("Name"))
         putBoolean("esAdmin", u.optJSONObject("Policy")?.optBoolean("IsAdministrator") == true)
         remove("inicio")
     }
@@ -125,6 +125,19 @@ object Servidor {
         fun primero(r: JSONObject): JSONObject? = (r.optJSONArray("Items") ?: JSONArray()).optJSONObject(0)
         return primero(objeto("GET", "Shows/NextUp?seriesId=$serie&userId=$usuario&limit=1"))
             ?: primero(objeto("GET", "Shows/$serie/Episodes?userId=$usuario&limit=1"))
+    }
+
+    /** «T1 E3 · Nombre» */
+    fun nombreCapitulo(c: JSONObject): String =
+        (if (c.has("ParentIndexNumber") && c.has("IndexNumber")) "T${c.optInt("ParentIndexNumber")} E${c.optInt("IndexNumber")} · " else "") + c.texto("Name")
+
+    /** El capítulo que va después de este, o null si es el último o es una película. */
+    suspend fun siguiente(id: String): JSONObject? {
+        val serie = objeto("GET", "Items/$id?userId=$usuario").texto("SeriesId")
+        if (serie.isEmpty()) return null
+        val cerca = objeto("GET", "Shows/$serie/Episodes?adjacentTo=$id&userId=$usuario").optJSONArray("Items").objetos()
+        val aqui = cerca.indexOfFirst { it.texto("Id").replace("-", "") == id.replace("-", "") }
+        return if (aqui < 0) null else cerca.getOrNull(aqui + 1)
     }
 
     /** Marca o desmarca un título como visto. */
