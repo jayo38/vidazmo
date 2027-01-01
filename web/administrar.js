@@ -757,7 +757,7 @@
 
         var s = grupo(cuerpo, 'Servidor');
         if (window.vidazmoComprobar) fila(s, 'sync', 'Comprobar actualizaciones', '', window.vidazmoComprobar);
-        fila(s, 'restart_alt', 'Reiniciar el servidor', 'Por seguridad, solo conectado por Tailscale', function () {
+        fila(s, 'restart_alt', 'Reiniciar el servidor', 'Por seguridad, solo desde casa o por Tailscale', function () {
             traer('Sessions').catch(function () { return []; }).then(function (l) {
                 var viendo = l.filter(function (x) { return x.NowPlayingItem; }).map(function (x) { return x.UserName; })
                     .filter(function (n, i, t) { return n && t.indexOf(n) === i; });
@@ -766,7 +766,7 @@
                     : 'Ahora no hay nadie viendo nada. Tarda menos de un minuto.', 'Reiniciar', viendo.length > 0);
             }).then(function () { return mandar('System/Restart'); }).catch(function (e) {
                 if (e !== 'cancelado') fallo(cuerpo, e, e && e.status === 403
-                    ? 'Por seguridad, solo se puede reiniciar conectado por Tailscale. Activa Tailscale en este aparato y prueba otra vez.' : 'No se ha podido reiniciar.');
+                    ? 'Por seguridad, solo se puede reiniciar desde casa o conectado por Tailscale.' : 'No se ha podido reiniciar.');
             });
         });
         fila(s, 'dashboard', 'Panel de control completo', 'Todo lo demás: bibliotecas, complementos, registros…', function () { salir('#/dashboard'); })

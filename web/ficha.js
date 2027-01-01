@@ -662,6 +662,66 @@
         });
     }
 
+    /* ---- Etiqueta VO en pistas de audio (usando idioma original de Seerr, cero falsos positivos) ---- */
+    var ISO_AUDIO = {
+        en: ['eng', 'en'], es: ['spa', 'es'], ja: ['jpn', 'ja'], fr: ['fre', 'fra', 'fr'],
+        de: ['ger', 'deu', 'de'], it: ['ita', 'it'], pt: ['por', 'pt'], ko: ['kor', 'ko'],
+        zh: ['chi', 'zho', 'zh'], ru: ['rus', 'ru'], ar: ['ara', 'ar'], hi: ['hin', 'hi'],
+        pl: ['pol', 'pl'], nl: ['dut', 'nld', 'nl'], sv: ['swe', 'sv'], da: ['dan', 'da'],
+        no: ['nor', 'nob', 'nno', 'no'], fi: ['fin', 'fi'], tr: ['tur', 'tr'], ca: ['cat', 'ca'],
+        eu: ['baq', 'eus', 'eu'], gl: ['glg', 'gl'], th: ['tha', 'th'], cs: ['ces', 'cze', 'cs'],
+        hu: ['hun', 'hu'], el: ['gre', 'ell', 'el'], he: ['heb', 'he'], uk: ['ukr', 'uk'],
+        ro: ['ron', 'rum', 'ro'], vi: ['vie', 'vi'], id: ['ind', 'id']
+    };
+
+    function aplicarVO(pagina, indicesVo) {
+        if (!indicesVo || !indicesVo.length) return;
+        var sel = pagina.querySelector('.trackSelections .selectAudio');
+        if (!sel) return;
+        var tieneVo = false;
+        Array.prototype.forEach.call(sel.options, function (opt) {
+            var idx = parseInt(opt.value, 10);
+            if (indicesVo.indexOf(idx) >= 0) {
+                tieneVo = true;
+                if (!opt.dataset.vidazmoVo && !/\bVO\b/.test(opt.textContent)) {
+                    opt.dataset.vidazmoVo = '1';
+                    opt.textContent = opt.textContent + ' · VO';
+                }
+            }
+        });
+        if (!tieneVo) return;
+        var info = pagina.querySelector('.infoWrapper');
+        if (info && !info.querySelector('.vidazmo-ficha-vo')) {
+            var generos = info.querySelector('.vidazmo-ficha-generos');
+            var badge = el('span', 'vidazmo-ficha-vo', 'VO');
+            badge.title = 'Incluye audio en versión original';
+            if (generos) generos.appendChild(badge);
+            else info.appendChild(badge);
+        }
+    }
+
+    function ponerIdiomaOriginal(a, pagina, item) {
+        delete pagina.vidazmoVoIndices;
+        if (!window.vidazmoSolicitudes || !window.vidazmoSolicitudes.activo()) return;
+        var fuentes = item && item.MediaSources;
+        if (!fuentes || !fuentes.length) return;
+        var audios = (fuentes[0].MediaStreams || []).filter(function (s) { return s.Type === 'Audio'; });
+        if (!audios.length) return;
+        a.getJSON(a.getUrl('Vidazmo/Solicitudes/IdiomaOriginal', { itemId: item.Id })).then(function (r) {
+            if (!pagina.isConnected || pagina.dataset.vidazmoId !== item.Id) return;
+            var iso = r && r.idioma ? String(r.idioma).toLowerCase().trim() : '';
+            var codigos = ISO_AUDIO[iso];
+            if (!codigos) return;
+            var indices = audios.filter(function (s) {
+                var lang = (s.Language || '').toLowerCase().trim();
+                return lang && codigos.indexOf(lang) >= 0;
+            }).map(function (s) { return s.Index; });
+            if (!indices.length) return;
+            pagina.vidazmoVoIndices = indices;
+            aplicarVO(pagina, indices);
+        }).catch(function () { /* sin VO si falla */ });
+    }
+
     /* ---- Arranque en #/details ---- */
     function cargarFicha(a, pagina, id) {
         pagina.dataset.vidazmoId = id;
@@ -674,6 +734,7 @@
             ponerSeVa(pagina, item);
             prepararSinopsis(pagina);
             prepararPistas(pagina);
+            ponerIdiomaOriginal(a, pagina, item);
             ponerDescargar(a, pagina, item);
             ponerCorazon(pagina);
             ponerTrailer(pagina);
@@ -719,6 +780,7 @@
         // Jellyfin rellena trackSelections y overview de forma asíncrona: re-enganchamos si cambian
         if (pagina.dataset.vidazmoId === id) {
             prepararPistas(pagina);
+            if (pagina.vidazmoVoIndices) aplicarVO(pagina, pagina.vidazmoVoIndices);
             ponerTrailer(pagina);
             colocarTemporada(pagina, id);
             if (!pagina.querySelector('.vidazmo-ficha-sinopsis-mas')) {

@@ -403,3 +403,120 @@
     padding: 6px 18px 18px;
 }
 .vidazmo-sol-modal-acciones .vidazmo-sol-btn { flex: 1 1 130px; min-height: 48px; }
+
+/* ---- Fila «Solicitar» en el buscador normal (#/search) ---- */
+.vidazmo-buscar-seerr {
+    margin: 22px 0 32px;
+    box-sizing: border-box;
+}
+.vidazmo-buscar-seerr[hidden] { display: none; }
+.vidazmo-buscar-seerr-cab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.vidazmo-buscar-seerr-cab h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+}
+.vidazmo-buscar-seerr-todo {
+    flex: none;
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 1px solid rgba(31, 162, 245, .45);
+    border-radius: 18px;
+    background: rgba(31, 162, 245, .14);
+    color: #7dd3fc;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.vidazmo-buscar-seerr-tira {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+}
+.vidazmo-buscar-seerr-card {
+    flex: none;
+    width: 146px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: 14px;
+    background: #13131a;
+    color: #fff;
+}
+.vidazmo-buscar-seerr-poster {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #1f1f28;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.vidazmo-buscar-seerr-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vidazmo-buscar-seerr-poster .material-icons { font-size: 34px; color: #7c8294; }
+.vidazmo-buscar-seerr-titulo {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.vidazmo-buscar-seerr-meta {
+    font-size: 12px;
+    color: #a8b0c0;
+}
+.vidazmo-buscar-seerr-btn {
+    margin-top: auto;
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 19px;
+    background: #1fa2f5;
+    color: #000;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.vidazmo-buscar-seerr-btn.en-curso {
+    background: rgba(31, 162, 245, .18);
+    color: #7dd3fc;
+}
+.vidazmo-buscar-seerr-btn.hecha {
+    background: rgba(34, 197, 94, .18);
+    color: #4ade80;
+}
+.vidazmo-buscar-seerr-btn:disabled { cursor: default; }
+
+/* ---- Pastilla VO en ficha ---- */
+.vidazmo-ficha-vo {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 99px;
+    border: 1px solid rgba(31, 162, 245, .45);
+    background: rgba(31, 162, 245, .18);
+    color: #7dd3fc;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    line-height: 1.3;
+}
+

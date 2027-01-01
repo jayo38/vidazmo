@@ -64,6 +64,101 @@
         var espera;
         var elegido = '';
 
+        /* ---- Resultados de Seerr debajo del buscador normal (cuando Solicitudes propias está activo) ---- */
+        var seerrWrap = el('section', 'vidazmo-buscar-seerr padded-left padded-right');
+        seerrWrap.hidden = true;
+        var esperaSeerr;
+        var turnoSeerr = 0;
+
+        function colocarSeerr() {
+            var destino = pagina.querySelector('.searchResults') || pagina.querySelector('.padded-bottom-page') || pagina;
+            if (seerrWrap.parentNode !== destino) destino.appendChild(seerrWrap);
+        }
+
+        function pintarSeerr(lista, consulta) {
+            colocarSeerr();
+            seerrWrap.textContent = '';
+            if (!lista || !lista.length) {
+                seerrWrap.hidden = true;
+                return;
+            }
+            var cab = el('div', 'vidazmo-buscar-seerr-cab');
+            cab.appendChild(el('h2', 'sectionTitle', 'Solicitar'));
+            var verMas = el('button', 'vidazmo-buscar-seerr-todo', 'Abrir Solicitudes');
+            verMas.type = 'button';
+            verMas.addEventListener('click', function () {
+                if (window.vidazmoSolicitudes) window.vidazmoSolicitudes.abrir();
+            });
+            cab.appendChild(verMas);
+            seerrWrap.appendChild(cab);
+
+            var tira = el('div', 'vidazmo-buscar-seerr-tira');
+            lista.slice(0, 12).forEach(function (r) {
+                var card = el('article', 'vidazmo-buscar-seerr-card');
+                var poster = el('div', 'vidazmo-buscar-seerr-poster');
+                if (r.poster) {
+                    var img = el('img');
+                    img.src = r.poster;
+                    img.alt = r.titulo;
+                    img.loading = 'lazy';
+                    poster.appendChild(img);
+                } else {
+                    var ico = el('span', 'material-icons ' + (r.tipo === 'tv' ? 'tv' : 'movie'));
+                    ico.setAttribute('aria-hidden', 'true');
+                    poster.appendChild(ico);
+                }
+                card.appendChild(poster);
+                card.appendChild(el('strong', 'vidazmo-buscar-seerr-titulo', r.titulo));
+                var metaTxt = (r.tipo === 'tv' ? 'Serie' : 'Película') + (r.anio ? ' · ' + r.anio : '');
+                card.appendChild(el('span', 'vidazmo-buscar-seerr-meta', metaTxt));
+
+                var btn = el('button', 'vidazmo-buscar-seerr-btn');
+                btn.type = 'button';
+                if (r.estadoMedia === 5 && r.tipo === 'movie') {
+                    btn.textContent = 'Disponible';
+                    btn.disabled = true;
+                    btn.classList.add('hecha');
+                } else if (r.estadoMedia === 2 || r.estadoMedia === 3 || r.estadoMedia === 4) {
+                    btn.textContent = r.estadoMedia === 2 ? 'Ya pedida' : 'En curso';
+                    btn.disabled = r.tipo === 'movie';
+                    btn.classList.add('en-curso');
+                } else {
+                    btn.textContent = r.estadoMedia === 5 ? 'Otra temp.' : 'Pedir';
+                }
+                if (!btn.disabled) {
+                    btn.addEventListener('click', function () {
+                        if (!window.vidazmoSolicitudes || !window.vidazmoSolicitudes.pedir) return;
+                        window.vidazmoSolicitudes.pedir({ mediaId: r.id, tipo: r.tipo, titulo: r.titulo }, function () {
+                            btn.textContent = 'Pedida';
+                            btn.disabled = true;
+                            btn.classList.add('en-curso');
+                        });
+                    });
+                }
+                card.appendChild(btn);
+                tira.appendChild(card);
+            });
+            seerrWrap.appendChild(tira);
+            seerrWrap.hidden = false;
+        }
+
+        function buscarSeerr() {
+            var t = campo.value.trim();
+            if (!t || t.length < 2 || !window.vidazmoSolicitudes || !window.vidazmoSolicitudes.activo()) {
+                seerrWrap.hidden = true;
+                return;
+            }
+            var mio = ++turnoSeerr;
+            var a = window.ApiClient;
+            a.getJSON(a.getUrl('Vidazmo/Solicitudes/Buscar', { q: t })).then(function (res) {
+                if (mio !== turnoSeerr) return;
+                var lista = (res && res.resultados) || [];
+                pintarSeerr(lista, t);
+            }).catch(function () {
+                if (mio === turnoSeerr) seerrWrap.hidden = true;
+            });
+        }
+
         function enteroDe() {
             var t = campo.value;
             if (!t.trim()) return '';
@@ -143,6 +238,13 @@
             var t = campo.value;
             pagina.classList.toggle('vidazmo-escribiendo', !!t.trim());
             clearTimeout(espera);
+            clearTimeout(esperaSeerr);
+            if (!t.trim() || t.trim().length < 2) {
+                turnoSeerr++;
+                seerrWrap.hidden = true;
+            } else {
+                esperaSeerr = setTimeout(buscarSeerr, 450);
+            }
             if (t === elegido && t) { pintar(); return; }
             elegido = '';
             if (!t.trim()) { titulos = []; turno++; } else espera = setTimeout(pedir, 150);

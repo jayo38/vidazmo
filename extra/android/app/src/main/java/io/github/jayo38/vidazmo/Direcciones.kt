@@ -170,7 +170,9 @@ object Direcciones : KoinComponent {
 
         val direccion = enUso.hostname.trimEnd('/')
         val esperado = prefs.getString("id:$direccion", null)
-        if (!sinConexion && scope.async { responde(direccion, esperado) }.await()) return
+        val candidatas = if (esperado == null) listOf(direccion) else (Ajustes.direcciones + direccion).distinct()
+        val esLaPrimera = candidatas.firstOrNull() == direccion
+        if (!sinConexion && esLaPrimera && scope.async { responde(direccion, esperado) }.await()) return
 
         val guardado = Servidores.guardado() ?: return
         ultimaEleccion = 0

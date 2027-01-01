@@ -71,12 +71,20 @@ public partial class Intermediario(RequestDelegate next, Tele tele, Movil movil,
     [GeneratedRegex(@"/System/+Restart/*$", RegexOptions.IgnoreCase)]
     private static partial Regex Reinicio();
 
-    // Solo IPv4: por la IPv6 de Tailscale, Jellyfin lo daría por red de casa y no pediría contraseña
+    // Redes locales privadas y Tailscale: se permite reiniciar desde casa o por Tailscale, nunca desde internet público
     private static readonly IPNetwork Tailscale = IPNetwork.Parse("100.64.0.0/10");
+    private static readonly IPNetwork[] RedesLocales =
+    [
+        IPNetwork.Parse("10.0.0.0/8"),
+        IPNetwork.Parse("172.16.0.0/12"),
+        IPNetwork.Parse("192.168.0.0/16"),
+        IPNetwork.Parse("fc00::/7"),
+        IPNetwork.Parse("fe80::/10")
+    ];
 
     /// <summary>
-    /// Jellyfin deja reiniciar sin contraseña desde la red de casa. Aquí, solo desde Tailscale, y además sigue
-    /// haciendo falta ser administrador. Se mira quién conecta de verdad, no lo que diga una cabecera.
+    /// Solo permite reiniciar desde red local privada o desde Tailscale (además Jellyfin exige administrador).
+    /// Se mira quién conecta de verdad, no cabeceras de proxy.
     /// </summary>
     internal static bool PorTailscale(IPAddress? ip)
     {
@@ -85,7 +93,25 @@ public partial class Intermediario(RequestDelegate next, Tele tele, Movil movil,
             ip = ip.MapToIPv4();
         }
 
-        return ip is not null && Tailscale.Contains(ip);
+        if (ip is null)
+        {
+            return false;
+        }
+
+        if (IPAddress.IsLoopback(ip) || Tailscale.Contains(ip))
+        {
+            return true;
+        }
+
+        foreach (var red in RedesLocales)
+        {
+            if (red.Contains(ip))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -93,7 +119,7 @@ public partial class Intermediario(RequestDelegate next, Tele tele, Movil movil,
         var ruta = context.Request.Path.Value ?? string.Empty;
         if (Reinicio().IsMatch(ruta) && !PorTailscale(context.Connection.RemoteIpAddress))
         {
-            logger.LogWarning("Vidazmo: solo se puede reiniciar desde Tailscale");
+            logger.LogWarning("Vidazmo: solo se puede reiniciar desde red local o Tailscale");
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
         }

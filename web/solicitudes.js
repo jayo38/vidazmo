@@ -680,6 +680,13 @@
         activo: function () { return estado.activo; },
         pendientes: function () { return estado.esAdmin ? estado.pendientes : 0; },
         refrescar: refrescarEstado,
-        abrir: abrir
+        abrir: abrir,
+        pedir: function (datos, alTerminar) {
+            modalOpciones('pedir', datos, function (msg) {
+                refrescarEstado();
+                if (alTerminar) alTerminar(msg);
+                else if (window.Dashboard && window.Dashboard.alert) window.Dashboard.alert(msg);
+            });
+        }
     };
 })();

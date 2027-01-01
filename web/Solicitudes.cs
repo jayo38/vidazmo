@@ -9,6 +9,7 @@ using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -78,6 +79,8 @@ public sealed class EstadoSolicitudes
 
     public ConcurrentDictionary<string, (DateTimeOffset Cuando, string Titulo, string Anio, string Poster)> CacheTitulos { get; } = new();
 
+    public ConcurrentDictionary<string, (DateTimeOffset Cuando, string Idioma)> CacheIdiomaOriginal { get; } = new();
+
     public void RegistrarWebhook(AvisoWebhook aviso)
     {
         if (aviso.Id <= 0)
@@ -111,6 +114,7 @@ public sealed class EstadoSolicitudes
 [Route("Vidazmo/Solicitudes")]
 public class SolicitudesController(
     IUserManager usuarios,
+    ILibraryManager biblioteca,
     EstadoSolicitudes estado,
     ILogger<SolicitudesController> logger) : ControllerBase
 {
@@ -153,6 +157,63 @@ public class SolicitudesController(
         }
 
         return Ok(new { activo = true, esAdmin, pendientes });
+    });
+
+    /// <summary>Idioma original (ISO 639-1) de una película o serie en Jellyfin consultando Seerr (cacheado 24 h).</summary>
+    [HttpGet("IdiomaOriginal")]
+    [Authorize]
+    public Task<IActionResult> IdiomaOriginal([FromQuery] Guid itemId, CancellationToken cancelar) => HacerUsuario(async (_, _) =>
+    {
+        var cfg = Guardado;
+        if (!cfg.Activo || cfg.Url.Length == 0 || cfg.Clave.Length == 0 || itemId == Guid.Empty)
+        {
+            return Ok(new { idioma = string.Empty });
+        }
+
+        var item = biblioteca.GetItemById(itemId);
+        if (item is MediaBrowser.Controller.Entities.TV.Episode ep && ep.Series is not null)
+        {
+            item = ep.Series;
+        }
+        else if (item is MediaBrowser.Controller.Entities.TV.Season sn && sn.Series is not null)
+        {
+            item = sn.Series;
+        }
+
+        var tipo = item switch
+        {
+            MediaBrowser.Controller.Entities.Movies.Movie => "movie",
+            MediaBrowser.Controller.Entities.TV.Series => "tv",
+            _ => string.Empty
+        };
+        if (tipo.Length == 0)
+        {
+            return Ok(new { idioma = string.Empty });
+        }
+
+        var tmdbTxt = item!.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tmdb);
+        if (!int.TryParse(tmdbTxt, NumberStyles.None, CultureInfo.InvariantCulture, out var tmdbId) || tmdbId <= 0)
+        {
+            return Ok(new { idioma = string.Empty });
+        }
+
+        var clave = $"{tipo}:{tmdbId}";
+        if (estado.CacheIdiomaOriginal.TryGetValue(clave, out var cached) && DateTimeOffset.UtcNow - cached.Cuando < TimeSpan.FromHours(24))
+        {
+            return Ok(new { idioma = cached.Idioma });
+        }
+
+        try
+        {
+            var det = await Pedir(HttpMethod.Get, $"{tipo}/{tmdbId.ToString(CultureInfo.InvariantCulture)}", null, cancelar).ConfigureAwait(false);
+            var idioma = Texto(det, "originalLanguage").Trim().ToLowerInvariant();
+            estado.CacheIdiomaOriginal[clave] = (DateTimeOffset.UtcNow, idioma);
+            return Ok(new { idioma });
+        }
+        catch (Pega)
+        {
+            return Ok(new { idioma = string.Empty });
+        }
     });
 
     /// <summary>Ajustes de Solicitudes (solo admin, sin devolver las claves reales).</summary>
