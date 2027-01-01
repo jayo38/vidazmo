@@ -37,7 +37,7 @@
     }
 
     /* Dibujos que van en un globo de color */
-    var COLOR = { person_add: '#1f9d55', lock: '#a1580a', search: '#1976d2', delete: '#d9480f', edit: '#7b3fc4', sync: '#00838f', restart_alt: '#c62828', dashboard: '#4a5568' };
+    var COLOR = { person_add: '#1f9d55', lock: '#a1580a', search: '#1976d2', delete: '#d9480f', edit: '#7b3fc4', sync: '#00838f', restart_alt: '#c62828', dashboard: '#4a5568', drive_file_move: '#1976d2', folder: '#a1580a', dns: '#00838f' };
 
     /* ---- Piezas ---- */
     function pantalla(titulo, alCerrar) {
@@ -370,6 +370,173 @@
         cargar();
     }
 
+    /* ---- Mover a otra carpeta, con Radarr y Sonarr ---- */
+    /* El servidor contesta con { error } y en qué ha fallado */
+    function motivo(e) {
+        return (e && e.json ? e.json() : Promise.reject()).then(function (r) { return r.error; }).catch(function () { return ''; });
+    }
+
+    function falloDe(cuerpo, e) {
+        if (e !== 'cancelado') motivo(e).then(function (m) { fallo(cuerpo, e, m); });
+    }
+
+    function gigas(n) {
+        if (n == null) return '';
+        var g = n / 1073741824;
+        return (g >= 1024 ? (g / 1024).toFixed(1).replace('.', ',') + ' TB' : Math.round(g) + ' GB') + ' libres';
+    }
+
+    /* Una carpeta de la lista, con lo que le queda libre. actual: la que ya tiene, que no se puede elegir */
+    function elegirCarpeta(titulo, carpetas, actual, ninguna) {
+        return ventana(titulo, function (caja, hecho) {
+            var g = el('div', 'vidazmo-ajustes-grupo');
+            caja.appendChild(g);
+            carpetas.forEach(function (x) {
+                var suya = x.ruta === actual;
+                var b = fila(g, 'folder', x.ruta, suya ? 'Está aquí' : x.disponible ? gigas(x.libre) : 'No disponible ahora', function () { hecho(x.ruta); });
+                b.disabled = suya || !x.disponible;
+            });
+            if (ninguna) fila(g, 'folder', 'Ninguna', ninguna, function () { hecho(''); });
+            var no = boton('vidazmo-papelera-boton', function () { window.vidazmoCapas.cerrar(); });
+            no.textContent = 'Cancelar';
+            caja.appendChild(el('div', 'vidazmo-ajustes-botones')).appendChild(no);
+        });
+    }
+
+    function ajustesMover() {
+        var cuerpo = pantalla('Mover películas y series');
+
+        function guardar(a, cambios) {
+            return mandar('Vidazmo/Mover/Ajustes', Object.assign({ activo: a.activo, nombre: a.nombre }, cambios)).then(mirarMover);
+        }
+
+        function pintar(a) {
+            cuerpo.textContent = '';
+            var g = grupo(cuerpo);
+            interruptor(g, 'Poder mover a otra carpeta', 'Solo administradores. Lo mueven Radarr y Sonarr', a.activo, function (si) {
+                return guardar(a, { activo: si }).then(function () { a.activo = si; });
+            }, cuerpo);
+            fila(g, 'edit', 'Nombre del botón rápido', a.nombre || 'El de la carpeta', function () {
+                pedir('Nombre del botón rápido', 'El botón dirá «Mover a…» y este nombre. Vacío: el de la carpeta.', [{ nombre: 'nombre', etiqueta: 'Nombre', valor: a.nombre }], 'Guardar', function (v) {
+                    return v.nombre.length > 40 ? 'Es demasiado largo.' : '';
+                }).then(function (v) { return guardar(a, v).then(cargar); }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+
+            [['radarr', 'Radarr', 'Películas'], ['sonarr', 'Sonarr', 'Series']].forEach(function (x) {
+                var s = a[x[0]];
+                var d = grupo(cuerpo, x[2] + ' (' + x[1] + ')');
+                fila(d, 'dns', 'Dirección y clave', s.error || (s.url ? 'Conectado: ' + s.url : 'Sin poner'), function () {
+                    pedir(x[1], 'La clave está en ' + x[1] + ', en Settings > General > API Key.', [
+                        { nombre: 'url', etiqueta: 'Dirección', valor: s.url },
+                        { nombre: 'clave', etiqueta: s.tieneClave ? 'Clave (vacío: la que ya hay)' : 'Clave' }
+                    ], 'Guardar', function (v) {
+                        if (v.url && !/^https?:\/\/./.test(v.url)) return 'La dirección empieza por http:// o https://';
+                        return v.url && !v.clave && !(s.tieneClave && v.url.replace(/\/+$/, '') === s.url) ? 'Pon también la clave.' : '';
+                    }).then(function (v) {
+                        var cambios = {};
+                        cambios[x[0]] = { url: v.url, clave: v.clave || null };
+                        return guardar(a, cambios).then(cargar);
+                    }).catch(function (e) { falloDe(cuerpo, e); });
+                });
+                if (!s.carpetas.length) return;
+                fila(d, 'folder', 'Carpeta del botón rápido', s.carpeta || 'Ninguna: no sale ese botón', function () {
+                    elegirCarpeta('Carpeta del botón rápido', s.carpetas, '', 'No sale ese botón').then(function (r) {
+                        var cambios = {};
+                        cambios[x[0]] = { carpeta: r };
+                        return guardar(a, cambios).then(cargar);
+                    }).catch(function (e) { falloDe(cuerpo, e); });
+                });
+            });
+        }
+
+        function cargar() {
+            return traer('Vidazmo/Mover/Ajustes').then(function (a) { if (cuerpo.isConnected) pintar(a); });
+        }
+        cuerpo.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando…'));
+        cargar().catch(function (e) { fallo(cuerpo, e, 'No se han podido cargar los ajustes.'); });
+    }
+
+    /* Los botones, en los 3 puntos de una película o serie. El menú es de Jellyfin y no dice de qué título es: se apunta al tocar */
+    var mueve = null;
+    var tocado = null;
+    function mirarMover() {
+        return traer('Vidazmo/Mover').then(function (m) { mueve = m; }, function () { mueve = null; });
+    }
+
+    function apuntar(e) {
+        mirar();
+        if (!mueve || !e.target.closest || e.target.closest('.actionSheet')) return;
+        var id;
+        var tipo;
+        if (e.target.closest('.btnMoreCommands')) {
+            id = (/^#\/details.*[?&]id=([^&]+)/.exec(location.hash) || [])[1];
+            tipo = id && api().getItem(api().getCurrentUserId(), id).then(function (x) { return x.Type; });
+        } else {
+            var carta = e.target.closest('[data-id][data-type]');
+            id = carta && carta.getAttribute('data-id');
+            tipo = carta && Promise.resolve(carta.getAttribute('data-type'));
+        }
+        tocado = id ? { id: id, tipo: tipo, cuando: Date.now() } : null;
+    }
+
+    function cambiarMenu() {
+        if (!tocado || !mueve || !jefe.es) return;
+        var modelo = document.querySelector('.actionSheet [data-id="addtoplaylist"]');
+        if (!modelo) return;
+        var yo = tocado;
+        tocado = null;
+        if (Date.now() - yo.cuando > 10000) return;
+        yo.tipo.then(function (tipo) {
+            var s = tipo === 'Movie' ? mueve.radarr : tipo === 'Series' ? mueve.sonarr : null;
+            if (!s || !s.hay || !modelo.isConnected) return;
+            var menu = modelo.closest('.actionSheet');
+            var coleccion = menu.querySelector('[data-id="addtocollection"]');
+            var primero = coleccion || modelo;
+            function poner(texto, dibujo, accion) {
+                var b = modelo.cloneNode(true);
+                b.removeAttribute('data-id'); // sin él, para Jellyfin es cerrar el menú sin elegir
+                b.querySelector('.material-icons').classList.replace('playlist_add', dibujo);
+                b.querySelector('.actionSheetItemText').textContent = texto;
+                b.addEventListener('click', function () {
+                    menu.addEventListener('close', function () { setTimeout(accion, 0); });
+                });
+                primero.before(b);
+                return b;
+            }
+            var uno = s.carpeta && poner('Mover a ' + s.nombre, 'drive_file_move', function () { mover(yo.id, s.carpeta); });
+            var otro = poner('Mover a otra carpeta', 'folder_open', function () {
+                traer('Vidazmo/Mover/' + yo.id).then(function (o) {
+                    return elegirCarpeta('Mover «' + o.titulo + '»', o.carpetas, o.actual).then(function (c) { mover(yo.id, c); });
+                }).catch(noMueve);
+            });
+            // Lista y colección están en los 3 puntos de la biblioteca (bibliotecas.js). Si eso no está, aquí se quedan
+            if (!window.vidazmoVarias) return;
+            var elegido = document.activeElement === primero;
+            modelo.remove();
+            if (coleccion) coleccion.remove();
+            if (elegido) (uno || otro).focus({ preventScroll: true });
+        }).catch(function (e) { console.debug('Vidazmo', e); });
+    }
+
+    function mover(id, carpeta) {
+        mandar('Vidazmo/Mover/' + id, { carpeta: carpeta }).then(function (r) { return r.json ? r.json() : r; }).then(function (r) {
+            window.Dashboard.alert('Moviendo «' + r.titulo + '» a ' + r.carpeta + '. Puede tardar varios minutos.');
+        }).catch(noMueve);
+    }
+
+    function noMueve(e) {
+        if (e === 'cancelado') return;
+        motivo(e).then(function (m) {
+            window.Dashboard.alert({ title: 'No se ha movido', message: m || 'El servidor no responde. Mira la conexión y prueba otra vez.' });
+        });
+    }
+
+    document.addEventListener('click', apuntar, true);
+    document.addEventListener('contextmenu', apuntar, true);
+    document.addEventListener('DOMContentLoaded', function () {
+        new MutationObserver(cambiarMenu).observe(document.body, { childList: true, subtree: true });
+    });
+
     /* ---- Pantalla principal ---- */
     /* Cierra todas las pantallas y va a otra página */
     function salir(ruta) {
@@ -424,6 +591,7 @@
         if (window.vidazmoPapelera && window.vidazmoPapelera.puede()) {
             fila(t, 'delete', 'Papelera', 'Recupera lo que se ha borrado', window.vidazmoPapelera.abrir).appendChild(icono('chevron_right'));
         }
+        fila(t, 'drive_file_move', 'Mover a otra carpeta', 'Conectar con Radarr y Sonarr', ajustesMover).appendChild(icono('chevron_right'));
         fila(t, 'edit', 'Corregir títulos y portadas', 'Administrador de metadatos de Jellyfin', function () { salir('#/metadata'); })
             .appendChild(icono('chevron_right'));
 
@@ -451,9 +619,11 @@
         var id = a && a.accessToken() && a.getCurrentUserId();
         if (!id || jefe.id === id) return;
         jefe = { id: id, es: false };
+        mueve = null;
         a.getCurrentUser().then(function (u) {
             if (jefe.id !== id) return;
             jefe.es = !!(u.Policy && u.Policy.IsAdministrator);
+            if (jefe.es) mirarMover();
             document.dispatchEvent(new Event('vidazmo-jefe'));
         }).catch(function () { jefe = { id: '', es: false }; });
     }

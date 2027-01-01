@@ -144,8 +144,25 @@
         return b;
     }
 
+    // En las páginas de otros complementos (Solicitudes) Jellyfin quita ese menú: valen las últimas que hubo, que siguen funcionando
+    var deOtros = [];
+    function entradasDeOtros() {
+        var ahora = [].slice.call(document.querySelectorAll(DE_OTROS));
+        if (ahora.length) deOtros = ahora;
+        return deOtros;
+    }
+
+    // Sin que suba: el menú escondido de Jellyfin se abre o se cierra con cualquier pulsación que le llegue
+    function pulsarSuelta(m) {
+        // En Solicitudes, Enhanced esconde la página con cualquier clic en algo de esta clase
+        var menu = m.classList.contains('navMenuOption');
+        m.classList.remove('navMenuOption');
+        m.dispatchEvent(new MouseEvent('click', { bubbles: false, cancelable: true, view: window }));
+        if (menu) m.classList.add('navMenuOption');
+    }
+
     // Una entrada de otro complemento, tal cual
-    function copiar(donde, m) {
+    function copiar(donde, m, pulsar) {
         var copia = m.cloneNode(true);
         var dibujo = copia.querySelector('svg, .material-icons, i, img');
         if (dibujo) {
@@ -154,7 +171,7 @@
             dibujo.removeAttribute('style');
         }
         var texto = copia.textContent.trim();
-        if (texto) fila(donde, dibujo || 'extension', texto, function () { m.click(); });
+        if (texto) fila(donde, dibujo || 'extension', texto, function () { if (pulsar) pulsar(m); else m.click(); });
     }
 
     function perfiles(panel, cabeza, u) {
@@ -205,12 +222,13 @@
         panel.appendChild(g);
 
         var extras = el('div', 'vidazmo-panel-grupo');
-        document.querySelectorAll(DE_OTROS).forEach(function (m) { copiar(extras, m); });
+        entradasDeOtros().forEach(function (m) { copiar(extras, m, pulsarSuelta); });
         panel.appendChild(extras);
 
         var otras = el('div', 'vidazmo-panel-grupo');
         menu.querySelectorAll('[role="menuitem"]').forEach(function (m) {
-            if (m.matches(EN_OTRO_SITIO)) return;
+            // La de Enhanced ya sale arriba, salvo si se ha entrado directamente en una página sin ese menú
+            if (m.matches(EN_OTRO_SITIO) && (m.id !== 'jellyfinEnhancedUserMenuLink' || deOtros.length)) return;
             var c = CONOCIDAS.filter(function (x) { return m.querySelector(x[0]); })[0];
             if (c) return fila(otras, c[1], c[2], function () { m.click(); });
             copiar(otras, m);
@@ -366,6 +384,7 @@
     function revisar() {
         if (raiz.classList.contains('vidazmo-propio') !== puede()) raiz.classList.toggle('vidazmo-propio', puede());
         cerrarViejos();
+        entradasDeOtros();
         var a = api();
         var id = a && a.accessToken() && a.getCurrentUserId();
         if (id && (!yo || yo.Id !== id) && revisar.pide !== id) {

@@ -9,7 +9,7 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- .../main/java/org/jellyfin/mobile/MainActivity.kt  |  5 +++++
+ .../main/java/org/jellyfin/mobile/MainActivity.kt  | 10 +++++++++-
  .../org/jellyfin/mobile/app/ApiClientController.kt |  7 ++++---
  .../org/jellyfin/mobile/player/PlayerViewModel.kt  | 14 ++++++++++++--
  .../jellyfin/mobile/player/queue/QueueManager.kt   |  5 +++--
@@ -18,22 +18,41 @@ Content-Transfer-Encoding: 8bit
  .../jellyfin/mobile/settings/SettingsFragment.kt   |  3 +++
  .../org/jellyfin/mobile/setup/ConnectFragment.kt   |  6 +++---
  .../org/jellyfin/mobile/webapp/WebViewFragment.kt  |  7 ++++++-
- 9 files changed, 43 insertions(+), 13 deletions(-)
+ 9 files changed, 47 insertions(+), 14 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-index e655ecb4..1550969e 100644
+index e655ecb4..f06f0075 100644
 --- a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-@@ -20,6 +20,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+@@ -20,6 +20,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import androidx.lifecycle.withStarted
 +import io.github.jayo38.vidazmo.Actualizaciones
++import io.github.jayo38.vidazmo.Arranque
 +import io.github.jayo38.vidazmo.Direcciones
  import kotlinx.coroutines.flow.collectLatest
  import kotlinx.coroutines.launch
  import org.jellyfin.mobile.events.ActivityEventHandler
-@@ -139,6 +141,9 @@ class MainActivity : AppCompatActivity() {
+@@ -95,7 +98,8 @@ class MainActivity : AppCompatActivity() {
+     }
+ 
+     override fun onCreate(savedInstanceState: Bundle?) {
+-        installSplashScreen()
++        // Sin la animación de salida: el logo parpadeaba antes de la tapa de Arranque
++        installSplashScreen().setOnExitAnimationListener { it.remove() }
+         setupKoinFragmentFactory()
+         enableEdgeToEdge(
+             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+@@ -103,6 +107,7 @@ class MainActivity : AppCompatActivity() {
+         )
+         super.onCreate(savedInstanceState)
+         setContentView(R.layout.activity_main)
++        Arranque.tapar(this)
+ 
+         // Check WebView support
+         if (!isWebViewSupported()) {
+@@ -139,6 +144,9 @@ class MainActivity : AppCompatActivity() {
              }
          }
  

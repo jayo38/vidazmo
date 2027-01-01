@@ -90,7 +90,7 @@
         c.setAttribute('aria-modal', 'true');
         c.setAttribute('aria-label', etiqueta);
         document.body.appendChild(c);
-        capas.push({ nodo: c, alCerrar: alCerrar, antes: document.activeElement });
+        capas.push({ nodo: c, alCerrar: alCerrar, antes: document.activeElement, sitio: location.href });
         history.pushState(history.state, '', location.href);
         // En la app, el botón atrás cierra la pantalla en vez de salir
         if (window.NavigationHelper) window.NavigationHelper.goBack = function () { history.back(); };
@@ -111,8 +111,11 @@
 
     window.vidazmoCapas = { abrir: abrirCapa, cerrar: cerrarCapa }; // para bibliotecas.js y ficha.js
 
-    window.addEventListener('popstate', function () {
+    // El primero en enterarse: Jellyfin Enhanced se queda con el aviso en sus páginas y la capa no se cerraba
+    window.addEventListener('popstate', function (e) {
         if (!capas.length) return;
+        // Solo se cierra la capa: si Jellyfin se entera, vuelve a cargar la página. Del vídeo sí hay que salir
+        if (capas[capas.length - 1].sitio === location.href && !document.querySelector('#videoOsdPage:not(.hide)')) e.stopImmediatePropagation();
         do {
             var c = capas.pop();
             c.nodo.remove();
@@ -122,7 +125,7 @@
         } while (cerrarTodas && capas.length);
         cerrarTodas = false;
         if (!capas.length && window.NavigationHelper) delete window.NavigationHelper.goBack;
-    });
+    }, true);
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || !capas.length) return;

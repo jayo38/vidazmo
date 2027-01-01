@@ -117,6 +117,23 @@ html[data-theme="light"] .vidazmo-biblio-pestanas [aria-current] { background: #
 html:not(.layout-tv) .libraryPage .itemsViewSettingsContainer :is(.btnPlay, .btnQueue, .btnShuffle) { display: none !important; }
 .vidazmo-biblio header .MuiButtonGroup-text .MuiButton-root { border: 0; }
 
+/* Varias a la vez */
+.vidazmo-biblio-varias { flex: none; order: 99; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.vidazmo-biblio-varias .material-icons { font-size: 26px; }
+.vidazmo-biblio-varias:active { background: rgba(127, 127, 127, .3); }
+.vidazmo-biblio-varias:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+/* Mientras se elige, lo demás no se toca: llevaría a otra página */
+.vidazmo-biblio:has(.selectionCommandsPanel) header.MuiAppBar-root { visibility: hidden; }
+.vidazmo-biblio:has(.selectionCommandsPanel) .vidazmo-nav { display: none; }
+.vidazmo-biblio:has(.selectionCommandsPanel) .vidazmo-portada { opacity: .3; pointer-events: none; }
+.vidazmo-biblio .selectionCommandsPanel { gap: 8px; padding-bottom: 12px; background: #1c1c21; color: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
+.vidazmo-biblio .selectionCommandsPanel :is(.itemSelectionCount, .btnCloseSelectionPanel) { color: #fff !important; }
+.vidazmo-biblio .itemSelectionCount { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; }
+.vidazmo-biblio .itemSelectionCount:empty::after { content: 'Toca las que quieras'; }
+.vidazmo-biblio .itemSelectionCount:empty ~ .btnSelectionPanelOptions { display: none; }
+.vidazmo-biblio .btnSelectionPanelOptions { display: flex; align-items: center; gap: 4px; margin: 0; padding: 9px 16px 9px 10px; border-radius: 22px; background: #fff; color: #000; }
+.vidazmo-biblio .btnSelectionPanelOptions::after { content: 'Opciones'; font-size: 16px; font-weight: 600; }
+
 /* Filtrar, con su nombre: ahí está lo que antes eran pestañas */
 .vidazmo-biblio header .MuiButtonGroup-text .MuiButton-root:has(.MuiBadge-root)::after { content: 'Filtrar'; margin-inline-start: 6px; font-size: 14px; font-weight: 600; text-transform: none; }
 #filter-popover .MuiPopover-paper { display: flex; flex-direction: column; width: 320px !important; max-height: 70% !important; border-radius: 12px; }
@@ -196,6 +213,8 @@ html:not(.layout-tv) .vertical-list .listItem:is([data-type="Movie"], [data-type
 @media (max-width: 899px) {
     /* El título, en el hueco de la primera línea */
     .vidazmo-biblio-titulo { position: absolute; top: -48px; left: 16px; max-width: calc(100vw - 180px); overflow: hidden; text-overflow: ellipsis; font-size: 20px; }
+    /* Jellyfin Enhanced pone los iconos a la izquierda, justo donde va el título */
+    .vidazmo-biblio .MuiAppBar-root .je-header-actions-host.je-header-actions-host > :first-child { margin-inline-start: auto !important; }
     .vidazmo-biblio-atras .vidazmo-biblio-titulo { left: 60px; max-width: calc(100vw - 224px); }
     .vidazmo-biblio header .MuiToolbar-root:nth-child(2) { flex-wrap: nowrap !important; gap: 4px; min-height: 44px; }
     .vidazmo-biblio .vidazmo-biblio-cabecera ~ * { flex: none !important; margin: 0 !important; }

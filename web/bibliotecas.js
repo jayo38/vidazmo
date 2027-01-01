@@ -161,6 +161,7 @@
     /* Jellyfin cierra la app con «atrás» en todo lo que cuelga del inicio. En las otras pestañas, mejor volver a Inicio.
        Las capas de mando.js ponen lo suyo encima y lo quitan al cerrarse: se vuelve a poner en la siguiente revisión */
     function alInicio() { location.hash = '#/home'; }
+    function unPaso() { history.back(); }
     function atras() {
         // Buscar dentro de una biblioteca no es la pestaña: de ahí se vuelve a la biblioteca
         var busca = raiz.classList.contains('vidazmo-con-nav') && /^#\/search/.test(location.hash) && !/[?&]parentId=/i.test(location.hash);
@@ -169,8 +170,10 @@
         if (!n) return;
         var toca = busca || (raiz.classList.contains('vidazmo-con-nav') && (enPagina() || /^#\/home.*tab=1/.test(location.hash)));
         var suyo = Object.prototype.hasOwnProperty.call(n, 'goBack');
-        if (toca && !suyo) n.goBack = alInicio;
-        else if (!toca && suyo && n.goBack === alInicio) delete n.goBack;
+        // Jellyfin no sabe que está en una página de Enhanced (Solicitudes): cree seguir en el inicio y cerraba la app
+        var hace = document.querySelector('[id^="je-"][id$="-page"]:not(.hide)') ? unPaso : toca ? alInicio : null;
+        if (hace && (!suyo || n.goBack === alInicio || n.goBack === unPaso)) n.goBack = hace;
+        else if (!hace && suyo && (n.goBack === alInicio || n.goBack === unPaso)) delete n.goBack;
     }
 
     /* ---- Página de una biblioteca ---- */
@@ -227,6 +230,19 @@
 
         raiz.classList.toggle('vidazmo-biblio-musica', /^#\/(music|playlists)\b/.test(location.hash));
 
+        // 3 puntos: varias a la vez. En la vista de lista Jellyfin no deja seleccionar
+        var varias = suya.querySelector('.vidazmo-biblio-varias');
+        var sirve = /^#\/(movies|tv)\b/.test(location.hash) && !!(pag && pag.querySelector('.itemsContainer .card[data-id]'));
+        if (varias && !sirve) varias.remove();
+        if (!varias && sirve) {
+            varias = el('button', 'vidazmo-biblio-varias');
+            varias.type = 'button';
+            varias.setAttribute('aria-label', 'Más opciones');
+            varias.appendChild(icono('more_vert'));
+            varias.addEventListener('click', menuVarias);
+            suya.appendChild(varias);
+        }
+
         // Las flechas de página, solo si hay más de una
         var grupos = suya.querySelectorAll('.MuiButtonGroup-text');
         var flechas = grupos.length > 1 ? grupos[grupos.length - 1].querySelectorAll('button') : [];
@@ -252,23 +268,136 @@
         }
     }
 
-    /* ---- Filtrar, ordenar y vista: que «atrás» los cierre, en vez de salir de la biblioteca ---- */
+    /* ---- Varias a la vez: la selección de Jellyfin, sin tener que saber que se abre dejando pulsado un cartel ---- */
+    window.vidazmoVarias = true; // para administrar.js
+    function menuVarias() {
+        var fondo = window.vidazmoCapas.abrir('vidazmo-hoja', 'Varias a la vez');
+        fondo.addEventListener('click', function (e) { if (e.target === fondo) window.vidazmoCapas.cerrar(); });
+        var caja = el('div', 'vidazmo-hoja-caja');
+        caja.appendChild(el('h2', '', 'Varias a la vez'));
+        [
+            ['check_box', 'Seleccionar varias', 'Toca las que quieras y luego «Opciones»: añadir a una lista, marcar como vistas…', false],
+            ['select_all', 'Seleccionar todas', 'Las de esta página', true]
+        ].forEach(function (x) {
+            var b = el('button', 'vidazmo-opcion');
+            b.type = 'button';
+            b.appendChild(icono(x[0]));
+            var t = el('span', 'vidazmo-texto', x[1]);
+            t.appendChild(el('small', '', x[2]));
+            b.appendChild(t);
+            b.addEventListener('click', function () { window.vidazmoCapas.cerrar(function () { seleccionar(x[3]); }); });
+            caja.appendChild(b);
+        });
+        fondo.appendChild(caja);
+        caja.querySelector('button').focus({ preventScroll: true });
+    }
+
+    /* Jellyfin solo la empieza dejando pulsado un cartel, y lo marca. Con uno de mentira empieza sin nada marcado */
+    function seleccionar(todas) {
+        var zona = [].filter.call(document.querySelectorAll('.libraryPage .itemsContainer'), function (z) { return z.offsetWidth && z.querySelector('.card[data-id]'); })[0];
+        if (!zona) return;
+        var falsa = el('div', 'card');
+        falsa.style.display = 'none';
+        zona.appendChild(falsa);
+        // Con ratón tarda medio segundo, y moverlo la anularía
+        var quieto = ['mousemove', 'mouseup', 'mouseleave'];
+        function parar(e) { e.stopPropagation(); }
+        quieto.forEach(function (t) { window.addEventListener(t, parar, true); });
+        ['mousedown', 'contextmenu'].forEach(function (t) { falsa.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true })); });
+        var veces = 0;
+        var mirar = setInterval(function () {
+            var ya = document.querySelector('.selectionCommandsPanel');
+            if (!ya && ++veces < 60) return;
+            clearInterval(mirar);
+            falsa.remove();
+            quieto.forEach(function (t) { window.removeEventListener(t, parar, true); });
+            if (!ya) return;
+            if (todas) zona.querySelectorAll('.chkItemSelect').forEach(marcar);
+            var arriba = zona.getBoundingClientRect().top - ya.offsetHeight - 12;
+            if (arriba > 0) window.scrollBy({ top: arriba });
+        }, 50);
+    }
+
+    function marcar(c) {
+        c.checked = true;
+        c.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Sin nada marcado, Jellyfin cree que no se está seleccionando y abriría la película
+    document.addEventListener('click', function (e) {
+        var p = e.target.closest && e.target.closest('.itemSelectionPanel');
+        var cuantas = document.querySelector('.itemSelectionCount');
+        if (!p || !cuantas || cuantas.textContent) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setTimeout(function () { marcar(p.querySelector('.chkItemSelect')); }, 0); // lo anterior desmarca la casilla al acabar
+    }, true);
+
+    /* Sus opciones son un menú de Jellyfin, que lleva su propio «atrás»: antes se quita el nuestro. 1: quitado; 2: menú abierto; 3: recién cerrado */
+    var suelta = 0;
+    var SELECCION = '.selectionCommandsPanel';
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.btnSelectionPanelOptions');
+        if (!b || !ajena || ajena.es !== SELECCION) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (suelta) return;
+        suelta = 1;
+        setTimeout(function () { if (suelta === 1) suelta = 0; }, 10000); // si el menú no llega
+        window.vidazmoCapas.cerrar(function () { ajena = null; ajenaCerrando = false; b.click(); });
+    }, true);
+
+    /* ---- Ventanas que no son nuestras: que «atrás» las cierre, en vez de salir de la página ---- */
     var MENUS = '#filter-popover, #sort-popover, #selectview-popover';
-    var menuAbierto = false;
-    var menuCerrando = false;
-    function menus() {
-        var m = document.querySelector(MENUS); // Jellyfin quita el id en cuanto se cierra
-        if (menuCerrando || !!m === menuAbierto || !window.vidazmoCapas) return;
-        if (!m) {
-            menuCerrando = true;
-            return window.vidazmoCapas.cerrar();
-        }
-        menuAbierto = true;
-        window.vidazmoCapas.abrir('vidazmo-capa-menu', '', function () {
-            menuCerrando = true;
+    var AJENAS = [
+        { es: SELECCION, sola: function () { return suelta > 0; }, cerrar: function () {
+            var x = !suelta && document.querySelector('.btnCloseSelectionPanel');
+            if (x) x.click();
+        } },
+        // Filtrar, ordenar y vista
+        { es: MENUS, cerrar: function () {
             var fondo = document.querySelector(MENUS.replace(/popover/g, 'popover > .MuiBackdrop-root'));
             if (fondo) fondo.click();
-            setTimeout(function () { menuAbierto = menuCerrando = false; pronto(); }, 300);
+        } },
+        // El panel de Jellyfin Enhanced. Las versiones nuevas ya lo hacen solas, y dejan su marca en el historial
+        { es: '#jellyfin-enhanced-panel', sola: function () { return !!(history.state && history.state.jeSettings); }, cerrar: function () {
+            var x = document.getElementById('closeSettingsPanel');
+            if (x) x.click();
+        } },
+        // El tráiler de YouTube mientras carga, o si no llega a empezar. Al empezar, Jellyfin pasa a su página de vídeo
+        { es: '.youtubePlayerContainer.onTop', cerrar: function () {
+            var t = document.querySelector('.youtubePlayerContainer');
+            if (enVideo) return history.back(); // se vuelve del tráiler: falta nuestro paso
+            if (!t) return;
+            t.remove();
+            document.body.classList.remove('hide-scroll');
+            if (window.Dashboard && window.Dashboard.hideLoadingMsg) window.Dashboard.hideLoadingMsg();
+        } }
+    ];
+    var ajena = null;
+    var ajenaCerrando = false;
+    var enVideo = false;
+    function ajenas() {
+        var menu = suelta && document.querySelector('.actionSheet');
+        if (menu) suelta = 2;
+        else if (suelta === 2) {
+            suelta = 3; // lo elegido puede abrir otra ventana de Jellyfin: un momento, para no ponernos en medio
+            setTimeout(function () { suelta = 0; pronto(); }, 600);
+        }
+        if (ajenaCerrando || !window.vidazmoCapas) return;
+        if (/^#\/video/.test(location.hash)) { enVideo = !!ajena; return; }
+        if (ajena) {
+            if (document.querySelector(ajena.es)) return; // Jellyfin quita el id en cuanto se cierra
+            ajenaCerrando = true;
+            return window.vidazmoCapas.cerrar();
+        }
+        ajena = AJENAS.filter(function (v) { return document.querySelector(v.es) && !(v.sola && v.sola()); })[0] || null;
+        if (!ajena) return;
+        window.vidazmoCapas.abrir('vidazmo-capa-menu', '', function () {
+            ajenaCerrando = true;
+            ajena.cerrar();
+            if (suelta) return;
+            setTimeout(function () { ajena = null; ajenaCerrando = enVideo = false; pronto(); }, 300);
         }).hidden = true;
     }
 
@@ -305,7 +434,7 @@
                 bibliotecas();
                 atras();
                 favoritos();
-                menus();
+                ajenas();
                 if (!/^#\/video/.test(location.hash)) pagina();
             } catch (e) { console.debug('Vidazmo', e); }
         });

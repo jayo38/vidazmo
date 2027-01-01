@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Jellyfin.Data.Events.Users;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
@@ -45,6 +46,10 @@ public class Ajustes : BasePluginConfiguration
 
     /// <summary>Color de cada usuario sin foto: «código:número».</summary>
     public string[] Colores { get; set; } = [];
+
+    /// <summary>Mover con Radarr y Sonarr. No va en lo que Jellyfin enseña de la configuración, porque lleva las claves: se ve y se cambia en Vidazmo/Mover/Ajustes.</summary>
+    [JsonIgnore]
+    public AjustesMover Mover { get; set; } = new();
 }
 
 public class Complemento : BasePlugin<Ajustes>, IHasWebPages
@@ -53,6 +58,17 @@ public class Complemento : BasePlugin<Ajustes>, IHasWebPages
         : base(paths, xml) => Instancia = this;
 
     public static Complemento? Instancia { get; private set; }
+
+    /// <summary>Las pantallas de ajustes guardan la configuración entera, pero lo de mover no les llega: se conserva.</summary>
+    public override void UpdateConfiguration(BasePluginConfiguration configuration)
+    {
+        if (configuration is Ajustes nuevos)
+        {
+            nuevos.Mover = Configuration.Mover;
+        }
+
+        base.UpdateConfiguration(configuration);
+    }
 
     public override string Name => "Vidazmo";
 

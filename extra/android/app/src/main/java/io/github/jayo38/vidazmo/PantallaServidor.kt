@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -228,7 +229,7 @@ private fun CampoDireccion(
         enabled = activo,
         singleLine = true,
         shape = forma,
-        modifier = Modifier.fillMaxWidth().height(56.dp).border(1.dp, if (fallo) ROJO else BORDE, forma),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).border(1.dp, if (fallo) ROJO else BORDE, forma),
         placeholder = { Text(stringResource(R.string.vidazmo_servidor_ejemplo), color = GRIS, maxLines = 1) },
         leadingIcon = {
             Icon(Icons.Outlined.Language, contentDescription = null, tint = GRIS, modifier = Modifier.padding(start = 6.dp))
@@ -263,7 +264,7 @@ private fun BotonConectar(activo: Boolean, probando: Boolean, alTocar: () -> Uni
         enabled = activo && !probando,
         shape = CircleShape,
         elevation = null,
-        modifier = Modifier.fillMaxWidth().height(54.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
         colors = ButtonDefaults.buttonColors(
             backgroundColor = Color.White,
             contentColor = Color.Black,

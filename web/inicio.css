@@ -131,7 +131,7 @@ html[data-theme="light"].vidazmo-cabecera header.MuiAppBar-root::before { opacit
     line-height: 1.45;
     color: #dadada;
 }
-.vidazmo-portada-botones { display: flex; gap: 10px; width: 100%; max-width: 420px; }
+.vidazmo-portada-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; max-width: 420px; }
 .vidazmo-portada-botones button {
     display: flex;
     align-items: center;

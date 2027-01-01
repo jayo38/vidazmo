@@ -789,4 +789,4 @@ html:not(.layout-tv) .itemDetailPage.vidazmo-ficha #listChildrenCollapsible .lis
 
 /* Botones de debajo de «Continuar»: una sola línea y con el icono en el centro. Volver a empezar sobra: basta con arrastrar la barra */
 html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnReplay { display: none !important; }
-html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton-icon { display: block; width: 1em !important; height: 1em !important; padding: 0 !important; line-height: 1 !important; }
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailButton-icon { display: block; width: auto !important; height: auto !important; padding: 0 !important; line-height: 1 !important; }
