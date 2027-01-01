@@ -673,8 +673,9 @@
         }).catch(function () { jefe = { id: '', es: false }; });
     }
 
-    // para perfil.js y ajustes.js
+    // para perfil.js, ajustes.js y ficha.js
     window.vidazmoAdministrar = {
+        confirmar: confirmar,
         abrir: abrir,
         es: function () { mirar(); return jefe.es && jefe.id === api().getCurrentUserId(); }
     };

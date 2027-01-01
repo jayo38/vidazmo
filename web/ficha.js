@@ -199,6 +199,137 @@
         });
     }
 
+    /* ---- Tráiler: fuera de los botones, justo antes de «También disponible en…» (de Jellyfin Enhanced) o al final ---- */
+    function ponerTrailer(pagina) {
+        var suyo = pagina.querySelector('.mainDetailButtons .btnPlayTrailer');
+        var donde = pagina.querySelector('.detailSectionContent');
+        var mio = pagina.querySelector('.vidazmo-ficha-trailer');
+        if (!suyo || !donde) return;
+        if (suyo.classList.contains('hide')) { if (mio) mio.remove(); return; }
+        if (!mio) {
+            mio = el('button', 'vidazmo-ficha-trailer');
+            mio.type = 'button';
+            var ico = el('span', 'material-icons play_circle_outline');
+            ico.setAttribute('aria-hidden', 'true');
+            mio.appendChild(ico);
+            mio.appendChild(el('span', '', 'Ver tráiler'));
+            mio.addEventListener('click', function () { pagina.querySelector('.btnPlayTrailer').click(); });
+        }
+        var otros = donde.querySelector('.streaming-lookup-container');
+        if (otros) { if (otros.previousElementSibling !== mio) otros.before(mio); } else if (mio.parentNode !== donde) donde.appendChild(mio);
+    }
+
+    /* ---- Descargar, a la vista. Jellyfin solo enseña su botón en los libros ---- */
+    function ponerDescargar(a, pagina, item) {
+        var botones = pagina.querySelector('.mainDetailButtons');
+        var suyo = botones && botones.querySelector('.btnDownload');
+        var mio = botones && botones.querySelector('.vidazmo-ficha-descargar');
+        if (mio) mio.remove();
+        if (!suyo || item.Type === 'Book') return;
+        suyo.classList.add('hide');
+        var app = window.NativeShell && window.NativeShell.AppHost;
+        if (app && app.supports && !app.supports('filedownload')) return;
+        var varios = item.Type === 'Series' || item.Type === 'Season';
+        (varios ? a.getCurrentUser().then(function (u) { return u.Policy.EnableContentDownloading; }) : Promise.resolve(item.CanDownload)).then(function (si) {
+            if (!si || !pagina.isConnected || pagina.dataset.vidazmoId !== item.Id) return;
+            botones.querySelectorAll('.vidazmo-ficha-descargar').forEach(function (x) { x.remove(); });
+            var b = suyo.cloneNode(true);
+            b.classList.remove('btnDownload', 'hide');
+            b.classList.add('vidazmo-ficha-descargar');
+            b.title = varios ? 'Descargar los capítulos' : 'Descargar';
+            b.setAttribute('aria-label', b.title);
+            b.addEventListener('click', function () {
+                if (varios) descargarTodos(pagina, item);
+                else if (b.dataset.estado) window.NativeShell.openDownloadManager();
+                else suyo.click();
+            });
+            botones.insertBefore(b, botones.querySelector('.vidazmo-ficha-btn-pistas, .btnMoreCommands'));
+            if (!varios) seguirDescarga(b, item.Id);
+        }).catch(function (e) { console.debug('Vidazmo ficha', e); });
+    }
+
+    /* En la app, el botón dice cómo va. En un navegador la descarga la lleva él */
+    var ESTADOS = { HECHA: 'Ya está descargada', PAUSA: 'Descarga en pausa', ERROR: 'La descarga ha fallado', SIN_RED: 'Sin conexión: sigue sola', ESPERA_WIFI: 'Esperando wifi', SIN_SERVIDOR: 'El servidor no responde: sigue sola' };
+    var DIBUJOS = { HECHA: 'download_done', PAUSA: 'pause_circle_outline', ERROR: 'error_outline', SIN_RED: 'cloud_off', ESPERA_WIFI: 'wifi_off', SIN_SERVIDOR: 'cloud_off' };
+    function seguirDescarga(b, id) {
+        var app = window.VidazmoApp;
+        if (!app || !app.descarga) return;
+        var ico = b.querySelector('.material-icons');
+        var normal = ico.className;
+        (function mira() {
+            if (!b.isConnected) return;
+            if (b.offsetWidth && !document.hidden) {
+                var d = JSON.parse(app.descarga(id) || '{}');
+                var firma = (d.estado || '') + (d.parte || 0);
+                if (b.dataset.firma !== firma) {
+                    b.dataset.firma = firma;
+                    b.dataset.estado = d.estado || '';
+                    var bajando = d.estado === 'BAJANDO';
+                    ico.className = bajando ? 'vidazmo-ficha-parte' : d.estado ? 'material-icons ' + (DIBUJOS[d.estado] || 'downloading') : normal;
+                    ico.textContent = bajando ? d.parte + ' %' : '';
+                    b.title = bajando ? 'Descargando: ' + d.parte + ' %' : d.estado ? ESTADOS[d.estado] || 'En cola' : 'Descargar';
+                    b.setAttribute('aria-label', b.title);
+                }
+            }
+            setTimeout(mira, 1000);
+        })();
+    }
+
+    /* Son muchos: se pregunta. Los baja Jellyfin con la opción de sus 3 puntos */
+    function descargarTodos(pagina, item) {
+        var seguir = function () {
+            raiz.classList.add('vidazmo-menu-oculto');
+            pagina.querySelector('.btnMoreCommands').click();
+            var hasta = Date.now() + 5000;
+            (function busca() {
+                var o = document.querySelector('.actionSheet [data-id="downloadall"]');
+                if (!o && Date.now() < hasta) return setTimeout(busca, 50);
+                if (o) o.click();
+                setTimeout(function () { raiz.classList.remove('vidazmo-menu-oculto'); }, 400);
+            })();
+        };
+        var n = item.RecursiveItemCount || item.ChildCount;
+        window.vidazmoAdministrar.confirmar('¿Descargar ' + (item.Type === 'Season' ? 'la temporada' : 'la serie entera') + '?',
+            (n ? (n === 1 ? 'Es 1 capítulo' : 'Son ' + n + ' capítulos') + '. ' : '') + 'Para uno solo, entra en ese capítulo.', 'Descargar').then(seguir, function () { /* cancelado */ });
+    }
+
+    /* ---- Corazón de favoritos: cada uno puede esconderlo, menos quien salva con él lo de «Se va pronto» ---- */
+    var corazon = { quien: '', promesa: null };
+    function verCorazon(nuevo) {
+        var a = window.ApiClient;
+        var quien = a.serverId() + a.getCurrentUserId();
+        if (corazon.quien !== quien || nuevo) {
+            corazon = { quien: quien };
+            var mio = corazon;
+            mio.promesa = Promise.all([a.getDisplayPreferences('vidazmo', a.getCurrentUserId(), 'vidazmo'), window.vidazmoFilas ? window.vidazmoFilas.seVa() : { salva: true }]).then(function (r) {
+                return { escondido: !!r[0].CustomPrefs && r[0].CustomPrefs.sinCorazon === 'true', salva: !!r[1].salva };
+            }).catch(function (e) {
+                console.debug('Vidazmo ficha', e);
+                if (corazon === mio) corazon = { quien: '' };
+                return { escondido: false, salva: false };
+            });
+        }
+        return corazon.promesa;
+    }
+
+    function esconderCorazon(si) {
+        var a = window.ApiClient;
+        return a.getDisplayPreferences('vidazmo', a.getCurrentUserId(), 'vidazmo').then(function (p) {
+            p.CustomPrefs = p.CustomPrefs || {};
+            p.CustomPrefs.sinCorazon = String(!!si);
+            return a.updateDisplayPreferences('vidazmo', p, a.getCurrentUserId(), 'vidazmo');
+        }).then(function () {
+            // Una ficha ya abierta se queda guardada y no se vuelve a pintar
+            document.querySelectorAll('.itemDetailPage').forEach(ponerCorazon);
+            return verCorazon();
+        });
+    }
+
+    function ponerCorazon(pagina) {
+        // Se mira cada vez: el administrador puede haber elegido ahora a esta cuenta para salvar
+        verCorazon(true).then(function (r) { pagina.classList.toggle('vidazmo-ficha-sin-corazon', r.escondido && !r.salva); });
+    }
+
     /* ---- Hoja desde abajo para Vídeo, audio y subtítulos ---- */
     function restaurarPistas() {
         if (!hojaActiva) return;
@@ -543,6 +674,9 @@
             ponerSeVa(pagina, item);
             prepararSinopsis(pagina);
             prepararPistas(pagina);
+            ponerDescargar(a, pagina, item);
+            ponerCorazon(pagina);
+            ponerTrailer(pagina);
             ponerIrASerie(pagina, item);
             if (item.Type !== 'Series') pedida = null;
 
@@ -585,6 +719,7 @@
         // Jellyfin rellena trackSelections y overview de forma asíncrona: re-enganchamos si cambian
         if (pagina.dataset.vidazmoId === id) {
             prepararPistas(pagina);
+            ponerTrailer(pagina);
             colocarTemporada(pagina, id);
             if (!pagina.querySelector('.vidazmo-ficha-sinopsis-mas')) {
                 var ov = pagina.querySelector('.detailSectionContent .overview');
@@ -599,6 +734,8 @@
 
     /* Algo ha cambiado: botón y capítulos otra vez, en la misma temporada */
     window.vidazmoFicha = {
+        corazon: verCorazon, // para ajustes.js
+        esconderCorazon: esconderCorazon,
         alDia: function () {
             var pagina = /^#\/details/.test(location.hash) && paginaActiva();
             if (!pagina || !pagina.dataset.vidazmoId || hojaActiva) return;

@@ -25,7 +25,7 @@
     };
 
     /* ---- Categorías ---- */
-    // enlace: la entrada de Jellyfin que se pulsa. Si no está en este aparato, la categoría no sale
+    // enlace: la entrada de Jellyfin que se pulsa. app: lo que abre nuestra app. Si no está en este aparato, la categoría no sale
     var CATEGORIAS = {
         // Estas tres son trozos de la misma página de Jellyfin, que mezclaba demasiado
         video: { titulo: 'Calidad de imagen', detalle: 'Si se corta o se ve borroso', dibujo: 'high_quality', color: '#d92d3a', enlace: '.lnkPlaybackPreferences', grupo: 0 },
@@ -34,8 +34,10 @@
         capitulos: { titulo: 'Capítulos e intros', detalle: 'Saltar intros, siguiente capítulo', dibujo: 'skip_next', color: '#00838f', enlace: '.lnkPlaybackPreferences', grupo: 0 },
         aspecto: { titulo: 'Aspecto', detalle: 'Colores, fondos, idioma de los menús', dibujo: 'palette', color: '#7b3fc4', enlace: '.lnkDisplayPreferences', grupo: 1 },
         inicio: { titulo: 'Pantalla de inicio', detalle: 'Qué filas salen y en qué orden', dibujo: 'home', color: '#1976d2', enlace: '.lnkHomePreferences', grupo: 1 },
+        favoritos: { titulo: 'Corazón de favoritos', detalle: 'Que salga en las fichas', dibujo: 'favorite', color: '#c2417c', grupo: 1 },
         app: { titulo: 'La app en este móvil', detalle: 'Reproductor, dirección del servidor, versión', dibujo: 'phone_android', color: '#4a5568', enlace: '.clientSettings', grupo: 2 },
-        descargas: { titulo: 'Descargas', detalle: 'Lo que has guardado para ver sin internet', dibujo: 'download', color: '#00838f', enlace: '.downloadManager', grupo: 2 },
+        direcciones: { titulo: 'Direcciones del servidor', detalle: 'En casa, Tailscale y pública', dibujo: 'dns', color: '#1976d2', app: 'direcciones', grupo: 2 },
+        descargas: { titulo: 'Ajustes de descargas', detalle: 'Con wifi o datos, y en qué carpeta', dibujo: 'download', color: '#00838f', app: 'ajustesDescargas', grupo: 2 },
         mando: { titulo: 'Mando y teclado', detalle: 'Usar un mando de juegos', dibujo: 'gamepad', color: '#4a5568', enlace: '.lnkControlsPreferences', grupo: 2 },
         conectar: { titulo: 'Conectar otro aparato', detalle: 'Entrar en una tele u ordenador con un código', dibujo: 'phonelink_lock', color: '#c2417c', enlace: '.lnkQuickConnectPreferences', grupo: 2 },
         cuenta: { titulo: 'Mi cuenta', enlace: '.lnkUserProfile' },
@@ -134,8 +136,12 @@
         ['app', '', 'Versión de la app', 'actualizar sola datos moviles wifi'],
         ['mando', '.chkEnableGamepad', 'Usar un mando de juegos', 'gamepad consola'],
         ['mando', '.chkSmoothScroll', 'Desplazamiento suave', 'movimiento'],
-        ['descargas', '', 'Ver o borrar lo descargado', 'sin internet guardado espacio memoria avion'],
+        ['descargas', '', 'Descargar con wifi o con datos', 'descargas sin internet moviles red itinerancia'],
+        ['descargas', '', 'Carpeta de las descargas', 'guardar espacio memoria tarjeta'],
+        ['direcciones', '', 'IP o dominio del servidor', 'direccion ip casa fuera tailscale publica dominio cambiar de servidor conexion'],
         ['conectar', '', 'Entrar en la tele con un código', 'conexion rapida quick connect iniciar sesion ordenador'],
+
+        ['favoritos', '', 'Esconder el corazón de favoritos', 'quitar me gusta boton ficha'],
 
         ['admin', '', 'Añadir, borrar o cambiar usuarios', 'cuenta crear familia contraseña'],
         ['admin', '', 'Qué bibliotecas ve cada usuario', 'permisos acceso niños'],
@@ -203,7 +209,7 @@
     /* La app Vidazmo se presenta con un número suelto; la oficial, con 2.7.3 */
     function esVidazmo() { return !!(window.NativeShell && window.NativeShell.openClientSettings) && /^\d+$/.test(window.ApiClient.appVersion()); }
 
-    function hay(pagina, c) { return c === 'admin' ? admin() : !!pagina.querySelector(CATEGORIAS[c].enlace); }
+    function hay(pagina, c) { return c === 'admin' ? admin() : c === 'favoritos' ? !!window.vidazmoFicha : CATEGORIAS[c].app ? !!(window.VidazmoApp && window.VidazmoApp[CATEGORIAS[c].app]) : !!pagina.querySelector(CATEGORIAS[c].enlace); }
 
     var PARTES = ['video', 'audio', 'capitulos'];
     var parte = 'video';
@@ -213,6 +219,16 @@
     function ir(pagina, c, donde) {
         buscado = donde ? { donde: donde, hasta: Date.now() + 8000 } : null;
         if (c === 'admin') return window.vidazmoAdministrar.abrir();
+        if (CATEGORIAS[c].app) return window.VidazmoApp[CATEGORIAS[c].app]();
+        if (c === 'favoritos') {
+            // Está en esta misma página
+            var campo = pagina.querySelector('.vidazmo-buscar input');
+            campo.value = '';
+            campo.dispatchEvent(new Event('input'));
+            pagina.querySelector('.vidazmo-ajustes-corazon').scrollIntoView({ block: 'center' });
+            pagina.querySelector('.vidazmo-ajustes-corazon').focus({ preventScroll: true });
+            return;
+        }
         if (PARTES.indexOf(c) >= 0) {
             parte = c;
             try { sessionStorage.setItem('vidazmo-ajustes-parte', c); } catch (e) { /* solo se pierde al recargar */ }
@@ -234,6 +250,31 @@
         b.addEventListener('click', accion);
         donde.appendChild(b);
         return b;
+    }
+
+    /* Una palanca. Quien salva películas de «Se va pronto» no puede esconder el corazón: las perdería */
+    function corazon(donde) {
+        var b = fila(donde, globo('favoritos'), CATEGORIAS.favoritos.titulo, CATEGORIAS.favoritos.detalle, function () {
+            if (b.getAttribute('aria-disabled') === 'true') return;
+            var si = b.getAttribute('aria-checked') !== 'true';
+            b.setAttribute('aria-checked', si);
+            b.setAttribute('aria-disabled', 'true');
+            window.vidazmoFicha.esconderCorazon(!si).then(poner, function () {
+                poner({ escondido: si });
+                b.querySelector('small').textContent = 'No se ha podido guardar. Prueba otra vez.';
+            });
+        });
+        b.classList.add('vidazmo-ajustes-corazon');
+        b.lastChild.replaceWith(el('span', 'vidazmo-ajustes-palanca'));
+        b.setAttribute('role', 'switch');
+        b.setAttribute('aria-checked', 'true');
+        b.setAttribute('aria-disabled', 'true');
+        function poner(r) {
+            b.setAttribute('aria-checked', !r.escondido || !!r.salva);
+            b.querySelector('small').textContent = r.salva ? 'No se puede esconder: con él salvas películas de «Se va pronto»' : CATEGORIAS.favoritos.detalle;
+            if (!r.salva) b.removeAttribute('aria-disabled');
+        }
+        window.vidazmoFicha.corazon(true).then(poner);
     }
 
     function grupo(donde) {
@@ -271,7 +312,7 @@
             listas.push(cosa);
         }
         Object.keys(CATEGORIAS).forEach(function (c) {
-            if (hay(pagina, c)) mira(CATEGORIAS[c].titulo, CATEGORIAS[c].detalle || '', { c: c, detalle: CATEGORIAS[c].detalle, extra: 0.4 });
+            if (c !== 'favoritos' && hay(pagina, c)) mira(CATEGORIAS[c].titulo, CATEGORIAS[c].detalle || '', { c: c, detalle: CATEGORIAS[c].detalle, extra: 0.4 });
         });
         OPCIONES.forEach(function (o) {
             // Las raras sin nombre propio no se enseñan: se llegaría a algo que no se entiende
@@ -319,7 +360,8 @@
 
     function sueltas(pagina) {
         // Lo que añaden otros complementos
-        var mias = Object.keys(CATEGORIAS).map(function (c) { return CATEGORIAS[c].enlace; }).filter(Boolean).join(',');
+        // «Descargas» no es un ajuste: está en el panel lateral
+        var mias = Object.keys(CATEGORIAS).map(function (c) { return CATEGORIAS[c].enlace; }).filter(Boolean).concat('.downloadManager').join(',');
         return Array.from(pagina.querySelectorAll('.readOnlyContent > .verticalSection:first-child > a, .readOnlyContent > .verticalSection:first-child > button'))
             .filter(function (a) { return !a.matches(mias); });
     }
@@ -352,6 +394,7 @@
             todo.appendChild(el('h2', 'vidazmo-ajustes-rotulo', GRUPOS[n]));
             var g = grupo(todo);
             cs.forEach(function (c) {
+                if (c === 'favoritos') return corazon(g);
                 var v = puesto(c);
                 var b = fila(g, globo(c), CATEGORIAS[c].titulo, v || CATEGORIAS[c].detalle, function () { ir(pagina, c); });
                 if (v) b.classList.add('vidazmo-ajustes-puesto');

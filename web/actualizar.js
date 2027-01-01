@@ -171,25 +171,53 @@
     var ICONO = 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z';
     var jefe = '';
 
+    function esJefe() { return !!(window.vidazmoAdministrar && window.vidazmoAdministrar.es()); }
+
+    /* La app Vidazmo busca la suya y, si la hay, abre su ventana. 'al_dia', 'nueva' o 'error' */
+    function mirarApp() {
+        var app = window.VidazmoApp;
+        if (!app) return Promise.resolve('');
+        app.comprobar();
+        return new Promise(function (r) {
+            var tope = Date.now() + 40000;
+            setTimeout(function otra() {
+                var e = app.estado();
+                if (e === 'buscando' && Date.now() < tope) return setTimeout(otra, 300);
+                r(e === 'buscando' ? 'error' : e);
+            }, 300);
+        });
+    }
+
+    /* Lo del servidor, solo para administradores; la app, para todos */
     function comprobar() {
         var a = window.ApiClient;
         if (actualizando) return;
         actualizando = true;
         avisar('Buscando actualizaciones…', [], true);
-        a.getJSON(a.getUrl('Vidazmo/Actualizacion', { ya: true })).then(function (r) {
-            if (r.nueva) return actualizar(a, r.nueva);
-            actualizando = false;
-            if (mia && r.actual !== mia) return location.reload();
-            if (!r.contesta) throw new Error('sin respuesta');
-            avisar('Vidazmo ya está al día (versión ' + corta(r.actual) + ').', [['Cerrar', cerrar]]);
-        }).catch(function (e) {
+        var servidor = esJefe() ? a.getJSON(a.getUrl('Vidazmo/Actualizacion', { ya: true })).catch(function (e) {
             console.debug('Vidazmo', e);
+            return {};
+        }) : Promise.resolve(null);
+        Promise.all([servidor, mirarApp()]).then(function (x) {
+            var r = x[0];
+            var app = x[1];
+            if (r && r.nueva) return actualizar(a, r.nueva);
             actualizando = false;
-            avisar('No se ha podido comprobar. Puede que falle internet en el servidor.', [['Reintentar', comprobar], ['Cerrar', cerrar]]);
+            if (r && mia && r.actual && r.actual !== mia && app !== 'nueva') return location.reload();
+            var bien = [];
+            var mal = [];
+            if (app === 'al_dia') bien.push('la app (V' + window.VidazmoApp.version() + ')');
+            if (app === 'error') mal.push('la app');
+            if (r) { if (r.contesta) bien.push('el servidor (' + corta(r.actual) + ')'); else mal.push('el servidor'); }
+            if (app === 'nueva' && !mal.length) return cerrar();
+            avisar((bien.length ? 'Al día: ' + bien.join(' y ') + '. ' : '') + (mal.length ? 'No se ha podido comprobar ' + mal.join(' ni ') + '. Puede que falle internet.' : ''),
+                (mal.length ? [['Reintentar', comprobar]] : []).concat([['Cerrar', cerrar]]));
         });
     }
 
-    window.vidazmoComprobar = comprobar; // para administrar.js
+    // para administrar.js y perfil.js
+    window.vidazmoComprobar = comprobar;
+    window.vidazmoPuedeComprobar = function () { return !!window.VidazmoApp || esJefe(); };
 
     function ponerEntrada() {
         var a = window.ApiClient;

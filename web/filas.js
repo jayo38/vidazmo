@@ -309,7 +309,7 @@
         var yo = { quien: quien, hora: Date.now(), lista: [] };
         yo.promesa = a.getJSON(a.getUrl('Vidazmo/SeVa')).catch(function (e) {
             console.debug('Vidazmo', e);
-            return { lista: [] };
+            return { lista: [], salva: true }; // sin saberlo, no se le esconde el corazón a nadie
         }).then(function (r) {
             yo.lista = r.lista.filter(function (x) { return /^[0-9a-f]{32}$/.test(x.id); });
             if (seVa === yo) etiquetas(yo.lista);

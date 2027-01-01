@@ -278,6 +278,32 @@ html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .vidazmo-f
 @media (max-width: 899px) { html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .vidazmo-ficha-btn-serie { flex: 1 0 100% !important; min-height: 44px !important; } }
 html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .vidazmo-ficha-actual .cardScalable { outline: 2px solid var(--jf-palette-text-primary, #fff); outline-offset: 0; border-radius: 6px; }
 
+/* El tráiler va más abajo (ponerTrailer) y el corazón se puede esconder */
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .btnPlayTrailer,
+html:not(.layout-tv) .itemDetailPage.vidazmo-ficha-sin-corazon .mainDetailButtons .btnUserRating { display: none !important; }
+.vidazmo-ficha-trailer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 420px;
+    min-height: 46px;
+    margin: 18px 0 0;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, .22);
+    color: var(--jf-palette-text-primary, #fff);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.vidazmo-ficha-trailer:active { transform: scale(.98); }
+.vidazmo-ficha-trailer:focus-visible { outline: 2px solid var(--jf-palette-text-primary, #fff); outline-offset: 2px; }
+
 /* Botón propio de Audio y subtítulos */
 .vidazmo-ficha-btn-pistas-texto {
     font-size: 13.5px;
@@ -794,3 +820,5 @@ html:not(.layout-tv) .itemDetailPage.vidazmo-ficha .mainDetailButtons .detailBut
 .vidazmo-ficha-seva { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; font-size: 14px; line-height: 1.4; text-align: start; }
 .vidazmo-ficha-seva strong { padding: 3px 9px; border-radius: 4px; background: #c4161c; color: #fff; }
 @media (max-width: 899px) { .vidazmo-ficha-seva { justify-content: center; text-align: center; } }
+/* El tanto por ciento, en el sitio del dibujo */
+.vidazmo-ficha-parte { font-size: .95rem; font-weight: 700; line-height: 1.5rem; white-space: nowrap; }

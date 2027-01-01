@@ -219,6 +219,7 @@
         var g = el('div', 'vidazmo-panel-grupo');
         fila(g, 'settings', 'Ajustes', function () { location.hash = '#/mypreferencesmenu'; });
         if (window.vidazmoAdministrar && window.vidazmoAdministrar.es()) fila(g, 'shield', 'Administrador', window.vidazmoAdministrar.abrir);
+        if (window.vidazmoPuedeComprobar && window.vidazmoPuedeComprobar()) fila(g, 'sync', 'Comprobar actualizaciones', window.vidazmoComprobar);
         panel.appendChild(g);
 
         var extras = el('div', 'vidazmo-panel-grupo');

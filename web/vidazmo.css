@@ -376,3 +376,36 @@ body > .vidazmo-actualizar { z-index: 1400; flex-wrap: wrap; max-width: 40em; ma
     .vidazmo-mando-botones, .vidazmo-mando-detalle, .vidazmo-mando-volumen { margin-top: .2em; margin-bottom: .3em; }
 }
 @media (prefers-reduced-motion: reduce) { .vidazmo-mando, .vidazmo-hoja-caja { animation: none; } }
+
+/* ---- Menús de Jellyfin (los tres puntos) ---- */
+/* Como nuestras hojas. Jellyfin les pone el sitio a mano (left/top), por eso los !important.
+   Sin tocar su animación: espera a que acabe para cerrarlos */
+html:not(.layout-tv) .dialog.actionSheet {
+    color: #fff;
+    background: #1c1c21;
+    border-radius: 1.2em;
+    overflow: hidden;
+}
+html:not(.layout-tv) .actionSheet .actionSheetContent { padding: .6em 0; }
+html:not(.layout-tv) .actionSheet .actionSheetTitle { margin: 0; padding: .5em 1rem .4em; font-size: 1.15em; text-align: start; }
+html:not(.layout-tv) .actionSheet .actionSheetMenuItem { min-height: 3.2em; margin: 0; padding: .2em 1.25em; border-radius: 0; font-size: 1em; }
+html:not(.layout-tv) .actionSheet .actionSheetMenuItem:hover { background: rgba(255, 255, 255, .08); }
+html:not(.layout-tv) .actionSheet .actionSheetMenuItem:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+html:not(.layout-tv) .actionSheet .actionsheetMenuItemIcon { font-size: 1.5em; margin: 0 .7em 0 0 !important; padding: 0 !important; }
+html:not(.layout-tv) .actionSheet .actionsheetDivider { margin: .4em 1.25em; background: rgba(255, 255, 255, .12); }
+@media (max-width: 40em) {
+    html:not(.layout-tv) .dialog.actionSheet {
+        position: fixed !important;
+        inset: auto 0 0 !important;
+        width: 100%;
+        max-width: none;
+        max-height: 80%;
+        margin: 0 !important;
+        border-radius: 1.2em 1.2em 0 0;
+    }
+    html:not(.layout-tv) .actionSheet .actionSheetContent { max-height: 80vh; padding-bottom: max(.8em, env(safe-area-inset-bottom)); }
+    html:not(.layout-tv) .actionSheet .actionSheetScroller { max-height: none; }
+    html:not(.layout-tv) .actionSheet .actionSheetMenuItem { min-height: 3.6em; }
+}
+/* ficha.js lo abre un momento para pulsar «Descargar todo»: que no se vea */
+.vidazmo-menu-oculto .dialogContainer, .vidazmo-menu-oculto .dialogBackdrop { visibility: hidden; }
