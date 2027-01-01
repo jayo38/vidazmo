@@ -19,7 +19,7 @@
     <string name="vidazmo_dir_local" translatable="false">Dirección en casa</string>
     <string name="vidazmo_dir_tailscale" translatable="false">Dirección de Tailscale</string>
     <string name="vidazmo_dir_publica" translatable="false">Dirección pública</string>
-    <string name="vidazmo_dir_resumen" translatable="false">Se usa la primera que responda, en este orden. Se aplica al volver a abrir la app.</string>
+    <string name="vidazmo_dir_resumen" translatable="false">En casa, por Tailscale y pública</string>
     <string name="vidazmo_reintentar" translatable="false">Sin conexión con el servidor. Reintentar</string>
     <string name="vidazmo_sigue_sin_conexion" translatable="false">El servidor sigue sin responder</string>
     <string name="vidazmo_no_disponible" translatable="false">Vídeo no disponible: no está en el servidor</string>
@@ -54,4 +54,85 @@
     <string name="vidazmo_act_reintentar" translatable="false">Reintentar</string>
     <string name="vidazmo_act_mas_tarde" translatable="false">Más tarde</string>
     <string name="vidazmo_act_ocultar" translatable="false">Ocultar</string>
+    <string name="vidazmo_des_ajustes" translatable="false">Ajustes de descargas</string>
+    <string name="vidazmo_des_red" translatable="false">¿Con qué red se descarga?</string>
+    <string name="vidazmo_des_solo_wifi" translatable="false">Solo con wifi</string>
+    <string name="vidazmo_des_datos" translatable="false">Wifi y datos móviles</string>
+    <string name="vidazmo_des_itinerancia" translatable="false">También en itinerancia</string>
+    <string name="vidazmo_des_itinerancia_resumen" translatable="false">Fuera de tu país. Puede costar dinero</string>
+    <string name="vidazmo_des_carpeta" translatable="false">Carpeta</string>
+    <string name="vidazmo_des_cambiar" translatable="false">Cambiar</string>
+    <string name="vidazmo_des_opciones" translatable="false">Opciones</string>
+    <string name="vidazmo_des_volver" translatable="false">Volver</string>
+    <string name="vidazmo_des_bajando" translatable="false">Descargando</string>
+    <string name="vidazmo_des_todo" translatable="false">Todo</string>
+    <string name="vidazmo_des_pelis" translatable="false">Películas</string>
+    <string name="vidazmo_des_series" translatable="false">Series</string>
+    <string name="vidazmo_des_recientes" translatable="false">Recientes</string>
+    <string name="vidazmo_des_nombre" translatable="false">Por nombre</string>
+    <string name="vidazmo_des_tamano" translatable="false">Las que más ocupan</string>
+    <string name="vidazmo_des_ocupan" translatable="false">Ocupan %1$s · Quedan %2$s libres</string>
+    <string name="vidazmo_des_peli" translatable="false">Película</string>
+    <string name="vidazmo_des_otra" translatable="false">Archivo</string>
+    <string name="vidazmo_des_temporada" translatable="false">Temporada %1$d</string>
+    <string name="vidazmo_des_especiales" translatable="false">Especiales</string>
+    <string name="vidazmo_des_pausar" translatable="false">Pausar</string>
+    <string name="vidazmo_des_reanudar" translatable="false">Reanudar</string>
+    <string name="vidazmo_des_reintentar" translatable="false">Reintentar</string>
+    <string name="vidazmo_des_reproducir" translatable="false">Reproducir</string>
+    <string name="vidazmo_des_borrar" translatable="false">Borrar del móvil</string>
+    <string name="vidazmo_des_borrar_si" translatable="false">Borrar</string>
+    <string name="vidazmo_des_borrar_serie" translatable="false">Borrar toda la serie del móvil</string>
+    <string name="vidazmo_des_borrar_pregunta" translatable="false">¿Borrar «%1$s» del móvil?</string>
+    <string name="vidazmo_des_borrar_explica" translatable="false">En el servidor sigue estando. Podrás volver a descargarla.</string>
+    <string name="vidazmo_des_cancelar" translatable="false">Cancelar</string>
+    <string name="vidazmo_des_usar_datos" translatable="false">Usar datos móviles</string>
+    <string name="vidazmo_des_e_preparando" translatable="false">Empezando…</string>
+    <string name="vidazmo_des_e_cola" translatable="false">En cola</string>
+    <string name="vidazmo_des_e_sin_red" translatable="false">Sin conexión. Sigue sola</string>
+    <string name="vidazmo_des_e_wifi" translatable="false">Esperando wifi</string>
+    <string name="vidazmo_des_e_itinerancia" translatable="false">En itinerancia. Sigue sola al salir</string>
+    <string name="vidazmo_des_e_servidor" translatable="false">El servidor no responde. Sigue sola</string>
+    <string name="vidazmo_des_e_pausa" translatable="false">En pausa</string>
+    <string name="vidazmo_des_falta" translatable="false">Falta. Toca para bajarla</string>
+    <string name="vidazmo_des_de" translatable="false">%1$s de %2$s</string>
+    <string name="vidazmo_des_quedan_min" translatable="false">quedan %1$d min</string>
+    <string name="vidazmo_des_quedan_horas" translatable="false">quedan %1$d h %2$d min</string>
+    <string name="vidazmo_des_queda_poco" translatable="false">queda menos de 1 min</string>
+    <string name="vidazmo_des_sin_sitio" translatable="false">No queda sitio en el móvil</string>
+    <string name="vidazmo_des_sin_sesion" translatable="false">La sesión ha caducado. Entra otra vez en Vidazmo</string>
+    <string name="vidazmo_des_sin_permiso" translatable="false">Tu cuenta no puede descargar. Pídeselo al administrador</string>
+    <string name="vidazmo_des_no_esta" translatable="false">Ya no está en el servidor</string>
+    <string name="vidazmo_des_error" translatable="false">No se ha podido descargar</string>
+    <string name="vidazmo_des_carpeta_mala" translatable="false">No se puede guardar en la carpeta. Cámbiala en los 3 puntos de arriba</string>
+    <string name="vidazmo_des_no_empieza" translatable="false">No se ha podido empezar la descarga. Inténtalo otra vez</string>
+    <plurals name="vidazmo_des_capitulos" translatable="false">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <string name="vidazmo_dir_titulo" translatable="false">Direcciones del servidor</string>
+    <string name="vidazmo_dir_explica" translatable="false">Vidazmo usa la primera que responda, en este orden. Rellena solo las que tengas.</string>
+    <string name="vidazmo_dir_local_ayuda" translatable="false">La más rápida. Solo funciona con tu wifi</string>
+    <string name="vidazmo_dir_tailscale_ayuda" translatable="false">Desde fuera, con Tailscale encendido</string>
+    <string name="vidazmo_dir_publica_ayuda" translatable="false">Desde cualquier sitio</string>
+    <string name="vidazmo_dir_probando" translatable="false">Probando…</string>
+    <string name="vidazmo_dir_bien" translatable="false">Responde</string>
+    <string name="vidazmo_dir_no" translatable="false">Ahora no responde. Se puede guardar igual</string>
+    <string name="vidazmo_dir_otro" translatable="false">Ahí hay otro servidor, no el tuyo</string>
+    <string name="vidazmo_dir_guardar" translatable="false">Guardar</string>
+    <string name="vidazmo_dir_guardada" translatable="false">Direcciones guardadas</string>
+    <string name="vidazmo_dir_en_uso" translatable="false">Ahora usas: %1$s</string>
+    <string name="vidazmo_des_filtrar" translatable="false">Filtrar</string>
+    <string name="vidazmo_des_ordenar" translatable="false">Ordenar</string>
+    <string name="vidazmo_des_serie" translatable="false">Serie</string>
+    <string name="vidazmo_des_ver" translatable="false">Empezar a ver</string>
+    <string name="vidazmo_des_ver_capitulos" translatable="false">Ver capítulos</string>
+    <string name="vidazmo_des_info" translatable="false">Info</string>
+    <string name="vidazmo_des_pelis_hechas" translatable="false">Películas descargadas</string>
+    <string name="vidazmo_des_series_hechas" translatable="false">Series descargadas</string>
+    <string name="vidazmo_des_en_movil" translatable="false">En este móvil, sin internet</string>
+    <string name="vidazmo_des_peli_hecha" translatable="false">Película descargada</string>
+    <string name="vidazmo_des_serie_hecha" translatable="false">Serie descargada</string>
+    <string name="vidazmo_des_ver_cola" translatable="false">Ver todas (%1$d)</string>
+    <string name="vidazmo_des_ver_menos" translatable="false">Ver menos</string>
 </resources>

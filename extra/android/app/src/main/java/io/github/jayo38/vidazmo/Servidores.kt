@@ -21,5 +21,10 @@ object Servidores : KoinComponent {
         appPreferences.currentServerId?.let(serverDao::getServer)
     }
 
+    /** Elige la dirección que responde de un servidor, para descargar de él con la app cerrada. */
+    suspend fun buscar(id: Long) {
+        serverDao.getServer(id)?.let { Direcciones.resolver(it) }
+    }
+
     suspend fun hayDescargas(): Boolean = downloadDao.getAllDownloads().first().isNotEmpty()
 }

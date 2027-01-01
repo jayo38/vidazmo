@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sustituye al de Jellyfin, que está vacío: ventanas como las hojas de Vidazmo -->
+    <style name="AppTheme.Settings" parent="AppTheme">
+        <item name="alertDialogTheme">@style/VidazmoVentana</item>
+        <item name="colorAccent">#FFFFFF</item>
+    </style>
+    <style name="VidazmoVentana" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/vidazmo_ventana</item>
+        <item name="colorAccent">#FFFFFF</item>
+    </style>
+</resources>

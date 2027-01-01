@@ -22,7 +22,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.jellyfin.mobile.R
 import org.jellyfin.mobile.ui.ComposeFragment
-import org.jellyfin.mobile.ui.screens.downloads.DownloadsScreen
 import org.jellyfin.mobile.utils.extensions.addFragment
 import org.jellyfin.mobile.utils.extensions.requireMainActivity
 
@@ -33,8 +32,8 @@ class SinConexionFragment : ComposeFragment() {
         var probando by remember { mutableStateOf(false) }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                DownloadsScreen(
-                    onBackPressed = {
+                PantallaDescargas(
+                    alVolver = {
                         if (isAdded && !parentFragmentManager.isStateSaved) parentFragmentManager.popBackStackImmediate()
                     },
                 )

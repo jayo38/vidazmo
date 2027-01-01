@@ -113,6 +113,20 @@ object Direcciones : KoinComponent {
         }
     }.getOrDefault(false)
 
+    enum class Prueba { BIEN, NO_RESPONDE, OTRO_SERVIDOR }
+
+    /** Para quien escribe una dirección: si responde, y si es el servidor de siempre. */
+    suspend fun probar(direccion: String): Prueba {
+        val esperado = Servidores.guardado()?.let { prefs.getString("id:${it.hostname.trimEnd('/')}", null) }
+        return scope.async {
+            when {
+                responde(direccion, esperado) -> Prueba.BIEN
+                esperado != null && responde(direccion, null) -> Prueba.OTRO_SERVIDOR
+                else -> Prueba.NO_RESPONDE
+            }
+        }.await()
+    }
+
     /** Al cambiar de red, si la dirección en uso deja de responder se pasa a otra. Nunca con un vídeo abierto. */
     fun vigilar(activity: MainActivity) {
         if (!AndroidVersion.isAtLeastN) return

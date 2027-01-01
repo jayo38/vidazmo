@@ -9,32 +9,42 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- .../main/java/org/jellyfin/mobile/MainActivity.kt  | 10 +++++++++-
- .../org/jellyfin/mobile/app/ApiClientController.kt |  7 ++++---
- .../org/jellyfin/mobile/player/PlayerViewModel.kt  | 14 ++++++++++++--
- .../jellyfin/mobile/player/queue/QueueManager.kt   |  5 +++--
- .../mobile/player/source/MediaSourceResolver.kt    |  2 ++
- .../jellyfin/mobile/player/ui/PlayerFragment.kt    |  7 +++++--
- .../jellyfin/mobile/settings/SettingsFragment.kt   |  3 +++
- .../org/jellyfin/mobile/setup/ConnectFragment.kt   |  6 +++---
- .../org/jellyfin/mobile/webapp/WebViewFragment.kt  |  7 ++++++-
- 9 files changed, 47 insertions(+), 14 deletions(-)
+ .../java/org/jellyfin/mobile/MainActivity.kt  |  12 +-
+ .../mobile/app/ApiClientController.kt         |   7 +-
+ .../org/jellyfin/mobile/app/StorageManager.kt |  10 +-
+ .../mobile/downloads/DownloadManager.kt       |  14 +-
+ .../mobile/downloads/DownloadMethod.kt        |   2 +-
+ .../mobile/downloads/DownloadQueue.kt         | 179 ++++++++++++++----
+ .../mobile/downloads/DownloadWorker.kt        |  19 +-
+ .../mobile/downloads/DownloadsFragment.kt     |   8 +-
+ .../mobile/downloads/DownloadsViewModel.kt    |  16 +-
+ .../mobile/downloads/FileDownloader.kt        |  35 +++-
+ .../jellyfin/mobile/player/PlayerViewModel.kt |  14 +-
+ .../mobile/player/queue/QueueManager.kt       |   5 +-
+ .../player/source/MediaSourceResolver.kt      |   2 +
+ .../mobile/player/ui/PlayerFragment.kt        |   7 +-
+ .../mobile/settings/SettingsFragment.kt       |   4 +
+ .../jellyfin/mobile/setup/ConnectFragment.kt  |   6 +-
+ .../org/jellyfin/mobile/utils/SystemUtils.kt  |  26 +--
+ .../jellyfin/mobile/webapp/WebViewFragment.kt |   7 +-
+ 18 files changed, 282 insertions(+), 91 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-index e655ecb4..f06f0075 100644
+index e655ecb4..300ce1c5 100644
 --- a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-@@ -20,6 +20,9 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+@@ -20,6 +20,10 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import androidx.lifecycle.withStarted
 +import io.github.jayo38.vidazmo.Actualizaciones
 +import io.github.jayo38.vidazmo.Arranque
++import io.github.jayo38.vidazmo.Descargas
 +import io.github.jayo38.vidazmo.Direcciones
  import kotlinx.coroutines.flow.collectLatest
  import kotlinx.coroutines.launch
  import org.jellyfin.mobile.events.ActivityEventHandler
-@@ -95,7 +98,8 @@ class MainActivity : AppCompatActivity() {
+@@ -95,7 +99,8 @@ class MainActivity : AppCompatActivity() {
      }
  
      override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +54,7 @@ index e655ecb4..f06f0075 100644
          setupKoinFragmentFactory()
          enableEdgeToEdge(
              statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-@@ -103,6 +107,7 @@ class MainActivity : AppCompatActivity() {
+@@ -103,6 +108,7 @@ class MainActivity : AppCompatActivity() {
          )
          super.onCreate(savedInstanceState)
          setContentView(R.layout.activity_main)
@@ -52,11 +62,12 @@ index e655ecb4..f06f0075 100644
  
          // Check WebView support
          if (!isWebViewSupported()) {
-@@ -139,6 +144,9 @@ class MainActivity : AppCompatActivity() {
+@@ -139,6 +145,10 @@ class MainActivity : AppCompatActivity() {
              }
          }
  
 +        Direcciones.vigilar(this)
++        Descargas.vigilar(this)
 +        Actualizaciones.vigilar(this)
 +
          // Handle back presses
@@ -100,6 +111,627 @@ index 56f5a3f4..62ed9cb7 100644
              accessToken = serverUser.user.accessToken,
              deviceInfo = baseDeviceInfo.copy(id = baseDeviceInfo.id + serverUser.user.userId),
          )
+diff --git a/app/src/main/java/org/jellyfin/mobile/app/StorageManager.kt b/app/src/main/java/org/jellyfin/mobile/app/StorageManager.kt
+index 4ca14616..2b1a363c 100644
+--- a/app/src/main/java/org/jellyfin/mobile/app/StorageManager.kt
++++ b/app/src/main/java/org/jellyfin/mobile/app/StorageManager.kt
+@@ -6,6 +6,7 @@ import android.net.Uri
+ import android.os.Environment
+ import androidx.core.net.toUri
+ import androidx.documentfile.provider.DocumentFile
++import io.github.jayo38.vidazmo.Descargas
+ import org.jellyfin.mobile.R
+ import org.jellyfin.mobile.data.entity.DownloadFiles
+ import org.jellyfin.mobile.downloads.DownloadStatus
+@@ -18,8 +19,9 @@ class StorageManager(
+     val defaultStorageLocation
+         get() = Environment.getExternalStorageDirectory().resolve(context.getString(R.string.app_name_short)).toUri()
+ 
+-    fun getStorageLocation() = appPreferences.storageLocation?.toUri()?.let {
+-        DocumentFile.fromTreeUri(context, it)
++    fun getStorageLocation(): DocumentFile? = when (val location = appPreferences.storageLocation) {
++        null -> Descargas.carpetaDeSiempre()?.also(::ensureNoMedia)
++        else -> DocumentFile.fromTreeUri(context, location.toUri())
+     }
+ 
+     fun isStorageLocationAccessible(): Boolean {
+@@ -40,7 +42,7 @@ class StorageManager(
+             getStorageLocation()?.let(::ensureNoMedia)
+         }.onFailure { err ->
+             Timber.e(err, "Failed to change storage location to $location")
+-        }.isFailure
++        }.isSuccess
+     }
+ 
+     fun verify(download: DownloadFiles): Boolean {
+@@ -48,7 +50,7 @@ class StorageManager(
+ 
+         for (file in download.files) {
+             if (file.status != DownloadStatus.DOWNLOADED) return false
+-            val documentFile = DocumentFile.fromSingleUri(context, file.uri)
++            val documentFile = Descargas.documento(file.uri)
+             if (documentFile == null || !documentFile.exists() || documentFile.length() != file.size) {
+                 return false
+             }
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadManager.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadManager.kt
+index b89e172e..d94c285f 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadManager.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadManager.kt
+@@ -1,7 +1,10 @@
+ package org.jellyfin.mobile.downloads
+ 
+ import android.content.Context
++import io.github.jayo38.vidazmo.Descargas
++import io.github.jayo38.vidazmo.FichaGuardada
+ import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.withContext
+ import org.jellyfin.mobile.app.AppPreferences
+ import org.jellyfin.mobile.app.StorageManager
+@@ -64,12 +67,15 @@ class DownloadManager(
+                     downloadDao.update(downloadEntity)
+                 } else {
+                     // Otherwise we create a new one
++                    // Vidazmo: solo el nombre no vale; dos series pueden tener un «Episodio 1» y acabar en la misma carpeta
++                    val name = Descargas.nombreValido(DownloadEntity(serverId = 0, userId = 0, itemId = item.id, path = "", item = item).getDisplayName(context).orEmpty())
++                    val taken = downloadDao.getAllDownloads().first().any { it.path == name }
+                     downloadEntity = DownloadEntity(
+                         serverId = server.id,
+                         userId = user.id,
+                         itemId = item.id,
+                         item = item,
+-                        path = item.name ?: item.id.toString(),
++                        path = if (taken) "$name ${item.id}" else name,
+                     )
+                     downloadDao.insert(downloadEntity)
+                 }
+@@ -105,14 +111,20 @@ class DownloadManager(
+ 
+     suspend fun delete(id: Long, deleteFiles: Boolean) = withContext(Dispatchers.IO) {
+         val download = downloadDao.getDownload(id) ?: return@withContext
++        val files = downloadDao.getFiles(id)
+ 
+         downloadDao.delete(id)
++        Descargas.olvidar(id)
++        val owner = download.item.seriesId ?: download.itemId
++        if (downloadDao.getAllDownloads().first().none { (it.item.seriesId ?: it.itemId) == owner }) FichaGuardada.borrar(owner)
+ 
+         if (download.status == DownloadStatus.DOWNLOADING) {
+             DownloadWorker.restart(context, appPreferences)
+         }
+ 
+         if (deleteFiles) {
++            // Uno a uno: la carpeta puede haber cambiado desde que se descargó
++            files.forEach { Descargas.documento(it.uri)?.delete() }
+             val storageLocation = storageManager.getStorageLocation()
+             storageLocation?.findFile(download.path)?.delete()
+         }
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadMethod.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadMethod.kt
+index 9a7a03e0..edaf8bd3 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadMethod.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadMethod.kt
+@@ -7,7 +7,7 @@ enum class DownloadMethod(val intValue: Int) {
+     ;
+ 
+     companion object {
+-        val DEFAULT = WIFI_ONLY
++        val DEFAULT = MOBILE_DATA
+ 
+         fun fromInt(value: Int): DownloadMethod? = entries.find { it.intValue == value }
+     }
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt
+index 4dd3282a..c4b58a83 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt
+@@ -2,9 +2,15 @@ package org.jellyfin.mobile.downloads
+ 
+ import android.content.Context
+ import android.net.Uri
++import android.os.ParcelFileDescriptor
+ import androidx.core.net.toUri
+ import androidx.documentfile.provider.DocumentFile
++import io.github.jayo38.vidazmo.Descargas
++import io.github.jayo38.vidazmo.FichaGuardada
++import io.github.jayo38.vidazmo.Servidores
+ import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.NonCancellable
++import kotlinx.coroutines.withContext
+ import okhttp3.OkHttpClient
+ import org.jellyfin.mobile.app.ApiClientController
+ import org.jellyfin.mobile.app.StorageManager
+@@ -13,9 +19,14 @@ import org.jellyfin.mobile.data.entity.DownloadFileEntity
+ import org.jellyfin.mobile.data.entity.DownloadFiles
+ import org.jellyfin.sdk.api.client.ApiClient
+ import org.jellyfin.sdk.api.client.extensions.imageApi
++import org.jellyfin.sdk.api.client.extensions.itemsApi
+ import org.jellyfin.sdk.api.client.extensions.libraryApi
++import org.jellyfin.sdk.model.UUID
+ import org.jellyfin.sdk.model.api.ImageFormat
+ import org.jellyfin.sdk.model.api.ImageType
++import org.jellyfin.sdk.model.api.ItemFields
++import timber.log.Timber
++import java.io.FileNotFoundException
+ import java.io.IOException
+ 
+ class DownloadQueue(
+@@ -28,6 +39,10 @@ class DownloadQueue(
+ ) {
+     private data class QueuedFile(val file: DownloadFileEntity, val remoteUri: Uri)
+ 
++    private companion object {
++        const val IMAGE_WIDTH = 800
++    }
++
+     private val _downloader = FileDownloader(okHttpClient)
+     private val _downloads = mutableListOf<DownloadFiles>()
+ 
+@@ -53,11 +68,18 @@ class DownloadQueue(
+     }
+ 
+     private suspend fun process(downloadWithFiles: DownloadFiles) {
++        val id = downloadWithFiles.download.id
++        // Vidazmo: la lista es de hace un rato; puede que ya la hayan pausado o borrado
++        val current = downloadDao.getDownload(id)
++        if (current?.status != DownloadStatus.QUEUED && current?.status != DownloadStatus.DOWNLOADING) return
++
+         // Mark as downloading
+-        downloadDao.update(downloadWithFiles.download.copy(status = DownloadStatus.DOWNLOADING))
+-        val api = apiClientController.getApiClient(downloadWithFiles.download.serverId, downloadWithFiles.download.userId)
++        downloadDao.update(current.copy(status = DownloadStatus.DOWNLOADING))
+ 
+         try {
++            Servidores.buscar(current.serverId)
++            val api = apiClientController.getApiClient(current.serverId, current.userId)
++            downloadDetails(api, downloadWithFiles)
+             val queuedFiles = prepareFiles(api, downloadWithFiles)
+ 
+             val notificationProgressCallback = downloadNotificationManager.downloadFile(
+@@ -66,27 +88,88 @@ class DownloadQueue(
+             )
+ 
+             for (queuedFile in queuedFiles) {
+-                download(api, queuedFile, notificationProgressCallback)
++                if (queuedFile.file.type == DownloadFileType.ITEM) {
++                    download(api, queuedFile) { downloaded, total ->
++                        Descargas.avanza(id, downloaded, total)
++                        notificationProgressCallback.onProgress(downloaded, total)
++                    }
++                } else {
++                    // Vidazmo: sin su imagen la película se ve igual
++                    try {
++                        download(api, queuedFile, FileDownloader.ProgressCallback.Empty)
++                    } catch (e: CancellationException) {
++                        throw e
++                    } catch (e: IOException) {
++                        throw e
++                    } catch (e: Exception) {
++                        Timber.w(e, "No image for download $id")
++                    }
++                }
+             }
+-
+             notificationProgressCallback.onEnd()
+-            downloadDao.update(downloadWithFiles.download.copy(status = DownloadStatus.DOWNLOADED))
++            finish(id, DownloadStatus.DOWNLOADED)
+         } catch (e: CancellationException) {
+-            // The download could've been canceled by the app, in which case we need to refresh it before making changes
+-            val download = downloadDao.getDownload(downloadWithFiles.download.id)
+-            if (download?.status == DownloadStatus.DOWNLOADING) {
+-                downloadDao.update(download.copy(status = DownloadStatus.QUEUED))
+-            }
+-            throw e
+-        } catch (e: IOException) {
+-            downloadDao.update(downloadWithFiles.download.copy(status = DownloadStatus.QUEUED))
++            finish(id, DownloadStatus.QUEUED)
+             throw e
+         } catch (e: Exception) {
+-            downloadDao.update(downloadWithFiles.download.copy(status = DownloadStatus.ERROR))
++            if (e is IOException && !Descargas.sinSitio(e)) {
++                Descargas.fallo.value = true
++                finish(id, DownloadStatus.QUEUED)
++                throw e
++            }
++            // Vidazmo: no se lanza, para que las demás sigan
++            Descargas.apuntarError(id, e)
++            finish(id, DownloadStatus.ERROR)
++        } finally {
++            Descargas.para()
++        }
++    }
++
++    /** Vidazmo: cambia el estado solo si sigue bajando; mientras, la han podido pausar o borrar. */
++    private suspend fun finish(id: Long, status: DownloadStatus) = withContext(NonCancellable) {
++        val download = downloadDao.getDownload(id)
++        if (download?.status == DownloadStatus.DOWNLOADING) downloadDao.update(download.copy(status = status))
++    }
++
++    /** Vidazmo: cartel, fondo, logo y sinopsis de la película o la serie, para que Descargas se vea igual sin conexión. */
++    private suspend fun downloadDetails(api: ApiClient, downloadWithFiles: DownloadFiles) {
++        val item = downloadWithFiles.download.item
++        val id = item.seriesId ?: item.id
++        if (FichaGuardada.leer(id) != null) return
++        try {
++            val response by api.itemsApi.getItems(ids = listOf(id), fields = setOf(ItemFields.OVERVIEW, ItemFields.GENRES))
++            val details = response.items.firstOrNull() ?: return
++            val images = listOfNotNull(
++                details.imageTags?.get(ImageType.PRIMARY)?.let { Triple(ImageType.PRIMARY, it, FichaGuardada.cartel(id)) },
++                details.backdropImageTags?.firstOrNull()?.let { Triple(ImageType.BACKDROP, it, FichaGuardada.fondo(id)) },
++                details.imageTags?.get(ImageType.LOGO)?.let { Triple(ImageType.LOGO, it, FichaGuardada.logo(id)) },
++            )
++            for ((type, tag, file) in images) {
++                file.parentFile?.mkdirs()
++                _downloader.downloadAndSave(
++                    api = api,
++                    from = imageUrl(api, id, type, tag),
++                    to = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE),
++                    resume = false,
++                )
++            }
++            // Lo último: si está, es que lo demás también
++            FichaGuardada.guardar(details)
++        } catch (e: CancellationException) {
+             throw e
++        } catch (e: Exception) {
++            Timber.w(e, "No details for download")
+         }
+     }
+ 
++    private fun imageUrl(api: ApiClient, itemId: UUID, type: ImageType, tag: String) = api.imageApi.getItemImageUrl(
++        itemId = itemId,
++        imageType = type,
++        tag = tag,
++        format = ImageFormat.WEBP,
++        maxWidth = IMAGE_WIDTH,
++    ).toUri()
++
+     private suspend fun download(
+         api: ApiClient,
+         queuedFile: QueuedFile,
+@@ -96,65 +179,82 @@ class DownloadQueue(
+ 
+         // Verify downloaded files and skip if valid
+         if (file.status == DownloadStatus.DOWNLOADED && file.size > 0) {
+-            val documentFile = DocumentFile.fromSingleUri(context, file.uri)
++            val documentFile = Descargas.documento(file.uri)
+             if (documentFile?.exists() == true && documentFile.length() == file.size) return
+         }
+ 
+-        val fileDescriptor = context.contentResolver.openFileDescriptor(file.uri, "rw")
+-            ?: error("Unable to open file descriptor for ${file.fileName}")
++        // Vidazmo: FileNotFoundException es una IOException, y se reintentaría para siempre
++        val fileDescriptor = try {
++            context.contentResolver.openFileDescriptor(file.uri, "rw")
++        } catch (e: FileNotFoundException) {
++            throw IllegalStateException(e)
++        } ?: error("Unable to open file descriptor for ${file.fileName}")
+ 
++        var size = file.size
++        val isMain = file.type == DownloadFileType.ITEM
+         downloadDao.updateFile(file.copy(status = DownloadStatus.DOWNLOADING))
++        if (isMain) Descargas.empieza(fileDescriptor.statSize)
+ 
+         try {
+             _downloader.downloadAndSave(
+                 api = api,
+                 from = remoteUri,
+                 to = fileDescriptor,
++                expected = if (isMain) file.size else 0L,
++                resume = isMain,
++                onTotal = {
++                    // De las imágenes no: con tamaño es que ya están enteras
++                    if (isMain) size = it
++                    if (isMain) downloadDao.updateFile(file.copy(size = it, status = DownloadStatus.DOWNLOADING))
++                },
+                 progressCallback = progressCallback,
+             )
+ 
+             // Update file record with final size and status
+             downloadDao.updateFile(
+                 file.copy(
+-                    size = DocumentFile.fromSingleUri(context, file.uri)?.length() ?: 0L,
++                    size = Descargas.documento(file.uri)?.length() ?: 0L,
+                     status = DownloadStatus.DOWNLOADED,
+                 ),
+             )
+         } catch (e: IOException) {
+-            downloadDao.updateFile(file.copy(status = DownloadStatus.QUEUED))
++            downloadDao.updateFile(file.copy(size = size, status = DownloadStatus.QUEUED))
+             throw e
+         } catch (e: Exception) {
+-            downloadDao.updateFile(file.copy(status = DownloadStatus.ERROR))
++            downloadDao.updateFile(file.copy(size = size, status = DownloadStatus.ERROR))
+             throw e
+         }
+     }
+ 
+     private suspend fun prepareFiles(api: ApiClient, downloadWithFiles: DownloadFiles): List<QueuedFile> {
+-        val storageLocation = storageManager.getStorageLocation()
+-        val itemLocation = storageLocation?.findFile(downloadWithFiles.download.path)
+-            ?: storageLocation?.createDirectory(downloadWithFiles.download.path)
+-            ?: error("Unable to find or create folder ${downloadWithFiles.download.path}")
++        val itemLocation by lazy {
++            val storageLocation = storageManager.getStorageLocation()
++            storageLocation?.findFile(downloadWithFiles.download.path)
++                ?: storageLocation?.createDirectory(downloadWithFiles.download.path)
++                ?: error("Unable to find or create folder ${downloadWithFiles.download.path}")
++        }
+ 
+         return buildList {
+             // Add image as first item so it can be shown in UI during downloads
+-            preparePrimaryImageFile(api, downloadWithFiles, itemLocation)?.let(::add)
++            preparePrimaryImageFile(api, downloadWithFiles) { itemLocation }?.let(::add)
+ 
+             // Add main item second as it is (often) the largest and important file
+-            prepareMainFile(api, downloadWithFiles, itemLocation).let(::add)
++            prepareMainFile(api, downloadWithFiles) { itemLocation }.let(::add)
+         }
+     }
+ 
+     private suspend fun prepareMainFile(
+         api: ApiClient,
+         downloadWithFiles: DownloadFiles,
+-        itemLocation: DocumentFile,
++        itemLocation: () -> DocumentFile,
+     ) = QueuedFile(
+         file = createOrUpdateFile(
+             filter = { it.type == DownloadFileType.ITEM },
+             downloadWithFiles = downloadWithFiles,
+             itemLocation = itemLocation,
+             type = DownloadFileType.ITEM,
+-            fileName = downloadWithFiles.download.item.path?.replace(Regex("^.*[\\\\/]"), "") ?: error("Missing item path"),
++            fileName = downloadWithFiles.download.item.path?.replace(Regex("^.*[\\\\/]"), "")?.let(Descargas::nombreValido)
++                ?: error("Missing item path"),
+         ),
+         remoteUri = api.libraryApi.getDownloadUrl(downloadWithFiles.download.item.id).toUri()
+     )
+@@ -162,7 +262,7 @@ class DownloadQueue(
+     private suspend fun preparePrimaryImageFile(
+         api: ApiClient,
+         downloadWithFiles: DownloadFiles,
+-        itemLocation: DocumentFile
++        itemLocation: () -> DocumentFile,
+     ): QueuedFile? = downloadWithFiles.download.item.imageTags?.get(ImageType.PRIMARY)?.let { imageTag ->
+         QueuedFile(
+             file = createOrUpdateFile(
+@@ -172,26 +272,29 @@ class DownloadQueue(
+                 type = DownloadFileType.IMAGE_PRIMARY,
+                 fileName = "primary.webp",
+             ),
+-            remoteUri = api.imageApi.getItemImageUrl(
+-                itemId = downloadWithFiles.download.item.id,
+-                imageType = ImageType.PRIMARY,
+-                tag = imageTag,
+-                format = ImageFormat.WEBP,
+-            ).toUri()
++            remoteUri = imageUrl(api, downloadWithFiles.download.item.id, ImageType.PRIMARY, imageTag),
+         )
+     }
+ 
+     private suspend fun createOrUpdateFile(
+         filter: (DownloadFileEntity) -> Boolean,
+         downloadWithFiles: DownloadFiles,
+-        itemLocation: DocumentFile,
++        itemLocation: () -> DocumentFile,
+         type: DownloadFileType,
+         fileName: String,
+     ): DownloadFileEntity {
+         var downloadFile = downloadWithFiles.files.firstOrNull(filter)
+ 
+-        val file = itemLocation.findFile(fileName)
+-            ?: itemLocation.createFile("", fileName)
++        // Vidazmo: si ya está empezada sigue en su archivo, aunque se haya cambiado la carpeta
++        if (downloadFile != null && Descargas.documento(downloadFile.uri)?.exists() == true) {
++            downloadFile = downloadFile.copy(status = DownloadStatus.QUEUED)
++            downloadDao.updateFile(downloadFile)
++            return downloadFile
++        }
++
++        val folder = itemLocation()
++        val file = folder.findFile(fileName)
++            ?: folder.createFile("", fileName)
+             ?: error("Unable to create file $fileName")
+ 
+         if (downloadFile != null) {
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadWorker.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadWorker.kt
+index e864c1bc..07fbba44 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadWorker.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadWorker.kt
+@@ -1,6 +1,7 @@
+ package org.jellyfin.mobile.downloads
+ 
+ import android.content.Context
++import androidx.work.BackoffPolicy
+ import androidx.work.Constraints
+ import androidx.work.CoroutineWorker
+ import androidx.work.ExistingWorkPolicy
+@@ -17,7 +18,8 @@ import kotlinx.coroutines.guava.await
+ import org.jellyfin.mobile.app.AppPreferences
+ import org.koin.core.component.KoinComponent
+ import org.koin.core.component.inject
+-import java.io.IOException
++import timber.log.Timber
++import java.util.concurrent.TimeUnit
+ 
+ class DownloadWorker(
+     context: Context,
+@@ -30,6 +32,8 @@ class DownloadWorker(
+             val request = OneTimeWorkRequestBuilder<DownloadWorker>().apply {
+                 addTag(tag)
+                 setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
++                // Vidazmo: de fábrica la espera se dobla en cada intento, hasta 5 horas
++                setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+                 setConstraints(
+                     Constraints.Builder().apply {
+                         when (appPreferences.downloadMethod) {
+@@ -68,16 +72,21 @@ class DownloadWorker(
+         val canProcess = downloadQueue.prepare()
+         if (!canProcess) return Result.success()
+ 
+-        setForeground(getForegroundInfo())
++        try {
++            setForeground(getForegroundInfo())
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: IllegalStateException) {
++            // Vidazmo: con la app cerrada Android puede no dejar. Se descarga igual, por tramos
++            Timber.w(e, "No foreground service for downloads")
++        }
+         return try {
+             downloadQueue.process()
+             Result.success()
+         } catch (e: CancellationException) {
+             throw e
+-        } catch (_: IOException) {
+-            Result.retry()
+         } catch (_: Exception) {
+-            Result.failure()
++            Result.retry()
+         }
+     }
+ }
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsFragment.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsFragment.kt
+index 513929eb..be86b874 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsFragment.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsFragment.kt
+@@ -1,14 +1,16 @@
+ package org.jellyfin.mobile.downloads
+ 
+ import androidx.compose.runtime.Composable
++import io.github.jayo38.vidazmo.Descargas
++import io.github.jayo38.vidazmo.PantallaDescargas
+ import org.jellyfin.mobile.ui.ComposeFragment
+-import org.jellyfin.mobile.ui.screens.downloads.DownloadsScreen
+ 
+ class DownloadsFragment : ComposeFragment() {
+     @Composable
+     override fun Content() {
+-        DownloadsScreen(
+-            onBackPressed = {
++        PantallaDescargas(
++            conAjustes = arguments?.getBoolean(Descargas.CON_AJUSTES) == true,
++            alVolver = {
+                 isAdded && !parentFragmentManager.isStateSaved && parentFragmentManager.popBackStackImmediate()
+             },
+         )
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsViewModel.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsViewModel.kt
+index 0c0485a1..7380d053 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsViewModel.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadsViewModel.kt
+@@ -2,6 +2,7 @@ package org.jellyfin.mobile.downloads
+ 
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
++import io.github.jayo38.vidazmo.Descargas
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+@@ -61,14 +62,7 @@ class DownloadsViewModel : ViewModel(), KoinComponent {
+             MediaType.UNKNOWN -> {
+                 viewModelScope.launch {
+                     withContext(Dispatchers.IO) {
+-                        val storageLocation = storageManager.getStorageLocation()
+-                        val itemLocation = storageLocation?.findFile(download.path)
+-                        if (itemLocation != null && itemLocation.isDirectory) {
+-                            val filename = download.item.path?.replace(Regex("^.*[\\\\/]"), "")
+-                            if (filename != null) itemLocation.findFile(filename)?.uri else null
+-                        } else {
+-                            null
+-                        }
++                        downloadDao.getFiles(download.id).find { it.type == DownloadFileType.ITEM }?.let { Descargas.paraOtraApp(it.uri) }
+                     }?.let {
+                         activityEventHandler.emit(ActivityEvent.OpenUrl(it.toString(), true))
+                     }
+@@ -83,6 +77,12 @@ class DownloadsViewModel : ViewModel(), KoinComponent {
+         }
+     }
+ 
++    fun pause(download: DownloadEntity) {
++        viewModelScope.launch {
++            downloadManager.cancel(download.id)
++        }
++    }
++
+     fun removeDownload(download: DownloadEntity, deleteFiles: Boolean) {
+         viewModelScope.launch {
+             downloadManager.delete(download.id, deleteFiles)
+diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt b/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt
+index ed27b5bd..7c6c4331 100644
+--- a/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt
++++ b/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt
+@@ -2,6 +2,7 @@ package org.jellyfin.mobile.downloads
+ 
+ import android.net.Uri
+ import android.os.ParcelFileDescriptor
++import io.github.jayo38.vidazmo.RespuestaMala
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.ensureActive
+ import kotlinx.coroutines.suspendCancellableCoroutine
+@@ -50,10 +51,15 @@ class FileDownloader(
+         val response = okHttpClient.newCall(request).await()
+ 
+         // 416 (Requested Range Not Satisfiable) can happen when we've already fully downloaded the file
+-        if (response.code == 416 && rangeStart != null && rangeStart >= response.getContentRange().total) return response
++        if (response.code == 416 && rangeStart != null) return response
+ 
+         // Throw for other unsuccessful responses
+-        if (!response.isSuccessful) throw IOException("Unexpected response $response")
++        if (!response.isSuccessful) {
++            response.close()
++            // Vidazmo: un «no» del servidor no se arregla insistiendo; 408 y 429 sí
++            if (response.code in 400..499 && response.code != 408 && response.code != 429) throw RespuestaMala(response.code)
++            throw IOException("Unexpected response $response")
++        }
+ 
+         return response
+     }
+@@ -92,6 +98,7 @@ class FileDownloader(
+         val contentRange = response.getContentRange()
+ 
+         val output = ParcelFileDescriptor.AutoCloseOutputStream(to)
++        output.channel.truncate(contentRange.start)
+         output.channel.position(contentRange.start)
+ 
+         val inputStream = response.body?.byteStream() ?: error("Response does not contain a body")
+@@ -108,18 +115,36 @@ class FileDownloader(
+ 
+                     progressCallback.onProgress(totalRead, contentRange.total)
+                 }
++                if (totalRead != contentRange.total) throw IOException("Got $totalRead of ${contentRange.total} bytes")
+             }
+         }
+     }
+ 
++    /**
++     * Vidazmo: sigue donde se quedó, salvo que el archivo del servidor ya no mida lo que se [expected]:
++     * entonces es otro y se empieza de cero. [onTotal] avisa de lo que mide antes de bajar nada.
++     */
+     suspend fun downloadAndSave(
+         api: ApiClient,
+         from: Uri,
+         to: ParcelFileDescriptor,
++        expected: Long = 0L,
++        resume: Boolean = true,
++        onTotal: suspend (Long) -> Unit = {},
+         progressCallback: ProgressCallback = ProgressCallback.Empty,
+-    ) {
+-        val rangeStart = to.statSize
+-        val response = download(api, from, rangeStart)
++    ) = to.use {
++        val rangeStart = if (resume) to.statSize else 0L
++        var response = download(api, from, rangeStart)
++        val total = response.getContentRange().total
++        val changed = expected > 0L && total != expected
++        if (rangeStart > 0L && (changed || rangeStart > total)) {
++            response.close()
++            response = download(api, from, 0L)
++        } else if (response.code == 416) {
++            response.close()
++            return@use
++        }
++        onTotal(total)
+         save(response, to, progressCallback)
+     }
+ }
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
 index 0083d486..051035f4 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
@@ -245,7 +877,7 @@ index c307fd62..5d26b8f0 100644
              }
          }
 diff --git a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt b/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
-index 12753cc4..f5923215 100644
+index 12753cc4..5f6b9366 100644
 --- a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
 @@ -22,6 +22,7 @@ import de.Maxr1998.modernpreferences.helpers.screen
@@ -256,15 +888,23 @@ index 12753cc4..f5923215 100644
  import org.jellyfin.mobile.R
  import org.jellyfin.mobile.app.AppPreferences
  import org.jellyfin.mobile.app.StorageManager
-@@ -93,6 +94,7 @@ class SettingsFragment : Fragment(), BackPressInterceptor {
+@@ -78,6 +79,7 @@ class SettingsFragment : Fragment(), BackPressInterceptor {
+             supportActionBar?.setDisplayHomeAsUpEnabled(true)
+         }
+         binding.recyclerView.adapter = settingsAdapter
++        Ajustes.vestir(binding.toolbar, binding.recyclerView)
+         return binding.root
+     }
+ 
+@@ -93,6 +95,7 @@ class SettingsFragment : Fragment(), BackPressInterceptor {
      @Suppress("LongMethod")
      private fun buildSettingsScreen() = screen(requireContext()) {
          collapseIcon = true
-+        Ajustes.anadir(this)
++        Ajustes.anadir(this, this@SettingsFragment)
          categoryHeader(PREF_CATEGORY_MUSIC_PLAYER) {
              titleRes = R.string.pref_category_music_player
          }
-@@ -289,6 +291,7 @@ class SettingsFragment : Fragment(), BackPressInterceptor {
+@@ -289,6 +292,7 @@ class SettingsFragment : Fragment(), BackPressInterceptor {
                  false
              }
          }
@@ -299,6 +939,79 @@ index cec54e52..e39217dd 100644
                  )
              }
          }
+diff --git a/app/src/main/java/org/jellyfin/mobile/utils/SystemUtils.kt b/app/src/main/java/org/jellyfin/mobile/utils/SystemUtils.kt
+index 902b84f2..654688f5 100644
+--- a/app/src/main/java/org/jellyfin/mobile/utils/SystemUtils.kt
++++ b/app/src/main/java/org/jellyfin/mobile/utils/SystemUtils.kt
+@@ -1,6 +1,5 @@
+ package org.jellyfin.mobile.utils
+ 
+-import android.Manifest
+ import android.app.Activity
+ import android.app.ActivityManager
+ import android.app.NotificationChannel
+@@ -13,14 +12,16 @@ import android.net.Uri
+ import android.os.PowerManager
+ import android.provider.Settings
+ import android.provider.Settings.System.ACCELEROMETER_ROTATION
++import android.widget.Toast
+ import androidx.coordinatorlayout.widget.CoordinatorLayout
+ import androidx.core.content.getSystemService
+ import com.google.android.material.snackbar.Snackbar
++import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.suspendCancellableCoroutine
+ import org.jellyfin.mobile.BuildConfig
+ import org.jellyfin.mobile.MainActivity
+ import org.jellyfin.mobile.R
+-import org.jellyfin.mobile.app.AppPreferences
++import org.jellyfin.mobile.app.StorageManager
+ import org.jellyfin.mobile.downloads.DownloadManager
+ import org.jellyfin.mobile.settings.ExternalPlayerPackage
+ import org.jellyfin.mobile.ui.utils.shouldShowDownloadSettingsDialog
+@@ -60,7 +61,6 @@ fun WebViewFragment.requestNoBatteryOptimizations(rootView: CoordinatorLayout) {
+ suspend fun MainActivity.requestDownload(itemIds: Collection<UUID>) {
+     if (itemIds.isEmpty()) return
+ 
+-    val appPreferences: AppPreferences = get()
+     val downloadManager: DownloadManager = get()
+ 
+     // Show dialog to choose download location for first download
+@@ -70,24 +70,26 @@ suspend fun MainActivity.requestDownload(itemIds: Collection<UUID>) {
+ 
+     // If no storage location is set the request for choosing a download folder
+     // so we'll cancel the download too
+-    if (appPreferences.storageLocation == null) return
++    if (get<StorageManager>().getStorageLocation() == null) return
+ 
+     // Request permissions to send notifications about download progress
+     suspendCancellableCoroutine { continuation ->
+-        requestPermission("android.permission.POST_NOTIFICATIONS") { permissionsMap ->
+-            if (permissionsMap[Manifest.permission.POST_NOTIFICATIONS] == PackageManager.PERMISSION_GRANTED) {
+-                continuation.resume(true)
+-            } else {
+-                continuation.cancel(null)
+-            }
+-        }
++        // Vidazmo: sin avisos también se puede descargar
++        requestPermission("android.permission.POST_NOTIFICATIONS") { continuation.resume(Unit) }
+     }
+ 
+     // Add actual download
+     val server = mainViewModel.serverState.value.server ?: return
+     val user = mainViewModel.userState.value.user ?: return
+ 
+-    downloadManager.enqueueItems(server, user, itemIds)
++    try {
++        downloadManager.enqueueItems(server, user, itemIds)
++    } catch (e: CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Timber.e(e, "Failed to enqueue downloads")
++        Toast.makeText(this, R.string.vidazmo_des_no_empieza, Toast.LENGTH_LONG).show()
++    }
+ }
+ 
+ fun Activity.isAutoRotateOn() = Settings.System.getInt(contentResolver, ACCELEROMETER_ROTATION, 0) == 1
 diff --git a/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt b/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt
 index 2d4dcc5a..d76bb2b7 100644
 --- a/app/src/main/java/org/jellyfin/mobile/webapp/WebViewFragment.kt
@@ -332,6 +1045,3 @@ index 2d4dcc5a..d76bb2b7 100644
          }
      }
  
--- 
-2.56.1.windows.2
-

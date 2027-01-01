@@ -1,6 +1,8 @@
 package io.github.jayo38.vidazmo
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,10 +76,10 @@ import org.jellyfin.mobile.setup.ConnectionHelper
 import org.jellyfin.mobile.ui.state.CheckUrlState
 import org.koin.compose.koinInject
 
-private val CAJA = Color(0xFF1A1A20)
-private val BORDE = Color(0xFF34343D)
-private val GRIS = Color(0xFFA9A9B4)
-private val ROJO = Color(0xFFFF8A8A)
+internal val CAJA = Color(0xFF1A1A20)
+internal val BORDE = Color(0xFF34343D)
+internal val GRIS = Color(0xFFA9A9B4)
+internal val ROJO = Color(0xFFFF8A8A)
 
 private data class Conocido(val nombre: String, val direccion: String, val enRed: Boolean)
 
@@ -201,6 +203,15 @@ fun PantallaServidor(
                     }
                 }
             }
+            val actividad = LocalActivity.current as? FragmentActivity
+            if (actividad != null) {
+                Spacer(Modifier.height(20.dp))
+                TextButton(onClick = { DireccionesFragment.abrir(actividad) }) {
+                    Icon(Icons.Outlined.Language, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.vidazmo_dir_titulo), color = Color.White, fontSize = 15.sp)
+                }
+            }
             if (hayDescargas) {
                 Spacer(Modifier.height(20.dp))
                 TextButton(onClick = { eventos.emit(ActivityEvent.OpenDownloads) }) {
@@ -215,7 +226,7 @@ fun PantallaServidor(
 }
 
 @Composable
-private fun CampoDireccion(
+internal fun CampoDireccion(
     texto: String,
     fallo: Boolean,
     activo: Boolean,
