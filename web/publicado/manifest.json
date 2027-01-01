@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.18.0.0",
+        "changelog": "Mover películas y series a otra carpeta con Radarr y Sonarr (solo administradores, apagado de fábrica). Seleccionar varias desde los 3 puntos de la biblioteca. Solicitudes rediseñada, «atrás» cierra siempre la ventana abierta y los textos grandes ya no se cortan.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.18.0.0.zip",
+        "checksum": "4d756da681488660fe21aa3931df14d6",
+        "timestamp": "2027-01-01T14:42:14Z"
+      },
+      {
         "version": "1.17.3.0",
         "changelog": "Calidad automática en la app de Jellyfin para Android: con mala conexión baja antes y no se queda cargando. El buscador de Ajustes encuentra «datos móviles» y «wifi».",
         "targetAbi": "12.4.0.0",
