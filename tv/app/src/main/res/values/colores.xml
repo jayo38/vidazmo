@@ -1,0 +1,7 @@
+<resources>
+    <color name="fondo">#000000</color>
+    <color name="caja">#16181C</color>
+    <color name="azul">#1FA2F5</color>
+    <color name="texto">#FFFFFF</color>
+    <color name="suave">#B4BAC4</color>
+</resources>

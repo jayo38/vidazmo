@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background"><color android:color="#66FFFFFF" /></item>
+    <item android:id="@android:id/secondaryProgress"><clip><color android:color="#99FFFFFF" /></clip></item>
+    <item android:id="@android:id/progress"><clip><color android:color="@color/azul" /></clip></item>
+</layer-list>

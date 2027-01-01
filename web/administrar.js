@@ -724,7 +724,7 @@
         traer('Plugins/' + COMPLEMENTO + '/Configuration').then(function (c) {
             [
                 ['CalidadEnApp', 'Calidad automática en la app de Jellyfin', 'Sube y baja según la conexión, en Android. La app Vidazmo ya lo hace siempre'],
-                ['CalidadEnTele', 'Calidad automática en la tele', 'Al enviar con Chromecast'],
+                ['CalidadEnTele', 'Calidad automática en la tele', 'Al enviar con Chromecast y en Vidazmo TV'],
                 ['SubtitulosEnEspanol', 'Subtítulos en español', 'Para los usuarios nuevos que no hayan elegido idioma'],
                 ['ActualizarSolo', 'Actualizar Vidazmo solo', 'Cuando nadie esté viendo ni descargando nada']
             ].forEach(function (x) {

@@ -23,7 +23,7 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Pantalla de inicio propia: portada grande, bibliotecas en pastillas y colores de Vidazmo.</summary>
     public bool InicioPropio { get; set; } = true;
 
-    /// <summary>Que el Chromecast cambie de calidad solo cuando la conexión va justa.</summary>
+    /// <summary>Que el Chromecast y Vidazmo TV cambien de calidad solos cuando la conexión va justa.</summary>
     public bool CalidadEnTele { get; set; } = true;
 
     /// <summary>Que la app oficial de Jellyfin para Android cambie de calidad sola. Vidazmo ya lo hace por su cuenta. En la 1.10.0 era CalidadEnMovil, apagado: con otro nombre, lo guardado no cuenta.</summary>
@@ -46,6 +46,9 @@ public class Ajustes : BasePluginConfiguration
 
     /// <summary>Bibliotecas cuyos carteles salen en la entrada, a la vista de cualquiera. Vacío: ninguna.</summary>
     public Guid[] PortadaBibliotecas { get; set; } = [];
+
+    /// <summary>Correcciones de Vidazmo TV para modelos concretos.</summary>
+    public AjustesTv[] TvModelos { get; set; } = [];
 
     public string ReiniciadoPara { get; set; } = string.Empty;
 
