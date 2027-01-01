@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.20.0.0",
+        "changelog": "Barra lateral renovada con accesos rápidos a Descargas y Solicitudes, portada de carteles con bibliotecas a elegir en Administrador, ficha mejorada (Descargar a la vista, tráiler abajo y corazón ocultable), subtítulos más grandes sin pisar por Enhanced, comprobar versiones unificado y botón al azar oculto.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.20.0.0.zip",
+        "checksum": "bb73f1f5d5a8e6949c29bc580790071a",
+        "timestamp": "2027-01-01T17:29:45Z"
+      },
+      {
         "version": "1.19.0.0",
         "changelog": "«Se va pronto»: avisa 14 días antes de las películas que se van a borrar, con etiqueta, fecha y fila en el inicio (apagado de fábrica). El panel lateral se abre deslizando desde cualquier sitio.",
         "targetAbi": "12.4.0.0",

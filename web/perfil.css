@@ -366,7 +366,7 @@ html:not(.layout-tv) #je-downloads-page :is(.je-request-approve-btn, .je-request
 html:not(.layout-tv) #je-downloads-page :is(.je-request-approve-btn, .je-request-decline-btn):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 html:not(.layout-tv) #je-downloads-page .je-empty-state { padding: 20px 0; opacity: .7; }
 
-/* ---- Botón «al azar» (dado) de Jellyfin Enhanced: quitado a petición de Diego ---- */
+/* ---- Botón «al azar» (dado) de Jellyfin Enhanced: oculto en cabecera ---- */
 html:not(.layout-tv) :is(#randomItemButtonContainer, #randomItemButton) { display: none !important; }
 
 /* ---- Pared de carteles (Portada.cs). Si no hay imagen, queda el fondo liso ---- */
