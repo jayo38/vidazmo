@@ -1,5 +1,7 @@
 package io.github.jayo38.vidazmo
 
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.fragment.app.FragmentActivity
@@ -135,6 +137,10 @@ fun PantallaServidor(
         modifier = Modifier.fillMaxSize().background(Color.Black).imePadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        remember { Portada.archivo() }?.let {
+            AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(Color(0xC4000000)))
+        }
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())

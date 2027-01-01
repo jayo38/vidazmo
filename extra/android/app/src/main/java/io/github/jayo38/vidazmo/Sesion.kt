@@ -38,6 +38,7 @@ object Sesion : KoinComponent {
     }
 
     fun preparar(fragment: Fragment, webView: WebView, direccion: String) {
+        Portada.alDia(direccion)
         val base = direccion.trimEnd('/')
         Calidad.webCargada(context)
         llevarSesion(webView, base)

@@ -403,6 +403,46 @@
         });
     }
 
+    /* Los carteles de la entrada. Esa imagen la ve cualquiera que abra la dirección: por eso se elige, y de fábrica no hay */
+    function ajustesPortada() {
+        var cuerpo = pantalla('Imágenes de la portada');
+        cuerpo.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando…'));
+        Promise.all([traer('Plugins/' + COMPLEMENTO + '/Configuration'), traer('Library/VirtualFolders')]).then(function (r) {
+            if (!cuerpo.isConnected) return;
+            var limpio = function (id) { return id.replace(/-/g, ''); };
+            var elegidas = (r[0].PortadaBibliotecas || []).map(limpio);
+            cuerpo.textContent = '';
+            var g = grupo(cuerpo);
+            g.appendChild(el('p', 'vidazmo-papelera-texto', 'Un fondo de carteles en la entrada. Lo ve cualquiera que abra la dirección, aunque no tenga cuenta. Salen solo las bibliotecas que enciendas, y nada para mayores de 13.'));
+            var muestra = el('img', 'vidazmo-portada-muestra');
+            muestra.alt = 'Así queda';
+            function ver(hay) {
+                muestra.hidden = !hay;
+                if (hay) muestra.src = api().getUrl('Vidazmo/Portada', { t: Date.now() });
+            }
+            muestra.onerror = function () { muestra.hidden = true; };
+            var turno = Promise.resolve();
+            r[1].filter(function (b) { return b.CollectionType !== 'music' && b.CollectionType !== 'boxsets' && b.CollectionType !== 'playlists'; }).forEach(function (b) {
+                var id = limpio(b.ItemId);
+                interruptor(g, b.Name, '', elegidas.indexOf(id) >= 0, function (si) {
+                    // De una en una: cada vez va la lista entera
+                    var esta = turno.then(function () {
+                        var nueva = elegidas.filter(function (x) { return x !== id; }).concat(si ? [id] : []);
+                        return api().ajax({ type: 'POST', url: api().getUrl('Vidazmo/Portada'), data: JSON.stringify(nueva), contentType: 'application/json', dataType: 'json' }).then(function (x) {
+                            elegidas = nueva;
+                            ver(x.hay);
+                            if (nueva.length && !x.hay) cuerpo.avisar('Con eso no hay carteles suficientes: la entrada queda con el fondo liso.');
+                        });
+                    });
+                    turno = esta.catch(function () { /* lo dice el interruptor */ });
+                    return esta;
+                }, cuerpo);
+            });
+            cuerpo.appendChild(muestra);
+            ver(elegidas.length);
+        }).catch(function (e) { fallo(cuerpo, e, 'No se han podido cargar los ajustes.'); });
+    }
+
     /* «Se va pronto»: el archivo lo escribe el programa que borra; aquí se dice dónde está y qué favoritos salvan */
     function ajustesSeVa() {
         var NADIE = '00000000000000000000000000000000';
@@ -636,6 +676,7 @@
             fila(t, 'delete', 'Papelera', 'Recupera lo que se ha borrado', window.vidazmoPapelera.abrir).appendChild(icono('chevron_right'));
         }
         fila(t, 'drive_file_move', 'Mover a otra carpeta', 'Conectar con Radarr y Sonarr', ajustesMover).appendChild(icono('chevron_right'));
+        fila(t, 'wallpaper', 'Imágenes de la portada', 'El fondo de carteles de la entrada', ajustesPortada).appendChild(icono('chevron_right'));
         fila(t, 'event_busy', 'Se va pronto', 'Avisar de lo que se va a borrar', ajustesSeVa).appendChild(icono('chevron_right'));
         fila(t, 'edit', 'Corregir títulos y portadas', 'Administrador de metadatos de Jellyfin', function () { salir('#/metadata'); })
             .appendChild(icono('chevron_right'));

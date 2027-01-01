@@ -23,6 +23,7 @@ import de.Maxr1998.modernpreferences.helpers.singleChoice
 import de.Maxr1998.modernpreferences.preferences.choice.SelectionItem
 import io.github.jayo38.vidazmo.Actualizaciones.Estado
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jellyfin.mobile.BuildConfig
 import org.jellyfin.mobile.MainActivity
 import org.jellyfin.mobile.R
@@ -89,6 +90,10 @@ object Ajustes : KoinComponent {
 
     val actualizarConDatos: Boolean
         get() = prefs.getBoolean(ACTUALIZAR_CON_DATOS, true)
+
+    /** Vacía también vale: ninguna dirección es obligatoria. */
+    fun bienEscrita(texto: String): Boolean =
+        normalizar(texto)?.let { d -> d.toHttpUrlOrNull()?.host?.let { '.' in it || ':' in it || it == "localhost" || d.startsWith("http://") } ?: false } ?: true
 
     /** Completa lo que falte: http:// para IP o puerto, https:// para un dominio. */
     fun normalizar(texto: String): String? {

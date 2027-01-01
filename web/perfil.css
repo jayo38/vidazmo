@@ -264,3 +264,17 @@ html:not(.layout-tv) #je-downloads-page :is(.je-request-approve-btn, .je-request
 html:not(.layout-tv) #je-downloads-page :is(.je-request-approve-btn, .je-request-decline-btn, .je-request-options-btn, .je-request-remove-btn, .je-request-watch-btn) .material-icons { font-size: 24px; }
 html:not(.layout-tv) #je-downloads-page :is(.je-request-approve-btn, .je-request-decline-btn):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 html:not(.layout-tv) #je-downloads-page .je-empty-state { padding: 20px 0; opacity: .7; }
+
+/* ---- Pared de carteles (Portada.cs). Si no hay imagen, queda el fondo liso ---- */
+html:not(.layout-tv) #loginPage::before, .vidazmo-clave::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(rgba(0, 0, 0, .62), rgba(0, 0, 0, .8)), url("../Vidazmo/Portada") center / cover;
+    pointer-events: none;
+}
+/* Sin esto, la capa quedaría detrás del fondo de la página */
+html:not(.layout-tv) #loginPage { isolation: isolate; }
+.vidazmo-portada-muestra { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-top: 16px; border-radius: 14px; }
+.vidazmo-portada-muestra[hidden] { display: none; }

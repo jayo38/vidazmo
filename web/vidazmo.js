@@ -27,6 +27,24 @@
         } catch (e) { console.debug('Vidazmo', e); }
     }
 
+    /* Enhanced pone su letra por encima de todo, a menos de la mitad que la nuestra, y anula hasta el ajuste de tamaño de Jellyfin.
+       A quien no ha elegido nada en Enhanced se le deja lo de Vidazmo. No se guarda nada: su ajuste solo cambia mientras lo lee. */
+    function sinEnhanced() {
+        var je = window.JellyfinEnhanced;
+        var suyo = je && je.applySavedStylesWhenReady;
+        if (!suyo || suyo.vidazmo) return;
+        je.applySavedStylesWhenReady = function () {
+            var s = je.currentSettings || {};
+            var elegido = (s.selectedFontSizePresetIndex != null && s.selectedFontSizePresetIndex !== 2) || s.selectedStylePresetIndex
+                || s.selectedFontFamilyPresetIndex || s.selectedTextEffectPresetIndex || s.usingCustomColors;
+            var antes = s.disableCustomSubtitleStyles;
+            if (!elegido) s.disableCustomSubtitleStyles = true;
+            try { return suyo.apply(this, arguments); } finally { s.disableCustomSubtitleStyles = antes; }
+        };
+        je.applySavedStylesWhenReady.vidazmo = true;
+        je.applySavedStylesWhenReady();
+    }
+
     /* Sin sesión, la web no sabe el nombre del servidor y pone "Jellyfin" en el título, junto al logo y en el menú.
        Se cambia antes de que llegue a pintarse. */
     function nombre() {
@@ -120,6 +138,7 @@
         subtitulos();
         // La app define lo suyo después de cargar la página
         cerrarSesion();
+        try { sinEnhanced(); } catch (e) { console.debug('Vidazmo', e); }
         try { tele(); } catch (e) { console.debug('Vidazmo', e); }
     }, 3000);
 })();

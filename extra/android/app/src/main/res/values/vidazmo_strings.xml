@@ -135,4 +135,5 @@
     <string name="vidazmo_des_serie_hecha" translatable="false">Serie descargada</string>
     <string name="vidazmo_des_ver_cola" translatable="false">Ver todas (%1$d)</string>
     <string name="vidazmo_des_ver_menos" translatable="false">Ver menos</string>
+    <string name="vidazmo_dir_mal" translatable="false">Hay una dirección mal escrita</string>
 </resources>

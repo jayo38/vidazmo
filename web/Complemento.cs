@@ -44,6 +44,9 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>La cuenta cuyos favoritos salvan una película de «Se va pronto». Vacía: ninguna.</summary>
     public Guid SeVaSalva { get; set; }
 
+    /// <summary>Bibliotecas cuyos carteles salen en la entrada, a la vista de cualquiera. Vacío: ninguna.</summary>
+    public Guid[] PortadaBibliotecas { get; set; } = [];
+
     public string ReiniciadoPara { get; set; } = string.Empty;
 
     public Guid[] UsuariosRevisados { get; set; } = [];
@@ -98,6 +101,7 @@ public class Registro : IPluginServiceRegistrator
         serviceCollection.AddHostedService(s => s.GetRequiredService<Actualizacion>());
         serviceCollection.AddSingleton<Novedades>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Novedades>());
+        serviceCollection.AddSingleton<Portada>();
         serviceCollection.AddSingleton<Tele>();
         serviceCollection.AddSingleton<Movil>();
         serviceCollection.AddSingleton<Pases>();

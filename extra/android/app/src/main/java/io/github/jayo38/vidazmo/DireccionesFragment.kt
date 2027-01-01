@@ -63,6 +63,10 @@ class DireccionesFragment : ComposeFragment() {
             mutableStateListOf(*Ajustes.huecos.toTypedArray())
         }
         fun guardar() {
+            if (!textos.all(Ajustes::bienEscrita)) {
+                Toast.makeText(requireContext(), R.string.vidazmo_dir_mal, Toast.LENGTH_LONG).show()
+                return
+            }
             Ajustes.huecos = textos
             Toast.makeText(requireContext(), R.string.vidazmo_dir_guardada, Toast.LENGTH_SHORT).show()
             volver()
@@ -107,6 +111,10 @@ class DireccionesFragment : ComposeFragment() {
     @Composable
     private fun Comprobada(texto: String) {
         val direccion = Ajustes.normalizar(texto) ?: return
+        if (!Ajustes.bienEscrita(texto)) {
+            Text(stringResource(R.string.vidazmo_dir_mal), color = ROJO, fontSize = 14.sp, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
+            return
+        }
         var prueba by remember(direccion) { mutableStateOf<Prueba?>(null) }
         LaunchedEffect(direccion) {
             delay(ESPERA_ESCRIBIR_MS)
