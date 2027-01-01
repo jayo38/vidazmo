@@ -2,6 +2,8 @@ package io.github.jayo38.vidazmo
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.SystemClock
+import android.telephony.TelephonyManager
 import android.util.Base64
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
@@ -68,14 +70,26 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
         elegidaAMano = bitrate != null
     }
 
-    /** La web guarda una hora lo que midió. Si desde entonces ha cambiado la red, se mide otra vez. */
+    /**
+     * Hasta qué bitrate se ve el original directo. La web guarda una hora lo que midió, y con poca cobertura eso engaña:
+     * se mide otra vez. El original solo va directo si la red va sobrada; si no, se abre ya la lista de calidades.
+     */
     suspend fun limite(enCasa: Boolean, deLaWeb: Int): Int {
         this.enCasa = enCasa
-        return when {
-            !activa || redActual(context) == redDeLaWeb -> deLaWeb
-            enCasa -> maxOf(deLaWeb, MAXIMO_EN_CASA)
-            else -> medir() ?: deLaWeb
+        if (!activa) return deLaWeb
+        val medido = medir()
+        if (enCasa && medido != null && medido >= CASA_BUENA) return maxOf(deLaWeb, MAXIMO_EN_CASA)
+        val conexion = when {
+            medido == null -> deLaWeb
+            redActual(context) == redDeLaWeb -> minOf(deLaWeb, medido)
+            else -> medido
         }
+        val recuerdo = recuerdos[conDatos(context)]?.takeIf { SystemClock.elapsedRealtime() - it.second < RECUERDO_MS }?.first
+        return minOf(
+            (conexion / HOLGURA).toInt(),
+            recuerdo ?: Int.MAX_VALUE,
+            if (pocaCobertura(context)) POCA_COBERTURA else Int.MAX_VALUE,
+        ).coerceAtLeast(MINIMO)
     }
 
     private suspend fun medir(): Int? = withContext(Dispatchers.IO) {
@@ -123,22 +137,25 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
         if (uri.dato("SubtitleMethod").equals("Hls", ignoreCase = true)) return null
 
         val video = source.selectedVideoStream ?: return null
+        // El original copiado en trozos es la calidad más alta: se llega a él y se deja sin cortar el vídeo. Si ya se ha
+        // parado no se copia: los trozos se cortan en otros sitios y el reproductor puede no lograr bajar de ahí
+        val copiar = video.bitRate != null && parado != source.itemId &&
+            uri.dato("TranscodeReasons").orEmpty().split(',').none(NO_SE_COPIA::containsMatchIn)
         // No más que el original (el doble si es de otro formato, que ocupa menos): por la conexión se pide muchísimo
         val original = video.bitRate ?: pedido
-        val tope = maxOf(pedido, minOf(original, MAXIMO_CONVERTIDO))
+        val tope = if (copiar) original else maxOf(pedido, minOf(original, MAXIMO_CONVERTIDO))
             .coerceAtMost(maxOf(if (video.codec == "h264") original else original * 2, MINIMO))
-        // Si se copia la imagen original, los trozos se cortan en otros sitios y el reproductor puede no lograr bajar de ahí.
-        // Solo se copia si cabe en la conexión
-        val copiar = pedido >= (video.bitRate ?: Int.MAX_VALUE) && parado != source.itemId
         val calidades = listOf(tope) + ESCALONES.filter { it <= tope * SEPARACION }
         if (calidades.size < 2) return null
+        // Lo que se le dice al reproductor que ocupa cada una. La copia, de más: que no suba a ella si va justa
+        val ocupan = calidades.mapIndexed { i, it -> (if (i == 0 && copiar) (it * HOLGURA).toInt() else it) + AUDIO }
 
         // Cada calidad necesita su propia sesión: el servidor nombra los trozos de vídeo según ella
         val nombres = calidades.indices.map { i -> if (i == 0) sesion else "${sesion}v$i" }
         // El reproductor empieza por la primera de la lista: que sea una que quepa en la conexión
         // y en lo que se ha pedido, que es lo que ha medido la web o lo que ha decidido bajar()
         val conexion = minOf(Medidor.de(context).bitrateEstimate * MARGEN, pedido.toDouble() + AUDIO)
-        val primera = calidades.indexOfFirst { it + AUDIO <= conexion }.takeIf { it >= 0 } ?: calidades.lastIndex
+        val primera = ocupan.indexOfFirst { it <= conexion }.takeIf { it >= 0 } ?: calidades.lastIndex
         val lista = buildString {
             appendLine("#EXTM3U")
             // Cada trozo se ve sin el anterior. Sin decirlo, el reproductor solo cambia si le sobra vídeo guardado: en una
@@ -146,13 +163,13 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
             appendLine("#EXT-X-INDEPENDENT-SEGMENTS")
             for (i in listOf(primera) + (calidades.indices - primera)) {
                 val bitrate = calidades[i]
-                appendLine("#EXT-X-STREAM-INF:BANDWIDTH=${bitrate + AUDIO},AVERAGE-BANDWIDTH=${bitrate + AUDIO}")
-                appendLine(uri.con(bitrate, nombres[i], copiar))
+                appendLine("#EXT-X-STREAM-INF:BANDWIDTH=${ocupan[i]},AVERAGE-BANDWIDTH=${ocupan[i]}")
+                appendLine(uri.con(bitrate, nombres[i], copiar && i == 0))
             }
         }
         sesiones = nombres
         bitrates = calidades
-        Medidor.de(context).empezar(((calidades[primera] + AUDIO) / MARGEN).toLong() + 1)
+        Medidor.de(context).empezar((ocupan[primera] / MARGEN).toLong() + 1)
         Timber.i("Vidazmo: %d calidades, hasta %d b/s", calidades.size, tope)
         val datos = Base64.encodeToString(lista.toByteArray(), Base64.NO_WRAP)
         val nuevo = item.buildUpon()
@@ -258,6 +275,7 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
                     val sesion = carga.uri.dato("PlaySessionId")?.takeIf { it in sesiones } ?: return
                     if (sesion == enUso) return
                     enUso = sesion
+                    if (sesion == sesiones.first()) recuerdos.remove(conDatos(context))
                     pararViejas()
                     Timber.i("Vidazmo: calidad %d de %d", sesiones.indexOf(sesion) + 1, sesiones.size)
                 }
@@ -278,12 +296,20 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
         val conexion = minOf(medidor.bitrateEstimate, medidor.ahora())
         val nuevo = minOf(conexion * MARGEN, actual * MARGEN).toInt().coerceAtLeast(MINIMO)
         parado = source.itemId
+        recuerdos[conDatos(context)] = nuevo to SystemClock.elapsedRealtime()
         Timber.i("Vidazmo: se para, se baja a %d b/s", nuevo)
         if (!viewModel.queueManager.changeBitrate(nuevo)) player.play()
     }
 
     companion object {
         const val MARGEN = 0.7
+
+        /** El original, solo con el doble de conexión de lo que ocupa (MARGEN ya está quitado de lo medido). */
+        private const val HOLGURA = 1.4
+        private const val CASA_BUENA = 30_000_000
+        private const val POCA_COBERTURA = 3_000_000
+        private const val RECUERDO_MS = 30 * 60_000L
+        private val NO_SE_COPIA = Regex("^(Video(?!Bitrate)|Subtitle|RefFrames|Anamorphic|Interlaced)")
         private const val SEPARACION = 0.75
         private const val AUDIO = 200_000
         private const val MINIMO = 700_000
@@ -298,11 +324,21 @@ class Calidad(private val viewModel: PlayerViewModel) : KoinComponent {
         private const val ESPERA_MS = 5_000
         private const val PRUEBA_CORTA = 500_000
         private const val PRUEBA_LARGA = 3_000_000
-        private const val PRUEBA_LENTA_S = 1.0
+        private const val PRUEBA_LENTA_S = 0.3
         private const val TROZO = 16_384
 
         private var redDeLaWeb: Long? = null
         private var lleno = false
+
+        /** Lo que aguantó la última vez que se paró un vídeo, con datos (true) o sin ellos, y cuándo. */
+        private val recuerdos = mutableMapOf<Boolean, Pair<Int, Long>>()
+
+        private fun conDatos(context: Context): Boolean =
+            context.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered == true
+
+        /** Datos móviles con una raya o ninguna: aunque mida bien, se cae enseguida. */
+        private fun pocaCobertura(context: Context): Boolean = conDatos(context) && AndroidVersion.isAtLeastP &&
+            (context.getSystemService<TelephonyManager>()?.signalStrength?.level ?: 2) <= 1
 
         /** La web se acaba de cargar: lo que mida vale para esta red. */
         fun webCargada(context: Context) {

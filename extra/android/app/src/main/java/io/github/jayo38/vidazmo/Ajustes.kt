@@ -138,15 +138,7 @@ object Ajustes : KoinComponent {
         val comprobar = pref("vidazmo_comprobar") {
             titleRes = R.string.vidazmo_act_comprobar
             onClick {
-                val activity = fragment.requireActivity() as MainActivity
-                when (val estado = Actualizaciones.estado.value) {
-                    is Estado.Disponible, is Estado.Descargando, is Estado.Descargada -> VentanaActualizacion.abrir(activity)
-                    is Estado.Error -> when (estado.version) {
-                        null -> Actualizaciones.buscar(activity, aMano = true)
-                        else -> VentanaActualizacion.abrir(activity)
-                    }
-                    else -> Actualizaciones.buscar(activity, aMano = true)
-                }
+                Actualizaciones.comprobar(fragment.requireActivity() as MainActivity)
                 false
             }
         }

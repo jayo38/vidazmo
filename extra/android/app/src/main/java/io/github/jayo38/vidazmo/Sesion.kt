@@ -13,6 +13,7 @@ import androidx.webkit.WebViewFeature
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.jellyfin.mobile.MainActivity
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.koin.core.component.KoinComponent
@@ -40,6 +41,7 @@ object Sesion : KoinComponent {
         val base = direccion.trimEnd('/')
         Calidad.webCargada(context)
         llevarSesion(webView, base)
+        webView.addJavascriptInterface(Puente(fragment.requireActivity() as MainActivity), "VidazmoApp")
 
         val dueno = fragment.viewLifecycleOwner
         dueno.lifecycleScope.launch {

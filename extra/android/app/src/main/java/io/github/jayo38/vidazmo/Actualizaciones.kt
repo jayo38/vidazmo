@@ -103,6 +103,14 @@ object Actualizaciones : KoinComponent {
         )
     }
 
+    /** «Comprobar actualizaciones»: si ya se sabe de una, se sigue con ella. */
+    fun comprobar(activity: MainActivity) {
+        val ahora = _estado.value
+        val pendiente = ahora is Estado.Disponible || ahora is Estado.Descargando || ahora is Estado.Descargada ||
+            (ahora as? Estado.Error)?.version != null
+        if (pendiente) VentanaActualizacion.abrir(activity) else buscar(activity, aMano = true)
+    }
+
     fun buscar(activity: MainActivity, aMano: Boolean) {
         val ahora = _estado.value
         if (ahora is Estado.Buscando || ahora is Estado.Descargando) return
