@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Solo para saber la banda (2,4 o 5 GHz). Sin permiso de ubicación, Android no da el nombre de la red -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Necesario para actualizar Vidazmo TV desde la propia app (canal tv-v*) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -19,6 +21,16 @@
         android:label="@string/app"
         android:theme="@style/Vidazmo"
         android:usesCleartextTraffic="true">
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".InicioActivity"
@@ -35,6 +47,31 @@
 
         <activity
             android:name=".EntradaActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".FichaActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".BibliotecaActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".BuscarActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".SolicitudesActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".AjustesActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
             android:screenOrientation="landscape" />
 

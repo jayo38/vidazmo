@@ -11,6 +11,37 @@
         android:layout_height="match_parent"
         android:layout_gravity="center" />
 
+    <!-- Subtítulos nativos ligeros y grandes (tamaño ajustable en Ajustes) -->
+    <TextView
+        android:id="@+id/subtitulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginHorizontal="64dp"
+        android:layout_marginBottom="44dp"
+        android:background="#A6000000"
+        android:gravity="center"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="6dp"
+        android:shadowColor="#000000"
+        android:shadowRadius="4"
+        android:textColor="@color/texto"
+        android:textSize="25sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Botón flotante Saltar Intro -->
+    <TextView
+        android:id="@+id/btn_saltar_intro"
+        style="@style/Boton"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="48dp"
+        android:layout_marginBottom="132dp"
+        android:text="@string/saltar_intro"
+        android:textColor="#000000"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/espera"
         android:layout_width="wrap_content"
@@ -43,8 +74,8 @@
         android:background="@drawable/sombra_abajo"
         android:orientation="vertical"
         android:paddingHorizontal="48dp"
-        android:paddingTop="48dp"
-        android:paddingBottom="28dp">
+        android:paddingTop="44dp"
+        android:paddingBottom="24dp">
 
         <TextView
             android:id="@+id/titulo"
@@ -74,9 +105,11 @@
             android:max="1000"
             android:progressDrawable="@drawable/barra" />
 
-        <FrameLayout
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/tiempo"
@@ -86,12 +119,36 @@
                 android:textSize="16sp" />
 
             <TextView
+                android:id="@+id/btn_audio"
+                style="@style/Boton"
+                android:layout_height="34dp"
+                android:layout_marginStart="20dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="@string/audio"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btn_subs"
+                style="@style/Boton"
+                android:layout_height="34dp"
+                android:layout_marginStart="10dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="@string/subtitulos"
+                android:textSize="13sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
                 android:id="@+id/estado"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="end"
                 android:textColor="@color/suave"
-                android:textSize="13sp" />
-        </FrameLayout>
+                android:textSize="12.5sp" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

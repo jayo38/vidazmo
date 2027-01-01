@@ -31,10 +31,17 @@ object Servidor {
     fun empezar(context: Context) {
         datos = context.getSharedPreferences("servidor", Context.MODE_PRIVATE)
         if (aparato.isEmpty()) datos.edit { putString("aparato", UUID.randomUUID().toString()) }
+        Tema.empezar(context)
     }
 
     val direccion: String get() = datos.getString("direccion", "").orEmpty()
     val usuario: String get() = datos.getString("usuario", "").orEmpty()
+    var nombreUsuario: String
+        get() = datos.getString("nombreUsuario", "").orEmpty()
+        set(v) = datos.edit { putString("nombreUsuario", v) }
+    var esAdmin: Boolean
+        get() = datos.getBoolean("esAdmin", false)
+        set(v) = datos.edit { putBoolean("esAdmin", v) }
     val aparato: String get() = datos.getString("aparato", "").orEmpty()
     private val clave: String get() = datos.getString("clave", "").orEmpty()
     val dentro: Boolean get() = direccion.isNotEmpty() && clave.isNotEmpty()
@@ -54,6 +61,13 @@ object Servidor {
                 if (clave.isEmpty()) "" else ", Token=\"$clave\""
         }
 
+    fun imagenUrl(ruta: String, maxWidth: Int): String {
+        if (ruta.isEmpty()) return ""
+        if (ruta.startsWith("http://") || ruta.startsWith("https://")) return ruta
+        val sep = if ('?' in ruta) "&" else "?"
+        return "$direccion/$ruta${sep}maxWidth=$maxWidth"
+    }
+
     /** Prueba lo escrito y, si falta, con http, el puerto de Jellyfin y https. Devuelve si alguna responde. */
     suspend fun buscar(escrita: String): Boolean {
         val limpia = escrita.trim().trimEnd('/')
@@ -70,12 +84,18 @@ object Servidor {
     }
 
     fun entrar(respuesta: JSONObject) = datos.edit {
+        val u = respuesta.getJSONObject("User")
         putString("clave", respuesta.getString("AccessToken"))
-        putString("usuario", respuesta.getJSONObject("User").getString("Id"))
+        putString("usuario", u.getString("Id"))
+        putString("nombreUsuario", u.optString("Name"))
+        putBoolean("esAdmin", u.optJSONObject("Policy")?.optBoolean("IsAdministrator") == true)
+        remove("inicio")
     }
 
     /** Olvida la sesión. La dirección se queda. */
-    fun olvidar() = datos.edit { remove("clave").remove("usuario").remove("inicio") }
+    fun olvidar() = datos.edit {
+        remove("clave").remove("usuario").remove("nombreUsuario").remove("esAdmin").remove("inicio")
+    }
 
     suspend fun pedir(metodo: String, ruta: String, cuerpo: Any? = null, raiz: String = direccion): String = withContext(Dispatchers.IO) {
         val c = URL("$raiz/$ruta").openConnection() as HttpURLConnection
@@ -84,7 +104,7 @@ object Servidor {
             c.connectTimeout = ESPERA_MS
             c.readTimeout = ESPERA_MS
             c.setRequestProperty("Authorization", cabecera)
-            if (metodo == "POST") {
+            if (metodo == "POST" || metodo == "PUT") {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
                 c.outputStream.use { it.write(cuerpo?.toString().orEmpty().toByteArray()) }
@@ -98,11 +118,18 @@ object Servidor {
 
     suspend fun objeto(metodo: String, ruta: String, cuerpo: Any? = null) = JSONObject(pedir(metodo, ruta, cuerpo))
 
+    suspend fun lista(metodo: String, ruta: String) = JSONArray(pedir(metodo, ruta))
+
     /** Qué capítulo toca de una serie: el siguiente o, si ya la ha visto entera, el primero. */
     suspend fun capitulo(serie: String): JSONObject? {
         fun primero(r: JSONObject): JSONObject? = (r.optJSONArray("Items") ?: JSONArray()).optJSONObject(0)
         return primero(objeto("GET", "Shows/NextUp?seriesId=$serie&userId=$usuario&limit=1"))
             ?: primero(objeto("GET", "Shows/$serie/Episodes?userId=$usuario&limit=1"))
+    }
+
+    /** Marca o desmarca un título como visto. */
+    suspend fun marcarVisto(id: String, visto: Boolean) {
+        pedir(if (visto) "POST" else "DELETE", "Users/$usuario/PlayedItems/$id")
     }
 
     /** Lo que da la conexión ahora, en b/s, o null si no llega nada. */

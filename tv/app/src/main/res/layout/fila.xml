@@ -9,10 +9,10 @@
         android:id="@+id/titulo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="48dp"
+        android:layout_marginStart="36dp"
         android:layout_marginTop="14dp"
         android:textColor="@color/texto"
-        android:textSize="18sp"
+        android:textSize="17sp"
         android:textStyle="bold" />
 
     <androidx.leanback.widget.HorizontalGridView
@@ -21,6 +21,6 @@
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingHorizontal="48dp"
+        android:paddingHorizontal="36dp"
         android:paddingVertical="10dp" />
 </LinearLayout>
