@@ -8,24 +8,27 @@
 /* Los menús de Jellyfin no se ven nunca: siguen ahí porque el nuestro pulsa sus entradas (perfil.js) */
 .vidazmo-propio #app-user-menu, .vidazmo-propio .MuiDrawer-root:has(a[href$="/home?tab=1"]) { display: none !important; }
 
-/* ---- Panel lateral ---- */
-.vidazmo-panel-fondo { position: fixed; inset: 0; z-index: 1240; background: rgba(0, 0, 0, .6); animation: vidazmo-aparece .2s; }
+/* ---- Panel lateral (accesos rápidos + lista minimalista) ---- */
+.vidazmo-panel-fondo { position: fixed; inset: 0; z-index: 1240; background: rgba(0, 0, 0, .72); backdrop-filter: blur(8px); animation: vidazmo-aparece .2s; }
 .vidazmo-panel {
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
     width: min(86vw, 340px);
     height: 100%;
     margin-left: auto;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 14px) 10px;
-    background-color: #07070d;
-    /* El color de cada uno, que se apaga hacia abajo */
-    background-image: linear-gradient(rgba(7, 7, 13, .35), #07070d 300px), linear-gradient(var(--vidazmo-color, #7b1fa2), var(--vidazmo-color, #7b1fa2));
+    padding: calc(env(safe-area-inset-top) + 18px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 20px) 16px;
+    background-color: #060609;
+    background-image: linear-gradient(180deg, rgba(31, 162, 245, .12) 0%, #060609 210px);
+    border-left: 1px solid rgba(255, 255, 255, .08);
     color: #fff;
     outline: 0;
-    box-shadow: 0 0 40px rgba(0, 0, 0, .7);
+    box-shadow: 0 0 40px rgba(0, 0, 0, .75);
     animation: vidazmo-panel-entra .22s cubic-bezier(.2, 0, 0, 1);
 }
+.vidazmo-panel > * { flex-shrink: 0; }
 .vidazmo-panel-sale { pointer-events: none; animation: vidazmo-desaparece .17s forwards; }
 .vidazmo-panel-sale .vidazmo-panel { animation: vidazmo-panel-sale .17s cubic-bezier(.4, 0, 1, 1) forwards; }
 @keyframes vidazmo-aparece { from { opacity: 0; } }
@@ -33,27 +36,125 @@
 @keyframes vidazmo-panel-entra { from { transform: translateX(100%); } }
 @keyframes vidazmo-panel-sale { to { transform: translateX(100%); } }
 .vidazmo-panel button { font: inherit; color: inherit; text-align: start; cursor: pointer; }
-.vidazmo-panel-yo { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px; border: 0; border-radius: 14px; background: none; }
+.vidazmo-panel-yo { display: flex; align-items: center; gap: 13px; width: 100%; padding: 4px 2px 14px; border: 0; border-radius: 14px; background: none; }
 .vidazmo-panel-yo:disabled { cursor: default; }
-.vidazmo-panel-yo .vidazmo-ajustes-cara { width: 60px; height: 60px; font-size: 28px; box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
-.vidazmo-panel-yo strong { font-size: 20px; font-weight: 700; }
-.vidazmo-panel-yo small { font-size: 13.5px; opacity: .8; }
+.vidazmo-panel-yo .vidazmo-ajustes-cara { width: 50px; height: 50px; font-size: 23px; box-shadow: 0 0 0 2px rgba(31, 162, 245, .55); }
+.vidazmo-panel-yo .vidazmo-ajustes-texto { align-items: flex-start; gap: 4px; }
+.vidazmo-panel-yo strong { font-size: 19px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.vidazmo-panel-yo small {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, .09);
+    color: #cfd6e4;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 1;
+}
 .vidazmo-panel-yo small:empty { display: none; }
-.vidazmo-panel-yo > .material-icons { flex: none; font-size: 26px; transition: transform .18s; }
-.vidazmo-panel-yo[aria-expanded="true"] > .material-icons { transform: rotate(180deg); }
-.vidazmo-panel-perfiles { margin: 8px 0 0; padding: 4px 0; border-radius: 14px; background: rgba(0, 0, 0, .35); }
-.vidazmo-panel-perfiles .vidazmo-ajustes-cara { width: 38px; height: 38px; font-size: 18px; }
-.vidazmo-panel-grupo { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .12); }
-.vidazmo-panel-grupo:empty { display: none; }
-.vidazmo-panel-fila { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 52px; box-sizing: border-box; padding: 6px 12px; border: 0; border-radius: 12px; background: none; font-size: 16.5px !important; font-weight: 500; }
-.vidazmo-panel-perfiles .vidazmo-panel-fila { gap: 14px; }
+.vidazmo-panel-yo small .material-icons { font-size: 16px; transition: transform .18s; }
+.vidazmo-panel-yo[aria-expanded="true"] small .material-icons { transform: rotate(180deg); }
+.vidazmo-panel-perfiles { margin: 0 0 14px; padding: 6px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #101016; }
+.vidazmo-panel-perfiles .vidazmo-ajustes-cara { width: 36px; height: 36px; font-size: 17px; }
+.vidazmo-panel-perfiles .vidazmo-panel-fila { gap: 12px; min-height: 46px; }
+
+/* Accesos rápidos: Descargas (verde) y Solicitudes (azul). Si solo hay uno, ocupa todo el ancho */
+.vidazmo-panel-accesos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+    gap: 10px;
+    margin: 4px 0 18px;
+}
+.vidazmo-panel-accesos:empty { display: none; }
+.vidazmo-panel-acceso {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, .08);
+    background: #121218;
+    color: #fff;
+}
+.vidazmo-panel-accesos:has(> :only-child) .vidazmo-panel-acceso {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+}
+.vidazmo-panel-acceso.vidazmo-acceso-verde {
+    background: linear-gradient(145deg, rgba(46, 204, 113, .20), rgba(46, 204, 113, .05));
+    border-color: rgba(46, 204, 113, .28);
+}
+.vidazmo-panel-acceso.vidazmo-acceso-verde > .material-icons { color: #4ade80; }
+.vidazmo-panel-acceso.vidazmo-acceso-azul {
+    background: linear-gradient(145deg, rgba(31, 162, 245, .22), rgba(31, 162, 245, .06));
+    border-color: rgba(31, 162, 245, .32);
+}
+.vidazmo-panel-acceso.vidazmo-acceso-azul > .material-icons { color: #38bdf8; }
+.vidazmo-panel-acceso > .material-icons { flex: none; font-size: 24px; line-height: 1; }
+.vidazmo-panel-acceso-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vidazmo-panel-acceso-txt strong { font-size: 15px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; }
+.vidazmo-panel-acceso-txt small { font-size: 12px; color: rgba(255, 255, 255, .68); line-height: 1.25; overflow-wrap: break-word; }
+
+/* Grupos de lista minimalista */
+.vidazmo-panel-grupo { margin-bottom: 14px; }
+.vidazmo-panel-grupo:not(:has(.vidazmo-panel-fila)) { display: none; }
+.vidazmo-panel-rotulo {
+    margin: 4px 10px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: #7c8294;
+}
+.vidazmo-panel-fila {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 46px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: #eceff5;
+    font-size: 15.5px !important;
+    font-weight: 500;
+    line-height: 1.3;
+}
+.vidazmo-panel-fila > span:last-child { min-width: 0; overflow-wrap: break-word; }
 /* Sin medida fija: con la letra grande de Android el dibujo crece y se salía de su hueco */
-.vidazmo-panel-fila > .material-icons { flex: none; width: auto; height: auto; font-size: 26px; line-height: 1; }
-.vidazmo-panel-fila > svg { flex: none; width: 26px; height: 26px; fill: currentColor; }
-.vidazmo-panel-fila:active, .vidazmo-panel-yo:not(:disabled):active { background: rgba(255, 255, 255, .14); }
-@media (hover: hover) { .vidazmo-panel-fila:hover, .vidazmo-panel-yo:not(:disabled):hover { background: rgba(255, 255, 255, .08); } }
+.vidazmo-panel-fila > .material-icons { flex: none; width: auto; height: auto; font-size: 22px; line-height: 1; color: #9aa3b5; }
+.vidazmo-panel-fila > svg { flex: none; width: 22px; height: 22px; fill: #9aa3b5; }
+.vidazmo-panel-fila.vidazmo-panel-dest > .material-icons { color: #1fa2f5; }
+
+/* Pie: Cerrar sesión fijado abajo en rojo suave */
+.vidazmo-panel-pie { margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .08); }
+.vidazmo-panel-fila.vidazmo-panel-salir {
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(239, 68, 68, .12);
+    border: 1px solid rgba(239, 68, 68, .22);
+    color: #ff8a8a;
+    font-size: 15px !important;
+    font-weight: 600;
+}
+.vidazmo-panel-fila.vidazmo-panel-salir > .material-icons { font-size: 20px; color: #ff8a8a; }
+.vidazmo-panel-fila:active, .vidazmo-panel-yo:not(:disabled):active, .vidazmo-panel-acceso:active { background: rgba(255, 255, 255, .14); }
+@media (hover: hover) {
+    .vidazmo-panel-fila:hover, .vidazmo-panel-yo:not(:disabled):hover { background: rgba(255, 255, 255, .08); }
+    .vidazmo-panel-fila.vidazmo-panel-salir:hover { background: rgba(239, 68, 68, .2); }
+}
 .vidazmo-panel button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.vidazmo-entrando { position: fixed; inset: 0; z-index: 1600; display: flex; align-items: center; justify-content: center; background: #07070d; color: #fff; font-size: 18px; }
+.vidazmo-entrando { position: fixed; inset: 0; z-index: 1600; display: flex; align-items: center; justify-content: center; background: #060609; color: #fff; font-size: 18px; }
 
 /* ---- Contraseña ---- */
 .vidazmo-clave {
@@ -64,7 +165,7 @@
     box-sizing: border-box;
     padding: calc(env(safe-area-inset-top) + 8px) 20px 20px;
     background-color: #07070d;
-    background-image: linear-gradient(rgba(7, 7, 13, .3), #07070d 75%), linear-gradient(var(--vidazmo-color, #7b1fa2), var(--vidazmo-color, #7b1fa2));
+    background-image: linear-gradient(rgba(7, 7, 13, .3), #07070d 75%), linear-gradient(var(--vidazmo-color, #1fa2f5), var(--vidazmo-color, #1fa2f5));
     color: #fff;
     animation: vidazmo-aparece .18s;
 }

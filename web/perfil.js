@@ -136,12 +136,35 @@
     // El menú de Jellyfin (bibliotecas y demás) está escondido: lo que otros complementos pongan ahí, aquí
     var DE_OTROS = '.MuiDrawer-paper .jellyfinEnhancedSection .navMenuOption, .MuiDrawer-paper a.MuiListItemButton-root[target="_blank"]';
 
-    function fila(donde, dibujo, texto, accion) {
-        var b = boton('vidazmo-panel-fila', function () { window.vidazmoCapas.cerrar(accion); });
+    function fila(donde, dibujo, texto, accion, clase) {
+        var b = boton('vidazmo-panel-fila' + (clase ? ' ' + clase : ''), function () { window.vidazmoCapas.cerrar(accion); });
         b.appendChild(typeof dibujo === 'string' ? icono(dibujo) : dibujo);
         b.appendChild(el('span', '', texto));
         donde.appendChild(b);
         return b;
+    }
+
+    function acceso(donde, clase, dibujo, titulo, detalle, accion) {
+        var b = boton('vidazmo-panel-acceso ' + clase, function () { window.vidazmoCapas.cerrar(accion); });
+        b.appendChild(icono(dibujo));
+        var t = el('span', 'vidazmo-panel-acceso-txt');
+        t.appendChild(el('strong', '', titulo));
+        t.appendChild(el('small', '', detalle));
+        b.appendChild(t);
+        donde.appendChild(b);
+        return b;
+    }
+
+    function grupoPanel(panel, rotulo) {
+        var g = el('div', 'vidazmo-panel-grupo');
+        if (rotulo) g.appendChild(el('div', 'vidazmo-panel-rotulo', rotulo));
+        panel.appendChild(g);
+        return g;
+    }
+
+    function esSolicitud(m, texto) {
+        return /je-downloads|request/i.test((m.id || '') + ' ' + (m.className || '') + ' ' + (m.getAttribute('href') || ''))
+            || /^(solicitudes|requests)$/i.test(texto);
     }
 
     // En las páginas de otros complementos (Solicitudes) Jellyfin quita ese menú: valen las últimas que hubo, que siguen funcionando
@@ -191,8 +214,9 @@
                 lista.appendChild(b);
             });
             cabeza.after(lista);
-            cabeza.querySelector('small').textContent = 'Cambiar de perfil';
-            cabeza.appendChild(icono('expand_more'));
+            var chip = cabeza.querySelector('small');
+            chip.textContent = 'Cambiar perfil';
+            chip.appendChild(icono('expand_more'));
             cabeza.disabled = false;
             cabeza.setAttribute('aria-expanded', 'false');
             cabeza.addEventListener('click', function () {
@@ -216,25 +240,48 @@
         panel.appendChild(cabeza);
         perfiles(panel, cabeza, u);
 
-        var g = el('div', 'vidazmo-panel-grupo');
-        fila(g, 'settings', 'Ajustes', function () { location.hash = '#/mypreferencesmenu'; });
-        if (window.vidazmoAdministrar && window.vidazmoAdministrar.es()) fila(g, 'shield', 'Administrador', window.vidazmoAdministrar.abrir);
-        if (window.vidazmoPuedeComprobar && window.vidazmoPuedeComprobar()) fila(g, 'sync', 'Comprobar actualizaciones', window.vidazmoComprobar);
-        panel.appendChild(g);
+        var accesos = el('div', 'vidazmo-panel-accesos');
+        panel.appendChild(accesos);
 
-        var extras = el('div', 'vidazmo-panel-grupo');
-        entradasDeOtros().forEach(function (m) { copiar(extras, m, pulsarSuelta); });
-        panel.appendChild(extras);
+        var conf = grupoPanel(panel, 'Configuración');
+        fila(conf, 'tune', 'Ajustes', function () { location.hash = '#/mypreferencesmenu'; }, 'vidazmo-panel-dest');
+        if (window.vidazmoAdministrar && window.vidazmoAdministrar.es()) fila(conf, 'shield', 'Administrador', window.vidazmoAdministrar.abrir);
+        if (window.vidazmoPuedeComprobar && window.vidazmoPuedeComprobar()) fila(conf, 'sync', 'Comprobar actualizaciones', window.vidazmoComprobar);
 
-        var otras = el('div', 'vidazmo-panel-grupo');
+        var extras = grupoPanel(panel, 'Extras');
+        var solicitud = null;
+        entradasDeOtros().forEach(function (m) {
+            var texto = m.textContent.trim();
+            if (!solicitud && esSolicitud(m, texto)) {
+                solicitud = m;
+                return;
+            }
+            copiar(extras, m, pulsarSuelta);
+        });
+
+        var conexion = grupoPanel(panel, 'Conexión');
+        var salirBtn = null;
         menu.querySelectorAll('[role="menuitem"]').forEach(function (m) {
             // La de Enhanced ya sale arriba, salvo si se ha entrado directamente en una página sin ese menú
             if (m.matches(EN_OTRO_SITIO) && (m.id !== 'jellyfinEnhancedUserMenuLink' || deOtros.length)) return;
             var c = CONOCIDAS.filter(function (x) { return m.querySelector(x[0]); })[0];
-            if (c) return fila(otras, c[1], c[2], function () { m.click(); });
-            copiar(otras, m);
+            if (c) {
+                if (c[1] === 'download') return acceso(accesos, 'vidazmo-acceso-verde', 'download_done', 'Descargas', 'Sin internet', function () { m.click(); });
+                if (c[1] === 'logout') { salirBtn = m; return; }
+                return fila(conexion, c[1], c[2], function () { m.click(); });
+            }
+            copiar(extras, m);
         });
-        panel.appendChild(otras);
+
+        if (solicitud) {
+            acceso(accesos, 'vidazmo-acceso-azul', 'movie_filter', 'Solicitudes', 'Pedir títulos', function () { pulsarSuelta(solicitud); });
+        }
+
+        if (salirBtn) {
+            var pie = el('div', 'vidazmo-panel-pie');
+            fila(pie, 'logout', 'Cerrar sesión', function () { salirBtn.click(); }, 'vidazmo-panel-salir');
+            panel.appendChild(pie);
+        }
     }
 
     function abrir(menu, u) {
