@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.22.0.0",
+        "changelog": "Búsqueda por actores con Seerr: resultados de personas en el buscador normal y en Solicitudes, con pantalla de filmografía para abrir lo disponible en Vidazmo o pedir lo que falte.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.22.0.0.zip",
+        "checksum": "28575c65088aedec6e74ab141f1fb8cc",
+        "timestamp": "2027-01-01T20:21:49Z"
+      },
+      {
         "version": "1.21.0.0",
         "changelog": "Solicitudes propias (Seerr) apagado de fábrica y configurable en Administrador: buscar y pedir eligiendo perfil y temporadas, resultados de Seerr en el buscador normal, Pendientes con filtro Usuarios/Recomendaciones, aprobar con disco/carpeta/perfil/temporadas, webhook local, etiqueta VO en audio original y reinicio del servidor permitido desde red local o Tailscale.",
         "targetAbi": "12.4.0.0",

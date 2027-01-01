@@ -13,7 +13,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Nombre, icono y logos propios. Se puede tener junto a la oficial.
 - Si el servidor no responde, abre Descargas y se reconecta sola.
 - Hasta tres direcciones del mismo servidor (casa, Tailscale, pública) a la vista en Ajustes y en «Cambiar de servidor»: usa la primera que responda, sin volver a iniciar sesión. Nunca cambia a mitad de un vídeo.
-- Descargas como biblioteca propia (en verde, películas y series separadas): se reanudan solas tras cortes de red o reinicios sin empezar de cero, con botones Pausar/Reanudar/Reintentar, porcentaje y carpeta configurable (`Descargas/Vidazmo` de fábrica, y datos móviles permitidos de fábrica).
+- Descargas como biblioteca propia (en verde, películas y series separadas): calidad predeterminada configurable desde los 3 puntos (Baja ~0,8 GB/h, Media ~1,5 GB/h o Alta ~3 GB/h, siempre comprimida en MP4), autodescargas tipo Netflix (apagado de fábrica, solo Wi-Fi, tope configurable de 20 GB por defecto y borrado automático de lo ya visto sin tocar descargas manuales), botones Pausar/Reanudar/Reintentar, porcentaje y carpeta configurable (`Descargas/Vidazmo` de fábrica, y datos móviles permitidos de fábrica).
 - Calidad automática: mide la conexión antes de empezar; si la red va justa empieza ya convertido y vuelve al original sin cortes; si el original se para, pasa a convertirlo.
 - Si un vídeo no está en el servidor o no se puede abrir, cierra el reproductor y lo dice.
 - Se actualiza sola desde este repositorio: descarga la versión nueva (con datos móviles también, salvo que se apague), comprueba el archivo y lo instala cuando no se está usando (Android 12 o más y con permiso para instalar; si no, pregunta). Se apaga en *Ajustes → Versión*.
@@ -34,7 +34,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Pared de carteles en el inicio de sesión y al cambiar de perfil: en *Administrador → Imágenes de la portada* se elige de qué bibliotecas salen (apagado de fábrica).
 - Ficha de película y serie mejorada: botón Descargar a la vista (con progreso en la app y descarga de serie entera con confirmación), tráiler abajo y opción en Ajustes para ocultar el corazón de favoritos.
 - Ajustes ordenados por categorías, con buscador, y se guardan solos. Usan las opciones de Jellyfin.
-- Buscador con carteles de sugerencias, que completa los títulos al escribir y muestra resultados de Seerr («Solicitar») cuando Solicitudes propias está activo. En el móvil, Bibliotecas es una pestaña más de la barra de abajo.
+- Buscador con carteles de sugerencias, que completa los títulos al escribir y muestra resultados de Seerr («Solicitar», incluyendo actores con su filmografía para ver en Vidazmo o pedir) cuando Solicitudes propias está activo. En el móvil, Bibliotecas es una pestaña más de la barra de abajo.
 - Solicitudes propias (Seerr), apagado de fábrica y configurable en *Administrador → Solicitudes*: buscar y pedir películas/series eligiendo perfil de calidad y temporadas, pestaña Pendientes con filtro Usuarios/Recomendaciones, aprobar eligiendo disco/carpeta, perfil y temporadas, historial con progreso de descargas, webhook local y etiqueta `VO` en audio original.
 - Reiniciar el servidor desde *Administrador* permitido desde red local privada o Tailscale (nunca desde internet público).
 - Mover una película o serie a otra carpeta desde sus 3 puntos, solo administradores y apagado de fábrica: lo hacen Radarr y Sonarr, entre las carpetas que ya tienen. Se configura en Administrador.
