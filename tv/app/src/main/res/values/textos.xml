@@ -1,7 +1,7 @@
 <resources>
     <string name="app">Vidazmo TV</string>
     <string name="direccion_titulo">Dirección del servidor</string>
-    <string name="direccion_ayuda">Solo se escribe una vez. Vale con el número, por ejemplo 192.168.1.10</string>
+    <string name="direccion_ayuda">Solo se escribe una vez. Vale con el número o el nombre, sin http</string>
     <string name="conectar">Conectar</string>
     <string name="conectando">Conectando…</string>
     <string name="direccion_mal">No responde ningún Jellyfin en esa dirección</string>

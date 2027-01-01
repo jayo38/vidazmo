@@ -55,6 +55,8 @@ dependencies {
     implementation("androidx.leanback:leanback-grid:1.0.0")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
+    // AC3, DTS y TrueHD por programa: muchos aparatos baratos no los abren, y sin esto habría que convertir
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1")
     implementation("io.coil-kt.coil3:coil:3.4.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

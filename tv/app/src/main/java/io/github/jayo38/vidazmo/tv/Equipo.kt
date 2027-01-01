@@ -88,6 +88,10 @@ object Equipo {
 
     private fun IntArray?.orEmpty() = this ?: IntArray(0)
 
+    // Lo que no abra el aparato lo abre el decodificador que lleva la app
+    private const val SONIDOS = "aac,mp3,flac,opus,vorbis,alac,pcm_s16le,pcm_s24le,ac3,eac3,dts,truehd,mlp"
+
+    /** Los que abre el propio aparato, para la info. */
     private fun sonidos(context: Context): List<String> {
         val salida = AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null)
         fun abre(mime: String, codificado: Int) =
@@ -113,7 +117,7 @@ object Equipo {
             .put("DirectPlayProfiles", JSONArray().put(
                 JSONObject().put("Type", "Video").put("Container", "mp4,m4v,mov,mkv,webm,ts")
                     .put("VideoCodec", (buenos.map { it.nombre } + "h264").distinct().joinToString(","))
-                    .put("AudioCodec", sonidos(context).joinToString(",")),
+                    .put("AudioCodec", SONIDOS),
             ))
             .put("TranscodingProfiles", JSONArray().put(
                 JSONObject().put("Type", "Video").put("Context", "Streaming").put("Protocol", "hls").put("Container", "ts")

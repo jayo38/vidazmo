@@ -61,6 +61,9 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     // guardado, y en una conexión mala se queda parado en la alta
     private const string Sueltos = "#EXT-X-INDEPENDENT-SEGMENTS";
 
+    // Entre 2 y 3 Mb/s Jellyfin no reduce la imagen, y a 4 sí: se vería peor cuanto más alto
+    private const int Hasta720 = 3_000_000;
+
     private static readonly int[] Escalones = [10_000_000, 6_000_000, 4_000_000, 2_500_000, 1_500_000, 700_000];
 
     // Con estos motivos la imagen no se convierte, solo cambia el envase o el sonido
@@ -196,9 +199,9 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
     /// <summary>
     /// Lo mismo para la app oficial de Android (<see cref="Movil"/>), solo si se convierte la imagen. Su reproductor sí cambia
     /// con trozos ts, así que la respuesta no se toca. <paramref name="limite"/> es lo que cabe en su conexión,
-    /// y <paramref name="caida"/>, si viene de pararse con el original.
+    /// <paramref name="caida"/>, si viene de pararse con el original, y <paramref name="tv"/>, si es Vidazmo TV.
     /// </summary>
-    public void ApuntarMovil(string sesion, JsonObject fuente, long limite, bool caida)
+    public void ApuntarMovil(string sesion, JsonObject fuente, long limite, bool caida, bool tv = false)
     {
         if ((string?)fuente["TranscodingUrl"] is not { } url || !url.Contains("/master.m3u8?", StringComparison.OrdinalIgnoreCase))
         {
@@ -219,7 +222,13 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         var calidades = Calidades(pedido, false, video, fuente);
         var primera = Array.FindIndex(calidades, c => c + Audio <= limite);
         Apuntar(sesion, datos.GetValueOrDefault("DeviceId").ToString(), calidades, null, false, App, primera < 0 ? calidades.Length - 1 : primera);
-        if (caida && _emisiones.TryGetValue(sesion, out var emision))
+        if (!_emisiones.TryGetValue(sesion, out var emision))
+        {
+            return;
+        }
+
+        emision.Reducir = tv;
+        if (caida)
         {
             // El reproductor aún recuerda la velocidad de antes y empezaría demasiado alto
             lock (emision)
@@ -370,6 +379,18 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
             consulta["PlaySessionId"] = Nombre(sesion, n);
             // Copiar la imagen original cortaría los trozos en otros sitios y no encajarían
             consulta["AllowVideoStreamCopy"] = "false";
+            if (emision.Reducir)
+            {
+                if (emision.Calidades[n] <= Hasta720)
+                {
+                    consulta["MaxWidth"] = "1280";
+                }
+                else
+                {
+                    consulta.Remove("MaxWidth");
+                }
+            }
+
             salida.Append(CultureInfo.InvariantCulture, $"#EXT-X-STREAM-INF:BANDWIDTH={ancho},AVERAGE-BANDWIDTH={ancho}")
                 .Append(ficha.Length > 0 ? "," + ficha : string.Empty).Append('\n')
                 .Append(QueryHelpers.AddQueryString("main.m3u8", consulta)).Append('\n');
@@ -646,6 +667,8 @@ public sealed class Tele(ITranscodeManager conversiones, ISessionManager sesione
         public string Quien { get; init; } = "la tele";
 
         public int Primera { get; init; }
+
+        public bool Reducir { get; set; }
 
         /// <summary>Si la primera calidad es el original sin convertir, el códec que comparten todas.</summary>
         public string? Codec { get; } = codec;

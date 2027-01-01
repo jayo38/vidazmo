@@ -140,7 +140,8 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
             rebaja!.Nueva = false;
         }
 
-        return (cuerpo, r => Respuesta(r, dispositivo, video, arranque, caida));
+        var tv = EsTv(pedido);
+        return (cuerpo, r => Respuesta(r, dispositivo, video, arranque, caida, tv));
     }
 
     private static string ConLimite(JsonObject raiz, long limite)
@@ -149,7 +150,7 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
         return raiz.ToJsonString();
     }
 
-    private string Respuesta(string cuerpo, string dispositivo, string video, long limite, bool caida)
+    private string Respuesta(string cuerpo, string dispositivo, string video, long limite, bool caida, bool tv)
     {
         var raiz = JsonNode.Parse(cuerpo);
         if ((string?)raiz?["PlaySessionId"] is not { } sesion || raiz["MediaSources"] is not JsonArray { Count: > 0 } fuentes
@@ -160,7 +161,7 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
 
         if ((bool?)fuente["SupportsDirectPlay"] != true)
         {
-            tele.ApuntarMovil(sesion, fuente, limite, caida);
+            tele.ApuntarMovil(sesion, fuente, limite, caida, tv);
         }
         else if (fuentes.Count == 1 && (string?)fuente["Protocol"] == "File" && Tele.Numero(fuente, "Bitrate") is > Minimo and { } ancho)
         {

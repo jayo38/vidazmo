@@ -14,6 +14,7 @@
         android:name=".App"
         android:allowBackup="false"
         android:banner="@drawable/banner"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@drawable/icono"
         android:label="@string/app"
         android:theme="@style/Vidazmo"

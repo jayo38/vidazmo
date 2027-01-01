@@ -79,6 +79,10 @@ class ReproductorActivity : Activity() {
     private var visto = false
     private var saltando = false
     private var paradas = 0
+    private var parada = 0L
+
+    /** Hasta dónde había vídeo guardado en los últimos segundos. */
+    private val llegado = ArrayDeque<Long>()
     private var fallos = 0
     private var convertir = false
 
@@ -99,6 +103,7 @@ class ReproductorActivity : Activity() {
                 delay(1_000)
                 if (!::player.isInitialized) continue
                 pintar()
+                prever()
                 if (++n % AVISO_S == 0) avisar("Sessions/Playing/Progress")
             }
         }
@@ -131,11 +136,10 @@ class ReproductorActivity : Activity() {
 
     /** Pide el vídeo por donde va. Si no hay red, insiste hasta que la haya. [tope] es lo que se sabe que no cabe. */
     private fun abrir(tope: Long = Long.MAX_VALUE, medido: Long? = null) {
-        posicion = aqui()
-        visto = false
         vigilante?.cancel()
         abriendo?.cancel()
-        esperar(R.string.cargando)
+        // Si aún le queda vídeo guardado, se sigue viendo mientras llega el nuevo
+        if (!::player.isInitialized || !player.isPlaying) esperar(R.string.cargando)
         abriendo = tareas.launch {
             parar()
             var espera = 1_000L
@@ -165,7 +169,7 @@ class ReproductorActivity : Activity() {
                 .put("UserId", Servidor.usuario)
                 .put("MediaSourceId", id)
                 .put("SubtitleStreamIndex", -1)
-                .put("StartTimeTicks", posicion * 10_000)
+                .put("StartTimeTicks", aqui() * 10_000)
                 .put("MaxStreamingBitrate", cabe)
                 .put("EnableDirectPlay", !convertir)
                 .put("EnableDirectStream", !convertir)
@@ -186,15 +190,22 @@ class ReproductorActivity : Activity() {
             f.has("TranscodingUrl") -> Servidor.direccion + f.getString("TranscodingUrl")
             else -> return rendirse()
         }
-        Log.i(TAG, "abre en ${posicion / 1000} s: ${if (directo) "original" else "convertido"}, medido $medido, cabe $cabe, ocupa $ocupa")
+        Log.i(TAG, "abre en ${aqui() / 1000} s: ${if (directo) "original" else "convertido"}, medido $medido, cabe $cabe, ocupa $ocupa")
+        posicion = aqui()
+        visto = false
         calidad = null
-        if (!::player.isInitialized) crear(cabe)
+        llegado.clear()
+        // Reproductor nuevo cada vez: el medidor del anterior recuerda una red que ya no es y empezaría demasiado alto
+        val seguir = !::player.isInitialized || player.playWhenReady
+        if (::player.isInitialized) player.release()
+        crear(cabe)
+        Log.i(TAG, "cambia")
         player.setMediaItem(
             MediaItem.Builder().setUri(url).setMimeType(if (directo) null else MimeTypes.APPLICATION_M3U8).build(),
             posicion,
         )
         player.prepare()
-        player.play()
+        player.playWhenReady = seguir
         avisar("Sessions/Playing")
     }
 
@@ -204,7 +215,9 @@ class ReproductorActivity : Activity() {
             .setConnectTimeoutMs(CORTE_MS).setReadTimeoutMs(CORTE_MS)
             .setDefaultRequestProperties(mapOf("Authorization" to Servidor.cabecera))
         val reserva = Equipo.reserva(this)
-        player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+        val salidas = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        player = ExoPlayer.Builder(this, salidas)
             .setBandwidthMeter(medidor)
             .setMediaSourceFactory(DefaultMediaSourceFactory(http).setLoadErrorHandlingPolicy(Insistir()))
             // Sube despacio: solo con 20 s guardados
@@ -247,6 +260,8 @@ class ReproductorActivity : Activity() {
             when (estado) {
                 Player.STATE_READY -> {
                     if (!visto) Log.i(TAG, "se ve")
+                    if (parada > 0) Log.i(TAG, "sigue, tras ${(SystemClock.elapsedRealtime() - parada) / 1000.0} s parado")
+                    parada = 0
                     visto = true
                     saltando = false
                     fallos = 0
@@ -257,6 +272,7 @@ class ReproductorActivity : Activity() {
                     esperar(R.string.cargando)
                     if (!saltando) {
                         paradas++
+                        parada = SystemClock.elapsedRealtime()
                         Log.i(TAG, "parada $paradas, en ${player.currentPosition / 1000} s")
                     }
                     vigilar()
@@ -275,6 +291,8 @@ class ReproductorActivity : Activity() {
 
         override fun onPlayerError(e: PlaybackException) {
             Log.w(TAG, "error ${e.errorCodeName}: ${e.cause}")
+            // Ya se está pidiendo otra vez
+            if (abriendo?.isActive == true) return esperar(R.string.cargando)
             // De 2000 a 2999 es la red o el servidor; lo demás, que el aparato no puede con el archivo
             if (e.errorCode !in 2000..2999) {
                 if (convertir) return rendirse()
@@ -291,12 +309,21 @@ class ReproductorActivity : Activity() {
     private fun vigilar() {
         vigilante?.cancel()
         vigilante = tareas.launch {
+            var cortada = false
             while (true) {
                 delay(PARADA_MS)
                 if (!player.playWhenReady) continue
                 val ahora = Servidor.medir()
                 if (ahora == null) {
+                    cortada = true
                     esperar(R.string.esperando)
+                    continue
+                }
+                // Acaba de volver: el reproductor ya sigue solo, y que se parase no dice nada de lo que cabe
+                if (cortada) {
+                    cortada = false
+                    esperar(R.string.cargando)
+                    delay(VUELTA_MS)
                     continue
                 }
                 if (player.playbackState != Player.STATE_BUFFERING) return@launch
@@ -309,6 +336,27 @@ class ReproductorActivity : Activity() {
                 return@launch
             }
         }
+    }
+
+    /**
+     * Con una sola calidad (el original) no se puede bajar sobre la marcha. Si lo guardado se va gastando y queda poco, se
+     * pide convertido antes de que se pare.
+     */
+    private fun prever() {
+        if (!visto || !player.isPlaying || abriendo?.isActive == true || player.bufferedPercentage >= 100) return llegado.clear()
+        if (player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.length > 1 }) return
+        llegado.addLast(player.bufferedPosition)
+        if (llegado.size <= MIRAR_S) return
+        // Segundos de vídeo que llegan por segundo
+        val llega = (player.bufferedPosition - llegado.removeFirst()) / (MIRAR_S * 1000.0)
+        if (llega > 0.8 || player.totalBufferedDuration > POCO_MS) return
+        // Con el original se sabe al momento; lo demás llega en trozos de varios segundos
+        val ahora = if (directo) (player.bufferedPosition - llegado[llegado.size - 3]) / 2_000.0 else llega
+        val cabe = (ocupa * ahora).toLong().coerceAtLeast(1)
+        Log.i(TAG, "el original no llega a tiempo: se pide convertido para $cabe b/s")
+        Servidor.recordar(cabe)
+        llegado.clear()
+        abrir(cabe, cabe)
     }
 
     private fun rendirse() {
@@ -456,7 +504,10 @@ class ReproductorActivity : Activity() {
     private companion object {
         const val AVISO_S = 5
         const val CORTE_MS = 8_000
-        const val PARADA_MS = 10_000L
+        const val PARADA_MS = 5_000L
+        const val VUELTA_MS = 5_000L
+        const val MIRAR_S = 5
+        const val POCO_MS = 12_000L
         const val CONTROLES_MS = 4_000L
         const val ATRAS_MS = 10_000L
         const val ADELANTE_MS = 30_000L

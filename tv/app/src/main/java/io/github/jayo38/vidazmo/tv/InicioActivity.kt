@@ -200,7 +200,9 @@ class InicioActivity : Activity() {
     }
 
     private fun imagen(v: ImageView, ruta: String, ancho: Int) =
-        v.load(if (ruta.isEmpty()) null else "${Servidor.direccion}/$ruta&maxWidth=${if (ligero) ancho * 2 / 3 else ancho}")
+        v.load(if (ruta.isEmpty()) null else "${Servidor.direccion}/$ruta&maxWidth=${if (ligero) ancho * 2 / 3 else ancho}") {
+            listener(onError = { _, e -> Log.w(TAG, "imagen: ${e.throwable}") })
+        }
 
     private class Caja(v: View) : RecyclerView.ViewHolder(v) {
         fun texto(id: Int): TextView = itemView.findViewById(id)
@@ -255,6 +257,8 @@ class InicioActivity : Activity() {
                     val suyas = tira.adapter as Tarjetas
                     if (!misma) suyas.submitList(null)
                     suyas.ancha = f.ancha
+                    // Alto fijo: el sistema no tiene que medir las tarjetas para colocar las filas
+                    tira.layoutParams.height = resources.getDimensionPixelSize(if (f.ancha) R.dimen.fila_ancha else R.dimen.fila_cartel)
                     suyas.submitList(f.cosas) { if (!misma) tira.selectedPosition = sitios[f.id] ?: 0 }
                 }
             }
