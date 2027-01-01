@@ -31,6 +31,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Ajustes ordenados por categorías, con buscador, y se guardan solos. Usan las opciones de Jellyfin.
 - Buscador con carteles de sugerencias, que completa los títulos al escribir. En el móvil, Bibliotecas es una pestaña más de la barra de abajo.
 - Mover una película o serie a otra carpeta desde sus 3 puntos, solo administradores y apagado de fábrica: lo hacen Radarr y Sonarr, entre las carpetas que ya tienen. Se configura en Administrador.
+- «Se va pronto»: avisa 14 días antes de las películas que otro programa va a borrar, con etiqueta, fecha y fila en el inicio. Apagado de fábrica: en Administrador se pone un archivo JSON (`[{"tmdbId": 1, "fecha": "2027-03-03"}]`) y la cuenta cuyos favoritos las salvan.
 - Seleccionar varias películas o series desde los 3 puntos de la biblioteca: añadir a una lista o colección, marcar como vistas o borrar.
 - Papelera en el menú de usuario, para las cuentas que pueden borrar (el complemento da ese permiso una vez a cada administrador): ver lo borrado y restaurarlo. Necesita un servicio aparte en el servidor (`PapeleraUrl` en la configuración del complemento); sin él no aparece.
 - El complemento se actualiza solo: instala la versión nueva y **reinicia Jellyfin** cuando nadie lo está usando (sin nada reproduciéndose, descargándose ni tareas en marcha). Se quita con `ActualizarSolo` en `false` en su configuración.

@@ -38,6 +38,12 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Instalar las versiones nuevas y reiniciar Jellyfin cuando nadie lo esté usando.</summary>
     public bool ActualizarSolo { get; set; } = true;
 
+    /// <summary>«Se va pronto»: archivo con lo que otro programa va a borrar. Vacío: apagado.</summary>
+    public string SeVaArchivo { get; set; } = string.Empty;
+
+    /// <summary>La cuenta cuyos favoritos salvan una película de «Se va pronto». Vacía: ninguna.</summary>
+    public Guid SeVaSalva { get; set; }
+
     public string ReiniciadoPara { get; set; } = string.Empty;
 
     public Guid[] UsuariosRevisados { get; set; } = [];

@@ -170,9 +170,10 @@
         return c.promesa;
     }
 
-    function tarjetaPoster(a, x, numero) {
+    function tarjetaPoster(a, x, numero, fecha) {
         var card = el('div', 'vidazmo-fila-item' + (numero ? ' vidazmo-top-item' : ''));
         card.setAttribute('role', 'listitem');
+        card.setAttribute('data-id', x.Id);
 
         if (numero) {
             var num = el('span', 'vidazmo-top-num' + (numero >= 10 ? ' vidazmo-top-num-doble' : ''), String(numero));
@@ -199,7 +200,7 @@
 
         btn.appendChild(marco);
         btn.appendChild(el('span', 'vidazmo-fila-titulo', x.Name));
-        btn.appendChild(el('span', 'vidazmo-fila-tipo', [x.Type === 'Series' ? 'Serie' : 'Película', x.ProductionYear].filter(Boolean).join(' · ')));
+        btn.appendChild(el('span', 'vidazmo-fila-tipo', fecha || [x.Type === 'Series' ? 'Serie' : 'Película', x.ProductionYear].filter(Boolean).join(' · ')));
         card.appendChild(btn);
         return card;
     }
@@ -252,7 +253,7 @@
         return sec;
     }
 
-    function pintarFila(a, titulo, items, esTop) {
+    function pintarFila(a, titulo, items, esTop, fechas) {
         var sec = el('section', 'vidazmo-fila-seccion' + (esTop ? ' vidazmo-top-seccion' : ''));
         sec.setAttribute('aria-label', titulo);
 
@@ -263,11 +264,86 @@
         // scrollX: así Jellyfin no toma el gesto lateral por un cambio de pestaña
         var tira = el('div', 'vidazmo-fila-tira scrollX' + (esTop ? ' vidazmo-top-tira' : ''));
         tira.setAttribute('role', 'list');
-        items.slice(0, MAX_FILA).forEach(function (x, i) {
-            tira.appendChild(tarjetaPoster(a, x, esTop ? i + 1 : 0));
+        items.forEach(function (x, i) {
+            tira.appendChild(tarjetaPoster(a, x, esTop ? i + 1 : 0, fechas && fechas[x.Id]));
         });
         sec.appendChild(tira);
         return sec;
+    }
+
+    /* ---- «Se va pronto»: lo que el servidor va a borrar en unos días ---- */
+    var seVa = { quien: '', hora: 0, promesa: null, lista: [] };
+
+    function cuando(fecha) {
+        var p = fecha.split('-');
+        var hoy = new Date();
+        var dias = Math.round((new Date(+p[0], p[1] - 1, +p[2]) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+        if (dias <= 0) return 'Se va hoy';
+        if (dias === 1) return 'Se va mañana';
+        return 'Se va el ' + new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('es', { day: 'numeric', month: 'long' });
+    }
+
+    /* La etiqueta va por CSS con el número de cada película: sale en cualquier tarjeta, la pinte quien la pinte */
+    function etiquetas(lista) {
+        var s = document.getElementById('vidazmo-seva');
+        if (!s) {
+            s = el('style');
+            s.id = 'vidazmo-seva';
+            document.head.appendChild(s);
+        }
+        var donde = lista.map(function (x) {
+            return '.card[data-id="' + x.id + '"] .cardScalable::after,.vidazmo-fila-item[data-id="' + x.id + '"] .vidazmo-fila-cartel::after,.vidazmo-sug-uno[href*="' + x.id + '"] .vidazmo-sug-cartel::after';
+        }).join(',');
+        var css = donde && donde + '{content:"Se va pronto";position:absolute;z-index:2;left:50%;bottom:0;transform:translateX(-50%);padding:3px 8px;border-radius:4px 4px 0 0;'
+            + 'background:#c4161c;color:#fff;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none}';
+        if (s.textContent !== css) s.textContent = css;
+    }
+
+    /* Devuelve { salva, de: { id: 'Se va el…' } } y deja puestas las etiquetas */
+    function mirarSeVa(nueva) {
+        var a = window.ApiClient;
+        if (!a || !a.getCurrentUserId()) return Promise.resolve({ de: {} });
+        var quien = a.serverId() + ':' + a.getCurrentUserId();
+        // Otra persona puede haberla salvado: no se guarda más de un minuto
+        if (!nueva && seVa.promesa && seVa.quien === quien && Date.now() - seVa.hora < 60000) return seVa.promesa;
+        var yo = { quien: quien, hora: Date.now(), lista: [] };
+        yo.promesa = a.getJSON(a.getUrl('Vidazmo/SeVa')).catch(function (e) {
+            console.debug('Vidazmo', e);
+            return { lista: [] };
+        }).then(function (r) {
+            yo.lista = r.lista.filter(function (x) { return /^[0-9a-f]{32}$/.test(x.id); });
+            if (seVa === yo) etiquetas(yo.lista);
+            var de = {};
+            yo.lista.forEach(function (x) { de[x.id] = cuando(x.fecha); });
+            return { salva: r.salva, de: de };
+        });
+        seVa = yo;
+        return yo.promesa;
+    }
+
+    function ponerSeVa(nueva) {
+        return mirarSeVa(nueva).then(function (r) {
+            var de = r.de;
+            var a = window.ApiClient;
+            var caja = document.querySelector('.homePage #homeTab > .vidazmo-filas');
+            if (!caja) return;
+            var ids = seVa.lista.slice(0, 60).map(function (x) { return x.id; }); // ya van por fecha
+            var firma = JSON.stringify(ids.map(function (i) { return [i, de[i]]; }));
+            var hecha = caja.querySelector('.vidazmo-seva-seccion');
+            if (hecha && hecha.vidazmoFirma === firma) return;
+            return (ids.length ? pedir(a, { Ids: ids.join(',') }) : Promise.resolve([])).then(function (items) {
+                if (!caja.isConnected) return;
+                caja.querySelectorAll('.vidazmo-seva-seccion').forEach(function (x) { x.remove(); });
+                items = items.filter(tieneCartel).sort(function (x, y) { return ids.indexOf(x.Id) - ids.indexOf(y.Id); });
+                if (items.length) {
+                    var sec = pintarFila(a, 'Se va pronto', items, false, de);
+                    sec.classList.add('vidazmo-seva-seccion');
+                    sec.vidazmoFirma = firma;
+                    caja.insertBefore(sec, caja.firstChild);
+                }
+                caja.hidden = !caja.children.length;
+            });
+        }).catch(function (e) { console.debug('Vidazmo filas', e); });
     }
 
     function pintarTodo(a, contenedor, datos) {
@@ -284,6 +360,7 @@
             contenedor.appendChild(pintarFila(a, 'Porque viste ' + datos.porqueDe.Name, datos.porque, false));
         }
         contenedor.hidden = !contenedor.children.length;
+        ponerSeVa();
     }
 
     function montar() {
@@ -340,6 +417,7 @@
     function ponerAlDia() {
         var antes = cache;
         cache = null;
+        ponerSeVa(true);
         var a = window.ApiClient;
         var caja = document.querySelector('.homePage #homeTab > .vidazmo-filas');
         if (!caja || !a) return Promise.resolve();
@@ -392,7 +470,7 @@
         if (movil) fila.classList.add('vidazmo-viendo');
         return t.innerHTML;
     }
-    window.vidazmoFilas = { alDia: ponerAlDia, tarjetas: tarjetas };
+    window.vidazmoFilas = { alDia: ponerAlDia, tarjetas: tarjetas, seVa: mirarSeVa };
 
     var pendiente = false;
     function pronto() {
@@ -404,7 +482,10 @@
         });
     }
 
-    window.addEventListener('hashchange', pronto);
+    window.addEventListener('hashchange', function () {
+        pronto();
+        ponerSeVa();
+    });
     document.addEventListener('DOMContentLoaded', function () {
         pronto();
         new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true });

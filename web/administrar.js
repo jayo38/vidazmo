@@ -403,6 +403,50 @@
         });
     }
 
+    /* «Se va pronto»: el archivo lo escribe el programa que borra; aquí se dice dónde está y qué favoritos salvan */
+    function ajustesSeVa() {
+        var NADIE = '00000000000000000000000000000000';
+        var cuerpo = pantalla('Se va pronto');
+        var ruta = 'Plugins/' + COMPLEMENTO + '/Configuration';
+
+        function guardar(cambios) {
+            return traer(ruta).then(function (c) { return mandar(ruta, Object.assign(c, cambios)); }).then(cargar);
+        }
+
+        function pintar(c, usuarios, estado) {
+            cuerpo.textContent = '';
+            var g = grupo(cuerpo);
+            g.appendChild(el('p', 'vidazmo-papelera-texto', 'Avisa a todos 14 días antes de que se borre una película. Vidazmo no borra nada: lo hace otro programa, que deja la lista en un archivo.'));
+            fila(g, 'folder', 'Archivo con la lista', !c.SeVaArchivo ? 'Sin poner: apagado' : estado.error || c.SeVaArchivo + ' · ' + estado.cuantas + (estado.cuantas === 1 ? ' película' : ' películas'), function () {
+                pedir('Archivo con la lista', 'La ruta, tal como la ve Jellyfin. Vacío: apagado.', [{ nombre: 'r', etiqueta: 'Ruta', valor: c.SeVaArchivo }], 'Guardar', function () { return ''; })
+                    .then(function (v) { return guardar({ SeVaArchivo: v.r }); }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+            var id = (c.SeVaSalva || NADIE).replace(/-/g, '');
+            var suyo = usuarios.find(function (u) { return u.Id === id; });
+            fila(g, 'favorite', 'Quién puede salvarlas', suyo ? suyo.Name + ': sus favoritos se quedan' : 'Nadie', function () {
+                ventana('Quién puede salvarlas', function (caja, hecho) {
+                    caja.appendChild(el('p', 'vidazmo-hoja-texto', 'Si marca una como favorita, deja de avisarse. El programa que borra tiene que respetar la misma cuenta.'));
+                    var l = el('div', 'vidazmo-ajustes-grupo');
+                    caja.appendChild(l);
+                    usuarios.forEach(function (u) { fila(l, cara(u), u.Name, '', function () { hecho(u.Id); }); });
+                    fila(l, 'block', 'Nadie', '', function () { hecho(NADIE); });
+                    var no = boton('vidazmo-papelera-boton', function () { window.vidazmoCapas.cerrar(); });
+                    no.textContent = 'Cancelar';
+                    caja.appendChild(el('div', 'vidazmo-ajustes-botones')).appendChild(no);
+                }).then(function (v) { return guardar({ SeVaSalva: v }); }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+        }
+
+        function cargar() {
+            return Promise.all([traer(ruta), traer('Users'), traer('Vidazmo/SeVa/Estado')]).then(function (r) {
+                if (cuerpo.isConnected) pintar(r[0], r[1], r[2]);
+                if (window.vidazmoFilas) window.vidazmoFilas.alDia();
+            });
+        }
+        cuerpo.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando…'));
+        cargar().catch(function (e) { fallo(cuerpo, e, 'No se han podido cargar los ajustes.'); });
+    }
+
     function ajustesMover() {
         var cuerpo = pantalla('Mover películas y series');
 
@@ -592,6 +636,7 @@
             fila(t, 'delete', 'Papelera', 'Recupera lo que se ha borrado', window.vidazmoPapelera.abrir).appendChild(icono('chevron_right'));
         }
         fila(t, 'drive_file_move', 'Mover a otra carpeta', 'Conectar con Radarr y Sonarr', ajustesMover).appendChild(icono('chevron_right'));
+        fila(t, 'event_busy', 'Se va pronto', 'Avisar de lo que se va a borrar', ajustesSeVa).appendChild(icono('chevron_right'));
         fila(t, 'edit', 'Corregir títulos y portadas', 'Administrador de metadatos de Jellyfin', function () { salir('#/metadata'); })
             .appendChild(icono('chevron_right'));
 

@@ -125,6 +125,21 @@
         pagina.classList.add('vidazmo-ficha-con-generos');
     }
 
+    /* ---- «Se va pronto»: la fecha, para que nadie se lleve la sorpresa ---- */
+    function ponerSeVa(pagina, item) {
+        if (!window.vidazmoFilas) return;
+        window.vidazmoFilas.seVa().then(function (r) {
+            if (!pagina.isConnected || pagina.dataset.vidazmoId !== item.Id) return;
+            pagina.querySelectorAll('.vidazmo-ficha-seva').forEach(function (x) { x.remove(); });
+            var info = pagina.querySelector('.infoWrapper');
+            if (!info || !r.de[item.Id]) return;
+            var caja = el('p', 'vidazmo-ficha-seva');
+            caja.appendChild(el('strong', '', r.de[item.Id]));
+            caja.appendChild(el('span', '', r.salva ? 'Se borrará del servidor. Márcala como favorita para que se quede.' : 'Se borrará del servidor.'));
+            info.appendChild(caja);
+        });
+    }
+
     /* ---- Texto del botón principal de reproducción ---- */
     function ponerTextoPlay(a, pagina, item, nextUpEp) {
         var btn = pagina.querySelector('.mainDetailButtons .btnPlay');
@@ -525,6 +540,7 @@
             if (!pagina.isConnected || pagina.dataset.vidazmoId !== id) return;
             ponerFondoYLogo(a, pagina, item);
             ponerGeneros(pagina, item);
+            ponerSeVa(pagina, item);
             prepararSinopsis(pagina);
             prepararPistas(pagina);
             ponerIrASerie(pagina, item);

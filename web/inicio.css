@@ -222,12 +222,13 @@ html[data-theme="light"].vidazmo-cabecera header.MuiAppBar-root::before { opacit
 .vidazmo-orden > .sections > div:not(.verticalSection),
 .vidazmo-orden > .vidazmo-filas:not([hidden]) { display: contents; }
 .vidazmo-orden > .sections .verticalSection, .vidazmo-orden > .vidazmo-filas > * { order: 1; min-width: 0; max-width: 100%; }
+.vidazmo-orden > .vidazmo-filas > .vidazmo-seva-seccion { order: 0; }
 .vidazmo-orden > .sections > div:not(.verticalSection) > .verticalSection { order: 2; }
 .vidazmo-orden > .vidazmo-filas > .vidazmo-destacada-seccion { order: 3; }
 .vidazmo-orden > .vidazmo-filas > .vidazmo-top-seccion { order: 4; }
 .vidazmo-orden > .sections > div:not(.verticalSection) > .verticalSection:nth-child(n+3),
 .vidazmo-orden > .sections > div:not(.verticalSection) ~ .verticalSection { order: 5; }
-.vidazmo-orden > .vidazmo-filas > .vidazmo-fila-seccion:not(.vidazmo-destacada-seccion):not(.vidazmo-top-seccion) { order: 6; }
+.vidazmo-orden > .vidazmo-filas > .vidazmo-fila-seccion:not(.vidazmo-destacada-seccion, .vidazmo-top-seccion, .vidazmo-seva-seccion) { order: 6; }
 
 @media (max-width: 599px) {
     .vidazmo-portada ~ .sections .itemsContainer > .card > .cardBox { margin-right: 12px; }
