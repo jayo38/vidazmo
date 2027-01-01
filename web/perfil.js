@@ -310,14 +310,22 @@
         e.stopImmediatePropagation();
     }, true);
 
-    // En el móvil, también deslizando desde el borde derecho
+    // En el móvil, también deslizando hacia la izquierda desde cualquier sitio. Encima de un carrusel manda el carrusel, hasta que llega al final
+    function quedaFila(donde) {
+        for (var e = donde; e && e !== document.body; e = e.parentElement) {
+            if (e.scrollWidth - e.clientWidth - e.scrollLeft > 4 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true;
+        }
+        return false;
+    }
+
     var dedo = null;
     window.addEventListener('touchstart', function (e) {
         // La franja con la que Jellyfin abre el suyo
         if (e.target.closest && e.target.closest('.PrivateSwipeArea-root') && puede() && lateral()) e.stopImmediatePropagation();
         var t = e.touches[0];
-        var vale = e.touches.length === 1 && t.clientX > window.innerWidth - 24 && raiz.classList.contains('vidazmo-con-nav')
-            && !document.querySelector('.vidazmo-panel-fondo, .MuiModal-root:not(.MuiModal-hidden), .dialogContainer');
+        var vale = e.touches.length === 1 && raiz.classList.contains('vidazmo-con-nav') && e.target.closest
+            && !document.querySelector('.vidazmo-panel-fondo, .MuiModal-root:not(.MuiModal-hidden), .dialogContainer, [aria-modal="true"], .selectionCommandsPanel, #jellyfin-enhanced-panel')
+            && (t.clientX > window.innerWidth - 24 || !(e.target.closest('input, textarea, select, [role="slider"], .vidazmo-mando') || quedaFila(e.target)));
         dedo = vale ? { x: t.clientX, y: t.clientY } : null;
     }, { passive: true, capture: true });
     window.addEventListener('touchmove', function (e) {
@@ -325,13 +333,16 @@
         var t = e.touches[0];
         var x = dedo.x - t.clientX;
         var y = Math.abs(t.clientY - dedo.y);
-        if (y > 24 && y > x) { dedo = null; return; }
-        // El gesto es del panel: que no mueva además la fila o la portada de debajo
-        if (x > y) {
-            e.stopImmediatePropagation();
-            if (e.cancelable) e.preventDefault();
+        if (!dedo.mio) {
+            if (Math.max(Math.abs(x), y) < 8) return;
+            // Se decide una vez: si no va claramente de lado, es para bajar por la página
+            if (e.touches.length > 1 || x < y * 1.5) { dedo = null; return; }
+            dedo.mio = true;
         }
-        if (x < 36 || x < y) return;
+        // El gesto es del panel: que no mueva además la fila o la portada de debajo
+        e.stopImmediatePropagation();
+        if (e.cancelable) e.preventDefault();
+        if (x < 36) return;
         dedo = null;
         abrirPanel();
     }, { passive: false, capture: true });
