@@ -201,7 +201,17 @@
         Promise.all([servidor, mirarApp()]).then(function (x) {
             var r = x[0];
             var app = x[1];
-            if (r && r.nueva) return actualizar(a, r.nueva);
+            if (r && r.nueva) {
+                if (app === 'nueva') {
+                    actualizando = false;
+                    avisar('También hay una versión nueva del servidor (' + corta(r.nueva) + ').', [
+                        ['Actualizar servidor', function () { actualizar(a, r.nueva); }],
+                        ['Luego', function () { luego(r.nueva); }]
+                    ]);
+                    return;
+                }
+                return actualizar(a, r.nueva);
+            }
             actualizando = false;
             if (r && mia && r.actual && r.actual !== mia && app !== 'nueva') return location.reload();
             var bien = [];

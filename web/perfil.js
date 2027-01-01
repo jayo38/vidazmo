@@ -248,6 +248,7 @@
         if (window.vidazmoAdministrar && window.vidazmoAdministrar.es()) fila(conf, 'shield', 'Administrador', window.vidazmoAdministrar.abrir);
         if (window.vidazmoPuedeComprobar && window.vidazmoPuedeComprobar()) fila(conf, 'sync', 'Comprobar actualizaciones', window.vidazmoComprobar);
 
+        var solPropia = window.vidazmoSolicitudes && window.vidazmoSolicitudes.activo();
         var extras = grupoPanel(panel, 'Extras');
         var solicitud = null;
         entradasDeOtros().forEach(function (m) {
@@ -273,7 +274,10 @@
             copiar(extras, m);
         });
 
-        if (solicitud) {
+        if (solPropia) {
+            var nPend = window.vidazmoSolicitudes.pendientes();
+            acceso(accesos, 'vidazmo-acceso-azul', 'movie_filter', 'Solicitudes', nPend > 0 ? (nPend === 1 ? '1 pendiente' : nPend + ' pendientes') : 'Pedir títulos', function () { window.vidazmoSolicitudes.abrir(); });
+        } else if (solicitud) {
             acceso(accesos, 'vidazmo-acceso-azul', 'movie_filter', 'Solicitudes', 'Pedir títulos', function () { pulsarSuelta(solicitud); });
         }
 

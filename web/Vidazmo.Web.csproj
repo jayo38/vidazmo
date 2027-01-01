@@ -14,6 +14,6 @@
     <PackageReference Include="Jellyfin.Controller" Version="12.4.0" ExcludeAssets="runtime" />
     <EmbeddedResource Include="imagenes/*" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="receptor/*" Exclude="receptor/*.md" LogicalName="receptor/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="ajustes.html;vidazmo.js;papelera.js;mando.js;actualizar.js;recargar.js;usuarios.js;administrar.js;perfil.js;ajustes.js;buscar.js;inicio.js;filas.js;bibliotecas.js;ficha.js;vidazmo.css;perfil.css;inicio.css;filas.css;bibliotecas.css;ficha.css" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ajustes.html;vidazmo.js;papelera.js;mando.js;actualizar.js;recargar.js;usuarios.js;administrar.js;perfil.js;solicitudes.js;ajustes.js;buscar.js;inicio.js;filas.js;bibliotecas.js;ficha.js;vidazmo.css;perfil.css;solicitudes.css;inicio.css;filas.css;bibliotecas.css;ficha.css" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

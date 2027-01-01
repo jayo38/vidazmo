@@ -59,6 +59,10 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Mover con Radarr y Sonarr. No va en lo que Jellyfin enseña de la configuración, porque lleva las claves: se ve y se cambia en Vidazmo/Mover/Ajustes.</summary>
     [JsonIgnore]
     public AjustesMover Mover { get; set; } = new();
+
+    /// <summary>Solicitudes propias con Seerr. No sale a la web porque lleva claves: se ve y se cambia en Vidazmo/Solicitudes/Ajustes.</summary>
+    [JsonIgnore]
+    public AjustesSolicitudes Solicitudes { get; set; } = new();
 }
 
 public class Complemento : BasePlugin<Ajustes>, IHasWebPages
@@ -74,6 +78,7 @@ public class Complemento : BasePlugin<Ajustes>, IHasWebPages
         if (configuration is Ajustes nuevos)
         {
             nuevos.Mover = Configuration.Mover;
+            nuevos.Solicitudes = Configuration.Solicitudes;
         }
 
         base.UpdateConfiguration(configuration);
@@ -102,6 +107,7 @@ public class Registro : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Novedades>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Novedades>());
         serviceCollection.AddSingleton<Portada>();
+        serviceCollection.AddSingleton<EstadoSolicitudes>();
         serviceCollection.AddSingleton<Tele>();
         serviceCollection.AddSingleton<Movil>();
         serviceCollection.AddSingleton<Pases>();

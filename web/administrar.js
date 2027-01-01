@@ -37,7 +37,7 @@
     }
 
     /* Dibujos que van en un globo de color */
-    var COLOR = { person_add: '#1f9d55', lock: '#a1580a', search: '#1976d2', delete: '#d9480f', edit: '#7b3fc4', sync: '#00838f', restart_alt: '#c62828', dashboard: '#4a5568', drive_file_move: '#1976d2', folder: '#a1580a', dns: '#00838f' };
+    var COLOR = { person_add: '#1f9d55', lock: '#a1580a', search: '#1976d2', delete: '#d9480f', edit: '#7b3fc4', sync: '#00838f', restart_alt: '#c62828', dashboard: '#4a5568', drive_file_move: '#1976d2', folder: '#a1580a', dns: '#00838f', movie_filter: '#1fa2f5', schedule: '#00838f', group: '#1976d2', vpn_key: '#a1580a' };
 
     /* ---- Piezas ---- */
     function pantalla(titulo, alCerrar) {
@@ -540,6 +540,79 @@
         cargar().catch(function (e) { fallo(cuerpo, e, 'No se han podido cargar los ajustes.'); });
     }
 
+    function ajustesSolicitudes() {
+        var cuerpo = pantalla('Solicitudes (Seerr)');
+
+        function guardar(a, cambios) {
+            var envio = Object.assign({
+                activo: a.activo,
+                url: a.url,
+                clave: null,
+                cuentasRecomendaciones: a.cuentasRecomendaciones,
+                secretoWebhook: null,
+                minutosEsperaPeliculas: a.minutosEsperaPeliculas
+            }, cambios);
+            return mandar('Vidazmo/Solicitudes/Ajustes', envio).then(function () {
+                if (window.vidazmoSolicitudes) return window.vidazmoSolicitudes.refrescar();
+            });
+        }
+
+        function pintar(a) {
+            cuerpo.textContent = '';
+            var g = grupo(cuerpo);
+            interruptor(g, 'Solicitudes propias', 'Sustituye las solicitudes de Jellyfin Enhanced por la pantalla de Vidazmo', a.activo, function (si) {
+                return guardar(a, { activo: si }).then(function () { a.activo = si; });
+            }, cuerpo);
+
+            var d = grupo(cuerpo, 'Conexión con Seerr');
+            fila(d, 'dns', 'Dirección y clave de Seerr', a.error || (a.conectado ? 'Conectado: ' + a.url : a.url || 'Sin poner'), function () {
+                pedir('Seerr', 'La clave está en Seerr, en Settings > General > API Key.', [
+                    { nombre: 'url', etiqueta: 'Dirección (ej. http://172.17.0.1:5055)', valor: a.url },
+                    { nombre: 'clave', etiqueta: a.tieneClave ? 'Clave API (vacío: la que ya hay)' : 'Clave API' }
+                ], 'Guardar', function (v) {
+                    if (v.url && !/^https?:\/\/./.test(v.url)) return 'La dirección empieza por http:// o https://';
+                    return v.url && !v.clave && !(a.tieneClave && v.url.replace(/\/+$/, '') === a.url) ? 'Pon también la clave.' : '';
+                }).then(function (v) {
+                    return guardar(a, { url: v.url, clave: v.clave || null }).then(cargar);
+                }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+
+            var o = grupo(cuerpo, 'Filtros y avisos al móvil');
+            fila(o, 'group', 'Cuentas de recomendaciones', a.cuentasRecomendaciones || 'Ninguna (todas saldrán en Usuarios)', function () {
+                pedir('Cuentas de recomendaciones', 'Nombres separados por comas. Sus solicitudes se filtran aparte de los usuarios normales.', [
+                    { nombre: 'cuentas', etiqueta: 'Cuentas', valor: a.cuentasRecomendaciones }
+                ], 'Guardar', function () { return ''; }).then(function (v) {
+                    return guardar(a, { cuentasRecomendaciones: v.cuentas }).then(cargar);
+                }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+
+            fila(o, 'schedule', 'Espera en películas pendientes', a.minutosEsperaPeliculas + ' min antes de avisar (series, 4K y recomendaciones al instante)', function () {
+                pedir('Espera en películas pendientes', 'Minutos antes de avisar al móvil de una película normal pendiente (0 a 120). Sirve para no avisar si un script las autoaprueba.', [
+                    { nombre: 'min', etiqueta: 'Minutos', valor: String(a.minutosEsperaPeliculas) }
+                ], 'Guardar', function (v) {
+                    var n = parseInt(v.min, 10);
+                    return isNaN(n) || n < 0 || n > 120 ? 'Escribe un número entre 0 y 120.' : '';
+                }).then(function (v) {
+                    return guardar(a, { minutosEsperaPeliculas: parseInt(v.min, 10) }).then(cargar);
+                }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+
+            fila(o, 'vpn_key', 'Secreto del webhook', a.tieneSecreto ? 'Configurado (cabecera X-Vidazmo-Secret en /Vidazmo/Solicitudes/Webhook)' : 'Sin poner (webhook apagado)', function () {
+                pedir('Secreto del webhook', 'En Seerr > Notifications > Webhook, apunta a /Vidazmo/Solicitudes/Webhook con la cabecera X-Vidazmo-Secret. Deja vacío para apagar el webhook.', [
+                    { nombre: 'sec', etiqueta: a.tieneSecreto ? 'Secreto nuevo (vacío: borrar)' : 'Secreto' }
+                ], 'Guardar', function () { return ''; }).then(function (v) {
+                    return guardar(a, { secretoWebhook: v.sec }).then(cargar);
+                }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+        }
+
+        function cargar() {
+            return traer('Vidazmo/Solicitudes/Ajustes').then(function (a) { if (cuerpo.isConnected) pintar(a); });
+        }
+        cuerpo.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando…'));
+        cargar().catch(function (e) { fallo(cuerpo, e, 'No se han podido cargar los ajustes.'); });
+    }
+
     /* Los botones, en los 3 puntos de una película o serie. El menú es de Jellyfin y no dice de qué título es: se apunta al tocar */
     var mueve = null;
     var tocado = null;
@@ -676,6 +749,7 @@
             fila(t, 'delete', 'Papelera', 'Recupera lo que se ha borrado', window.vidazmoPapelera.abrir).appendChild(icono('chevron_right'));
         }
         fila(t, 'drive_file_move', 'Mover a otra carpeta', 'Conectar con Radarr y Sonarr', ajustesMover).appendChild(icono('chevron_right'));
+        fila(t, 'movie_filter', 'Solicitudes', 'Pedir y aprobar películas y series con Seerr', ajustesSolicitudes).appendChild(icono('chevron_right'));
         fila(t, 'wallpaper', 'Imágenes de la portada', 'El fondo de carteles de la entrada', ajustesPortada).appendChild(icono('chevron_right'));
         fila(t, 'event_busy', 'Se va pronto', 'Avisar de lo que se va a borrar', ajustesSeVa).appendChild(icono('chevron_right'));
         fila(t, 'edit', 'Corregir títulos y portadas', 'Administrador de metadatos de Jellyfin', function () { salir('#/metadata'); })
