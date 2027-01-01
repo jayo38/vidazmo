@@ -15,7 +15,7 @@ namespace Vidazmo.Web;
 /// <summary>
 /// Calidad automática en la app oficial de Jellyfin para Android. Si el servidor convierte, se le ofrecen varias calidades,
 /// como a la tele. Si ve el original y no llega a tiempo, se corta el envío: la app vuelve a pedir el vídeo ella sola y
-/// entonces se le da convertido.
+/// entonces se le da convertido. Vidazmo TV va igual, pero dice de verdad lo que da su conexión.
 /// </summary>
 public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserManager usuarios, ILogger<Movil> logger) : IHostedService
 {
@@ -79,10 +79,14 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
     /// 2.7.3) y ya cambia de calidad ella sola. Lo que pide la web que va dentro de la app llega como navegador (Mozilla).
     /// </summary>
     public static bool Es(HttpRequest pedido)
-        => Complemento.Instancia?.Configuration.CalidadEnApp == true
+        => EsTv(pedido) || (Complemento.Instancia?.Configuration.CalidadEnApp == true
             && !pedido.Headers.UserAgent.ToString().StartsWith("Mozilla", StringComparison.OrdinalIgnoreCase)
             && Cabecera(pedido, "Client") == "Jellyfin for Android"
-            && Cabecera(pedido, "Version").Contains('.', StringComparison.Ordinal);
+            && Cabecera(pedido, "Version").Contains('.', StringComparison.Ordinal));
+
+    /// <summary>La app propia para teles (codigo/tv).</summary>
+    private static bool EsTv(HttpRequest pedido)
+        => Complemento.Instancia?.Configuration.CalidadEnTele == true && Cabecera(pedido, "Client") == "Vidazmo TV";
 
     /// <summary>Prepara lo que pide la app y devuelve cómo tratar la respuesta.</summary>
     public (string Cuerpo, Func<string, string> Respuesta) Pedido(HttpRequest pedido, string cuerpo)
@@ -103,17 +107,29 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
             _envios.TryRemove(viejo.Key, out _);
         }
 
+        var arranque = limite;
+        if (EsTv(pedido))
+        {
+            // El original, solo si cabe dos veces. Convertido se empieza con holgura, pero no en la mitad
+            arranque = (long)(limite * Margen);
+            limite /= 2;
+            cuerpo = ConLimite(raiz, limite);
+        }
+
         if (_rebajas.TryGetValue(dispositivo, out var rebaja))
         {
             if (DateTime.UtcNow - rebaja.Desde > (rebaja.Video == video ? MismoVideo : OtroVideo))
             {
                 _rebajas.TryRemove(dispositivo, out _);
             }
-            else if (rebaja.Limite < limite)
+            else
             {
-                limite = rebaja.Limite;
-                raiz[raiz.FirstOrDefault(p => p.Key.Equals("MaxStreamingBitrate", StringComparison.OrdinalIgnoreCase)).Key ?? "MaxStreamingBitrate"] = limite;
-                cuerpo = raiz.ToJsonString();
+                arranque = Math.Min(arranque, rebaja.Limite);
+                if (rebaja.Limite < limite)
+                {
+                    limite = rebaja.Limite;
+                    cuerpo = ConLimite(raiz, limite);
+                }
             }
         }
 
@@ -124,7 +140,13 @@ public sealed partial class Movil(Tele tele, ISessionManager sesiones, IUserMana
             rebaja!.Nueva = false;
         }
 
-        return (cuerpo, r => Respuesta(r, dispositivo, video, limite, caida));
+        return (cuerpo, r => Respuesta(r, dispositivo, video, arranque, caida));
+    }
+
+    private static string ConLimite(JsonObject raiz, long limite)
+    {
+        raiz[raiz.FirstOrDefault(p => p.Key.Equals("MaxStreamingBitrate", StringComparison.OrdinalIgnoreCase)).Key ?? "MaxStreamingBitrate"] = limite;
+        return raiz.ToJsonString();
     }
 
     private string Respuesta(string cuerpo, string dispositivo, string video, long limite, bool caida)
