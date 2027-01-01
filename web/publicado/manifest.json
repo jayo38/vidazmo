@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.21.0.0",
+        "changelog": "Solicitudes propias (Seerr) apagado de fábrica y configurable en Administrador: buscar y pedir eligiendo perfil y temporadas, resultados de Seerr en el buscador normal, Pendientes con filtro Usuarios/Recomendaciones, aprobar con disco/carpeta/perfil/temporadas, webhook local, etiqueta VO en audio original y reinicio del servidor permitido desde red local o Tailscale.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.21.0.0.zip",
+        "checksum": "6ffb6bbfad8c50f12342835687efe29c",
+        "timestamp": "2027-01-01T18:18:52Z"
+      },
+      {
         "version": "1.20.0.0",
         "changelog": "Barra lateral renovada con accesos rápidos a Descargas y Solicitudes, portada de carteles con bibliotecas a elegir en Administrador, ficha mejorada (Descargar a la vista, tráiler abajo y corazón ocultable), subtítulos más grandes sin pisar por Enhanced, comprobar versiones unificado y botón al azar oculto.",
         "targetAbi": "12.4.0.0",

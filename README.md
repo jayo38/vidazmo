@@ -19,6 +19,7 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Se actualiza sola desde este repositorio: descarga la versión nueva (con datos móviles también, salvo que se apague), comprueba el archivo y lo instala cuando no se está usando (Android 12 o más y con permiso para instalar; si no, pregunta). Se apaga en *Ajustes → Versión*.
 - Subtítulos con sombra, tamaño «Grande» de fábrica (configurable), varias frases a la vez y respeto de las que van arriba.
 - Pared de carteles del último servidor en la pantalla de dirección (si está activada en el servidor).
+- Avisos periódicos en Android de solicitudes pendientes (solo administradores, cuando Solicitudes propias está activo): al tocar la notificación se abre directamente esa solicitud.
 
 **En la web**
 - Logos, nombre y los mismos subtítulos (más grandes de fábrica, respetando los ajustes si se usa Jellyfin Enhanced y ocultando su botón «al azar» de la cabecera). Los cambios se hacen al servir la página; si algo falla, se envía la original.
@@ -33,7 +34,9 @@ Las versiones son V1, V2, V3… y cada una indica en qué Jellyfin está basada.
 - Pared de carteles en el inicio de sesión y al cambiar de perfil: en *Administrador → Imágenes de la portada* se elige de qué bibliotecas salen (apagado de fábrica).
 - Ficha de película y serie mejorada: botón Descargar a la vista (con progreso en la app y descarga de serie entera con confirmación), tráiler abajo y opción en Ajustes para ocultar el corazón de favoritos.
 - Ajustes ordenados por categorías, con buscador, y se guardan solos. Usan las opciones de Jellyfin.
-- Buscador con carteles de sugerencias, que completa los títulos al escribir. En el móvil, Bibliotecas es una pestaña más de la barra de abajo.
+- Buscador con carteles de sugerencias, que completa los títulos al escribir y muestra resultados de Seerr («Solicitar») cuando Solicitudes propias está activo. En el móvil, Bibliotecas es una pestaña más de la barra de abajo.
+- Solicitudes propias (Seerr), apagado de fábrica y configurable en *Administrador → Solicitudes*: buscar y pedir películas/series eligiendo perfil de calidad y temporadas, pestaña Pendientes con filtro Usuarios/Recomendaciones, aprobar eligiendo disco/carpeta, perfil y temporadas, historial con progreso de descargas, webhook local y etiqueta `VO` en audio original.
+- Reiniciar el servidor desde *Administrador* permitido desde red local privada o Tailscale (nunca desde internet público).
 - Mover una película o serie a otra carpeta desde sus 3 puntos, solo administradores y apagado de fábrica: lo hacen Radarr y Sonarr, entre las carpetas que ya tienen. Se configura en Administrador.
 - «Se va pronto»: avisa 14 días antes de las películas que otro programa va a borrar, con etiqueta, fecha y fila en el inicio. Apagado de fábrica: en Administrador se pone un archivo JSON (`[{"tmdbId": 1, "fecha": "2027-03-03"}]`) y la cuenta cuyos favoritos las salvan.
 - Seleccionar varias películas o series desde los 3 puntos de la biblioteca: añadir a una lista o colección, marcar como vistas o borrar.
