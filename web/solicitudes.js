@@ -517,25 +517,33 @@
                     var info = el('div', 'vidazmo-sol-info');
                     info.appendChild(el('h3', 'vidazmo-sol-titulo', r.titulo + (r.anio ? ' (' + r.anio + ')' : '')));
                     var meta = el('div', 'vidazmo-sol-meta');
-                    meta.appendChild(el('span', '', r.tipo === 'tv' ? 'Serie' : 'Película'));
-                    if (r.estadoMedia === 5) meta.appendChild(el('span', 'vidazmo-sol-etiqueta disponible', 'Ya disponible'));
-                    else if (r.estadoMedia === 3 || r.estadoMedia === 4) meta.appendChild(el('span', 'vidazmo-sol-etiqueta aprobada', 'En curso'));
-                    else if (r.estadoMedia === 2) meta.appendChild(el('span', 'vidazmo-sol-etiqueta pendiente', 'Ya pedida'));
+                    meta.appendChild(el('span', '', r.tipo === 'person' ? 'Persona' : r.tipo === 'tv' ? 'Serie' : 'Película'));
+                    if (r.tipo !== 'person') {
+                        if (r.estadoMedia === 5) meta.appendChild(el('span', 'vidazmo-sol-etiqueta disponible', 'Ya disponible'));
+                        else if (r.estadoMedia === 3 || r.estadoMedia === 4) meta.appendChild(el('span', 'vidazmo-sol-etiqueta aprobada', 'En curso'));
+                        else if (r.estadoMedia === 2) meta.appendChild(el('span', 'vidazmo-sol-etiqueta pendiente', 'Ya pedida'));
+                    }
                     info.appendChild(meta);
                     if (r.sinopsis) info.appendChild(el('p', 'vidazmo-sol-sinopsis', r.sinopsis));
                     top.appendChild(info);
                     card.appendChild(top);
 
                     var acc = el('div', 'vidazmo-sol-acciones');
-                    var puedePedir = r.estadoMedia !== 5 || r.tipo === 'tv';
-                    var bPedir = boton('vidazmo-sol-btn primario', r.estadoMedia === 5 ? 'Pedir otra temporada' : 'Pedir', function () {
-                        modalOpciones('pedir', { mediaId: r.id, tipo: r.tipo, titulo: r.titulo }, function (msg) {
-                            avisar(msg);
-                            cargarLista();
+                    if (r.tipo === 'person') {
+                        acc.appendChild(boton('vidazmo-sol-btn primario', 'Ver filmografía', function () {
+                            abrirPersona(r.id, r.titulo);
+                        }));
+                    } else {
+                        var puedePedir = r.estadoMedia !== 5 || r.tipo === 'tv';
+                        var bPedir = boton('vidazmo-sol-btn primario', r.estadoMedia === 5 ? 'Pedir otra temporada' : 'Pedir', function () {
+                            modalOpciones('pedir', { mediaId: r.id, tipo: r.tipo, titulo: r.titulo }, function (msg) {
+                                avisar(msg);
+                                cargarLista();
+                            });
                         });
-                    });
-                    bPedir.disabled = !puedePedir;
-                    acc.appendChild(bPedir);
+                        bPedir.disabled = !puedePedir;
+                        acc.appendChild(bPedir);
+                    }
                     card.appendChild(acc);
                     grid.appendChild(card);
                 });
@@ -676,11 +684,159 @@
     vigilar();
     setInterval(vigilar, 1200);
 
+    /* ---- Vista de Persona / Actor y su filmografía ---- */
+    function abrirPersona(personId, nombreInicial) {
+        if (!window.vidazmoCapas || !personId) return;
+        var capa = window.vidazmoCapas.abrir('vidazmo-sol vidazmo-sol-persona', nombreInicial || 'Filmografía');
+        var cab = el('div', 'vidazmo-sol-cab');
+        var atras = boton('vidazmo-papelera-atras', '', function () { window.vidazmoCapas.cerrar(); });
+        atras.setAttribute('aria-label', 'Volver');
+        atras.appendChild(icono('arrow_back'));
+        cab.appendChild(atras);
+        var h2 = el('h2', '', nombreInicial || 'Filmografía');
+        cab.appendChild(h2);
+        capa.appendChild(cab);
+
+        var aviso = el('div', 'vidazmo-papelera-aviso');
+        aviso.setAttribute('role', 'status');
+        capa.appendChild(aviso);
+        function avisar(texto, malo) {
+            aviso.textContent = texto || '';
+            aviso.classList.toggle('vidazmo-papelera-error', !!malo);
+        }
+
+        var cuerpo = el('div');
+        cuerpo.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando filmografía…'));
+        capa.appendChild(cuerpo);
+        atras.focus({ preventScroll: true });
+
+        traer('Vidazmo/Solicitudes/Persona/' + personId).then(function (p) {
+            if (!capa.isConnected) return;
+            h2.textContent = (p && p.nombre) || nombreInicial || 'Filmografía';
+            cuerpo.textContent = '';
+
+            var perfil = el('div', 'vidazmo-persona-cab');
+            var foto = el('div', 'vidazmo-persona-foto');
+            if (p.foto) {
+                var img = el('img');
+                img.src = p.foto;
+                img.alt = p.nombre || '';
+                foto.appendChild(img);
+            } else {
+                foto.appendChild(icono('person'));
+            }
+            perfil.appendChild(foto);
+
+            var datosP = el('div', 'vidazmo-persona-datos');
+            datosP.appendChild(el('h3', '', p.nombre || ''));
+            var sub = [p.departamento, p.nacimiento, p.lugar].filter(Boolean).join(' · ');
+            if (sub) datosP.appendChild(el('div', 'vidazmo-sol-meta', sub));
+            if (p.biografia) {
+                var bio = el('p', 'vidazmo-sol-sinopsis', p.biografia);
+                datosP.appendChild(bio);
+            }
+            perfil.appendChild(datosP);
+            cuerpo.appendChild(perfil);
+
+            var creditos = (p && p.creditos) || [];
+            var filtro = 'todo';
+            var filtros = el('div', 'vidazmo-sol-filtros');
+            var zona = el('div');
+            cuerpo.appendChild(filtros);
+            cuerpo.appendChild(zona);
+
+            function pintarCreditos() {
+                filtros.textContent = '';
+                var nPelis = creditos.filter(function (c) { return c.tipo === 'movie'; }).length;
+                var nSeries = creditos.filter(function (c) { return c.tipo === 'tv'; }).length;
+                [
+                    ['todo', 'Todo (' + creditos.length + ')'],
+                    ['movie', 'Películas (' + nPelis + ')'],
+                    ['tv', 'Series (' + nSeries + ')']
+                ].forEach(function (f) {
+                    filtros.appendChild(boton('vidazmo-sol-chip' + (filtro === f[0] ? ' activo' : ''), f[1], function () {
+                        filtro = f[0];
+                        pintarCreditos();
+                    }));
+                });
+
+                zona.textContent = '';
+                var lista = creditos.filter(function (c) { return filtro === 'todo' || c.tipo === filtro; });
+                if (!lista.length) {
+                    var vacio = el('div', 'vidazmo-sol-vacio');
+                    vacio.appendChild(icono('movie_filter'));
+                    vacio.appendChild(el('strong', '', 'Sin títulos en este filtro'));
+                    zona.appendChild(vacio);
+                    return;
+                }
+
+                var grid = el('div', 'vidazmo-sol-lista');
+                lista.forEach(function (c) {
+                    var card = el('article', 'vidazmo-sol-card');
+                    var top = el('div', 'vidazmo-sol-card-top');
+                    var poster = el('div', 'vidazmo-sol-poster');
+                    if (c.poster) {
+                        var im = el('img');
+                        im.src = c.poster;
+                        im.alt = c.titulo;
+                        im.loading = 'lazy';
+                        poster.appendChild(im);
+                    } else {
+                        poster.appendChild(icono(c.tipo === 'tv' ? 'tv' : 'movie'));
+                    }
+                    top.appendChild(poster);
+
+                    var info = el('div', 'vidazmo-sol-info');
+                    info.appendChild(el('h3', 'vidazmo-sol-titulo', c.titulo + (c.anio ? ' (' + c.anio + ')' : '')));
+                    var meta = el('div', 'vidazmo-sol-meta');
+                    meta.appendChild(el('span', '', c.tipo === 'tv' ? 'Serie' : 'Película'));
+                    if (c.jellyfinId) meta.appendChild(el('span', 'vidazmo-sol-etiqueta disponible', 'En Vidazmo'));
+                    else if (c.estadoMedia === 3 || c.estadoMedia === 4) meta.appendChild(el('span', 'vidazmo-sol-etiqueta aprobada', 'En curso'));
+                    else if (c.estadoMedia === 2) meta.appendChild(el('span', 'vidazmo-sol-etiqueta pendiente', 'Ya pedida'));
+                    info.appendChild(meta);
+                    if (c.personaje) info.appendChild(el('div', 'vidazmo-sol-meta', c.personaje));
+                    top.appendChild(info);
+                    card.appendChild(top);
+
+                    var acc = el('div', 'vidazmo-sol-acciones');
+                    if (c.jellyfinId) {
+                        acc.appendChild(boton('vidazmo-sol-btn aprobar', 'Ver en Vidazmo', function () {
+                            window.vidazmoCapas.cerrar(function () {
+                                location.hash = '#/details?id=' + c.jellyfinId + '&serverId=' + api().serverId();
+                            });
+                        }));
+                    } else {
+                        var puede = c.estadoMedia !== 2 || c.tipo === 'tv';
+                        var bPed = boton('vidazmo-sol-btn primario', c.estadoMedia === 2 ? 'Ya pedida' : 'Pedir', function () {
+                            modalOpciones('pedir', { mediaId: c.id, tipo: c.tipo, titulo: c.titulo }, function (msg) {
+                                avisar(msg);
+                                bPed.textContent = 'Pedida';
+                                bPed.disabled = true;
+                            });
+                        });
+                        bPed.disabled = !puede;
+                        acc.appendChild(bPed);
+                    }
+                    card.appendChild(acc);
+                    grid.appendChild(card);
+                });
+                zona.appendChild(grid);
+            }
+
+            pintarCreditos();
+        }).catch(function (e) {
+            if (!capa.isConnected) return;
+            cuerpo.textContent = '';
+            errorTexto(e, 'No se ha podido cargar la filmografía.').then(function (m) { avisar(m, true); });
+        });
+    }
+
     window.vidazmoSolicitudes = {
         activo: function () { return estado.activo; },
         pendientes: function () { return estado.esAdmin ? estado.pendientes : 0; },
         refrescar: refrescarEstado,
         abrir: abrir,
+        persona: abrirPersona,
         pedir: function (datos, alTerminar) {
             modalOpciones('pedir', datos, function (msg) {
                 refrescarEstado();

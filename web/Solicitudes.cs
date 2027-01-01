@@ -314,7 +314,7 @@ public class SolicitudesController(
             foreach (var item in res.EnumerateArray())
             {
                 var tipo = Texto(item, "mediaType");
-                if (tipo is not ("movie" or "tv"))
+                if (tipo is not ("movie" or "tv" or "person"))
                 {
                     continue;
                 }
@@ -322,6 +322,45 @@ public class SolicitudesController(
                 var id = Entero(item, "id") ?? 0;
                 if (id <= 0)
                 {
+                    continue;
+                }
+
+                if (tipo == "person")
+                {
+                    var nombre = Texto(item, "name");
+                    if (nombre.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    var conocidos = new List<string>();
+                    if (item.TryGetProperty("knownFor", out var kf) && kf.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var k in kf.EnumerateArray())
+                        {
+                            var kt = Texto(k, "title");
+                            if (kt.Length == 0)
+                            {
+                                kt = Texto(k, "name");
+                            }
+
+                            if (kt.Length > 0)
+                            {
+                                conocidos.Add(kt);
+                            }
+                        }
+                    }
+
+                    lista.Add(new
+                    {
+                        id,
+                        tipo = "person",
+                        titulo = nombre,
+                        anio = string.Empty,
+                        poster = PosterUrl(Texto(item, "profilePath")),
+                        sinopsis = conocidos.Count > 0 ? string.Join(", ", conocidos.Take(3)) : Texto(item, "knownForDepartment"),
+                        estadoMedia = 0
+                    });
                     continue;
                 }
 
@@ -361,6 +400,118 @@ public class SolicitudesController(
 
         var paginas = Entero(doc, "totalPages") ?? 1;
         return Ok(new { resultados = lista, pagina = pag, paginas });
+    });
+
+    /// <summary>Detalle y filmografía de una persona/actor en Seerr, cruzando con la biblioteca local de Jellyfin.</summary>
+    [HttpGet("Persona/{id:int}")]
+    [Authorize]
+    public Task<IActionResult> Persona(int id, CancellationToken cancelar = default) => HacerUsuario(async (_, _) =>
+    {
+        ExigirActivo();
+        if (id <= 0)
+        {
+            throw new Pega(StatusCodes.Status400BadRequest, "Persona no válida");
+        }
+
+        var tareaPersona = Pedir(HttpMethod.Get, $"person/{id.ToString(CultureInfo.InvariantCulture)}?language=es", null, cancelar);
+        var tareaCreditos = Pedir(HttpMethod.Get, $"person/{id.ToString(CultureInfo.InvariantCulture)}/combined_credits?language=es", null, cancelar);
+        await Task.WhenAll(tareaPersona, tareaCreditos).ConfigureAwait(false);
+
+        var persona = await tareaPersona.ConfigureAwait(false);
+        var creditosDoc = await tareaCreditos.ConfigureAwait(false);
+
+        var enBiblioteca = MapaBibliotecaTmdb();
+        var vistos = new Dictionary<(string Tipo, int TmdbId), CreditoPersona>();
+
+        void ProcesarLista(string campo, bool esReparto)
+        {
+            if (!creditosDoc.TryGetProperty(campo, out var arr) || arr.ValueKind != JsonValueKind.Array)
+            {
+                return;
+            }
+
+            foreach (var c in arr.EnumerateArray())
+            {
+                var tipo = Texto(c, "mediaType");
+                if (tipo is not ("movie" or "tv"))
+                {
+                    continue;
+                }
+
+                var cid = Entero(c, "id") ?? 0;
+                if (cid <= 0)
+                {
+                    continue;
+                }
+
+                var titulo = tipo == "movie" ? Texto(c, "title") : Texto(c, "name");
+                if (titulo.Length == 0)
+                {
+                    titulo = tipo == "movie" ? Texto(c, "originalTitle") : Texto(c, "originalName");
+                }
+
+                if (titulo.Length == 0)
+                {
+                    continue;
+                }
+
+                var fecha = tipo == "movie" ? Texto(c, "releaseDate") : Texto(c, "firstAirDate");
+                var anio = fecha.Length >= 4 ? fecha[..4] : string.Empty;
+                var poster = PosterUrl(Texto(c, "posterPath"));
+                var papel = esReparto ? Texto(c, "character") : Texto(c, "job");
+                var popularidad = DecimalNum(c, "popularity") ?? 0;
+                var estadoMedia = 0;
+                if (c.TryGetProperty("mediaInfo", out var mi) && mi.ValueKind == JsonValueKind.Object)
+                {
+                    estadoMedia = Entero(mi, "status") ?? 0;
+                }
+
+                enBiblioteca.TryGetValue((tipo, cid), out var jfId);
+                var clave = (tipo, cid);
+                if (vistos.TryGetValue(clave, out var previo))
+                {
+                    if (previo.Personaje.Length == 0 && papel.Length > 0)
+                    {
+                        vistos[clave] = previo with { Personaje = papel };
+                    }
+
+                    continue;
+                }
+
+                vistos[clave] = new CreditoPersona(
+                    cid,
+                    tipo,
+                    titulo,
+                    anio,
+                    fecha,
+                    poster,
+                    papel,
+                    popularidad,
+                    jfId != Guid.Empty ? 5 : estadoMedia,
+                    jfId != Guid.Empty ? jfId.ToString("N") : string.Empty);
+            }
+        }
+
+        ProcesarLista("cast", true);
+        ProcesarLista("crew", false);
+
+        var ordenados = vistos.Values
+            .OrderByDescending(x => x.Popularidad)
+            .ThenByDescending(x => x.Fecha, StringComparer.Ordinal)
+            .Take(80)
+            .ToList();
+
+        return Ok(new
+        {
+            id,
+            nombre = Texto(persona, "name"),
+            foto = PosterUrl(Texto(persona, "profilePath")),
+            biografia = Texto(persona, "biography"),
+            nacimiento = Texto(persona, "birthday"),
+            lugar = Texto(persona, "placeOfBirth"),
+            departamento = Texto(persona, "knownForDepartment"),
+            creditos = ordenados
+        });
     });
 
     /// <summary>Opciones para pedir o aprobar un título: servidores, perfiles de calidad, carpetas raíz y temporadas (en series).</summary>
@@ -1290,6 +1441,51 @@ public class SolicitudesController(
         => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)
             ? n
             : null;
+
+    private static double? DecimalNum(JsonElement e, string campo)
+        => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(campo, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n)
+            ? n
+            : null;
+
+    private Dictionary<(string Tipo, int TmdbId), Guid> MapaBibliotecaTmdb()
+    {
+        var mapa = new Dictionary<(string Tipo, int TmdbId), Guid>();
+        try
+        {
+            var items = biblioteca.GetItemList(new MediaBrowser.Controller.Entities.InternalItemsQuery
+            {
+                IncludeItemTypes = [Jellyfin.Data.Enums.BaseItemKind.Movie, Jellyfin.Data.Enums.BaseItemKind.Series],
+                Recursive = true
+            });
+            foreach (var it in items)
+            {
+                var tipo = it is MediaBrowser.Controller.Entities.Movies.Movie ? "movie" : "tv";
+                var tmdb = it.GetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Tmdb);
+                if (int.TryParse(tmdb, NumberStyles.None, CultureInfo.InvariantCulture, out var num) && num > 0)
+                {
+                    mapa.TryAdd((tipo, num), it.Id);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            logger.LogDebug(e, "Vidazmo: no se pudo cruzar la filmografía con la biblioteca");
+        }
+
+        return mapa;
+    }
+
+    public record CreditoPersona(
+        [property: JsonPropertyName("id")] int Id,
+        [property: JsonPropertyName("tipo")] string Tipo,
+        [property: JsonPropertyName("titulo")] string Titulo,
+        [property: JsonPropertyName("anio")] string Anio,
+        [property: JsonPropertyName("fecha")] string Fecha,
+        [property: JsonPropertyName("poster")] string Poster,
+        [property: JsonPropertyName("personaje")] string Personaje,
+        [property: JsonPropertyName("popularidad")] double Popularidad,
+        [property: JsonPropertyName("estadoMedia")] int EstadoMedia,
+        [property: JsonPropertyName("jellyfinId")] string JellyfinId);
 
     private static ObjectResult Error(int codigo, string texto)
         => new(new Dictionary<string, string> { ["error"] = texto }) { StatusCode = codigo };

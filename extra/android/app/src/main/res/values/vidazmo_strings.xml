@@ -136,4 +136,19 @@
     <string name="vidazmo_des_ver_cola" translatable="false">Ver todas (%1$d)</string>
     <string name="vidazmo_des_ver_menos" translatable="false">Ver menos</string>
     <string name="vidazmo_dir_mal" translatable="false">Hay una dirección mal escrita</string>
+    <string name="vidazmo_des_calidad" translatable="false">Calidad predeterminada</string>
+    <string name="vidazmo_des_calidad_baja" translatable="false">Baja (720p)</string>
+    <string name="vidazmo_des_calidad_baja_res" translatable="false">~0,8 GB/h · Ahorra mucho espacio</string>
+    <string name="vidazmo_des_calidad_media" translatable="false">Media (1080p)</string>
+    <string name="vidazmo_des_calidad_media_res" translatable="false">~1,5 GB/h · Equilibrada</string>
+    <string name="vidazmo_des_calidad_alta" translatable="false">Alta (1080p)</string>
+    <string name="vidazmo_des_calidad_alta_res" translatable="false">~3 GB/h · Máxima nitidez sin bajar el original</string>
+    <string name="vidazmo_auto_titulo" translatable="false">Autodescargas</string>
+    <string name="vidazmo_auto_resumen" translatable="false">Baja solo por wifi los siguientes capítulos y películas sin ver, y borra lo visto</string>
+    <string name="vidazmo_auto_limite" translatable="false">Espacio máximo</string>
+    <string name="vidazmo_auto_usado" translatable="false">Usado %1$s de %2$d GB · Solo con wifi y buena batería</string>
+    <string name="vidazmo_auto_ejecutar" translatable="false">Ejecutar ahora</string>
+    <string name="vidazmo_auto_ejecutando" translatable="false">Buscando títulos…</string>
+    <string name="vidazmo_auto_necesita_wifi" translatable="false">Conéctate a una red wifi para autodescargar</string>
+    <string name="vidazmo_auto_lanzada" translatable="false">Autodescargas en marcha</string>
 </resources>

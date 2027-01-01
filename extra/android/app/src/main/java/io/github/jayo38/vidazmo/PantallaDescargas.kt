@@ -13,7 +13,13 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import android.widget.Toast
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.Switch
+import androidx.compose.material.SwitchDefaults
+import androidx.compose.material.Divider
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -291,6 +297,7 @@ fun PantallaDescargas(alVolver: () -> Unit, conAjustes: Boolean = false, vm: Dow
         Abierta.Ordenar -> HojaElegir(R.string.vidazmo_des_ordenar, ORDENES, orden, { orden = it }) { abierta = null }
         Abierta.AjustesDescargas -> HojaAjustes(
             carpeta = carpeta?.name.orEmpty(),
+            todas = todas,
             alCambiarCarpeta = { elegirCarpeta.launch(carpeta?.uri) },
             alCerrar = { abierta = null },
         )
@@ -805,10 +812,138 @@ private fun HojaOpciones(d: DownloadFiles, sinopsis: String, vm: DownloadsViewMo
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HojaAjustes(carpeta: String, alCambiarCarpeta: () -> Unit, alCerrar: () -> Unit, ajustes: AppPreferences = koinInject()) {
+private fun HojaAjustes(
+    carpeta: String,
+    todas: List<DownloadFiles>,
+    alCambiarCarpeta: () -> Unit,
+    alCerrar: () -> Unit,
+    ajustes: AppPreferences = koinInject(),
+) {
+    val context = LocalContext.current
     val metodo by Descargas.metodo.collectAsState()
+    val calidad by Autodescargas.calidad.collectAsState()
+    val autoActivas by Autodescargas.activas.collectAsState()
+    val limiteGb by Autodescargas.limiteGb.collectAsState()
+    val ejecutando by Autodescargas.ejecutando.collectAsState()
+    val autoIds = remember(todas, autoActivas) { Autodescargas.idsAutomaticas() }
+    val usadoAuto = remember(todas, autoIds) {
+        todas.filter { it.download.itemId.toString() in autoIds }.sumOf { it.ocupa }
+    }
+
     Hoja(stringResource(R.string.vidazmo_des_ajustes), alCerrar) {
+        // 1. Calidad predeterminada (Baja / Media / Alta — nunca el original)
+        Text(
+            stringResource(R.string.vidazmo_des_calidad),
+            color = GRIS,
+            fontSize = 15.sp,
+            modifier = Modifier.padding(start = 20.dp, top = 4.dp),
+        )
+        listOf(
+            Triple(CalidadDescarga.BAJA, R.string.vidazmo_des_calidad_baja, R.string.vidazmo_des_calidad_baja_res),
+            Triple(CalidadDescarga.MEDIA, R.string.vidazmo_des_calidad_media, R.string.vidazmo_des_calidad_media_res),
+            Triple(CalidadDescarga.ALTA, R.string.vidazmo_des_calidad_alta, R.string.vidazmo_des_calidad_alta_res),
+        ).forEach { (preset, titulo, resumen) ->
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.RadioButton) { Autodescargas.ponerCalidad(preset) }
+                    .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(
+                    selected = preset == calidad,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(selectedColor = VERDE, unselectedColor = GRIS),
+                )
+                Spacer(Modifier.width(18.dp))
+                Column {
+                    Text(stringResource(titulo), color = Color.White, fontSize = 16.sp)
+                    Text(stringResource(resumen), color = GRIS, fontSize = 13.5.sp)
+                }
+            }
+        }
+
+        Divider(color = BORDE, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+
+        // 2. Autodescargas tipo Netflix (solo Wi-Fi, tope configurable, limpieza de vistas)
+        Row(
+            Modifier.fillMaxWidth().clickable { Autodescargas.ponerActivas(!autoActivas) }
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.vidazmo_auto_titulo), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.vidazmo_auto_resumen), color = GRIS, fontSize = 13.5.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = autoActivas,
+                onCheckedChange = { Autodescargas.ponerActivas(it) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = VERDE,
+                    uncheckedThumbColor = GRIS,
+                    uncheckedTrackColor = BORDE,
+                ),
+            )
+        }
+        if (autoActivas) {
+            Text(
+                stringResource(R.string.vidazmo_auto_usado, tamano(context, usadoAuto), limiteGb),
+                color = VERDE,
+                fontSize = 13.5.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
+            Text(
+                stringResource(R.string.vidazmo_auto_limite),
+                color = GRIS,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp),
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Autodescargas.LIMITES_GB.forEach { gb ->
+                    val activo = gb == limiteGb
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(if (activo) VERDE else CAJA)
+                            .clickable { Autodescargas.ponerLimiteGb(gb) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            "$gb GB",
+                            color = if (activo) Color.Black else Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Boton(
+                    texto = stringResource(if (ejecutando) R.string.vidazmo_auto_ejecutando else R.string.vidazmo_auto_ejecutar),
+                    fondo = if (ejecutando) BORDE else VERDE,
+                    letra = if (ejecutando) Color.White else Color.Black,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (ejecutando) return@Boton
+                    val ok = Autodescargas.ejecutarAhora(context)
+                    Toast.makeText(
+                        context,
+                        context.getString(if (ok) R.string.vidazmo_auto_lanzada else R.string.vidazmo_auto_necesita_wifi),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+
+        Divider(color = BORDE, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+
+        // 3. Red permitida para descargas manuales
         Text(stringResource(R.string.vidazmo_des_red), color = GRIS, fontSize = 15.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp))
         listOf(
             Triple(DownloadMethod.WIFI_ONLY, R.string.vidazmo_des_solo_wifi, null),
@@ -832,8 +967,12 @@ private fun HojaAjustes(carpeta: String, alCambiarCarpeta: () -> Unit, alCerrar:
                 }
             }
         }
+
+        Divider(color = BORDE, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+
+        // 4. Carpeta de descargas
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White)

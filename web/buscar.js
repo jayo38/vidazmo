@@ -103,18 +103,26 @@
                     img.loading = 'lazy';
                     poster.appendChild(img);
                 } else {
-                    var ico = el('span', 'material-icons ' + (r.tipo === 'tv' ? 'tv' : 'movie'));
+                    var ico = el('span', 'material-icons ' + (r.tipo === 'person' ? 'person' : r.tipo === 'tv' ? 'tv' : 'movie'));
                     ico.setAttribute('aria-hidden', 'true');
                     poster.appendChild(ico);
                 }
+                if (r.tipo === 'person') poster.classList.add('persona');
                 card.appendChild(poster);
                 card.appendChild(el('strong', 'vidazmo-buscar-seerr-titulo', r.titulo));
-                var metaTxt = (r.tipo === 'tv' ? 'Serie' : 'Película') + (r.anio ? ' · ' + r.anio : '');
+                var metaTxt = r.tipo === 'person' ? 'Actor / Persona' : ((r.tipo === 'tv' ? 'Serie' : 'Película') + (r.anio ? ' · ' + r.anio : ''));
                 card.appendChild(el('span', 'vidazmo-buscar-seerr-meta', metaTxt));
 
                 var btn = el('button', 'vidazmo-buscar-seerr-btn');
                 btn.type = 'button';
-                if (r.estadoMedia === 5 && r.tipo === 'movie') {
+                if (r.tipo === 'person') {
+                    btn.textContent = 'Filmografía';
+                    btn.addEventListener('click', function () {
+                        if (window.vidazmoSolicitudes && window.vidazmoSolicitudes.persona) {
+                            window.vidazmoSolicitudes.persona(r.id, r.titulo);
+                        }
+                    });
+                } else if (r.estadoMedia === 5 && r.tipo === 'movie') {
                     btn.textContent = 'Disponible';
                     btn.disabled = true;
                     btn.classList.add('hecha');
@@ -125,7 +133,7 @@
                 } else {
                     btn.textContent = r.estadoMedia === 5 ? 'Otra temp.' : 'Pedir';
                 }
-                if (!btn.disabled) {
+                if (r.tipo !== 'person' && !btn.disabled) {
                     btn.addEventListener('click', function () {
                         if (!window.vidazmoSolicitudes || !window.vidazmoSolicitudes.pedir) return;
                         window.vidazmoSolicitudes.pedir({ mediaId: r.id, tipo: r.tipo, titulo: r.titulo }, function () {

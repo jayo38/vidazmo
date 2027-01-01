@@ -9,43 +9,44 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- .../java/org/jellyfin/mobile/MainActivity.kt  |  21 +-
+ .../java/org/jellyfin/mobile/MainActivity.kt  |  23 +-
  .../mobile/app/ApiClientController.kt         |   7 +-
  .../org/jellyfin/mobile/app/StorageManager.kt |  10 +-
  .../mobile/downloads/DownloadManager.kt       |  14 +-
  .../mobile/downloads/DownloadMethod.kt        |   2 +-
- .../mobile/downloads/DownloadQueue.kt         | 179 ++++++++++++++----
+ .../mobile/downloads/DownloadQueue.kt         | 232 ++++++++++++++----
  .../mobile/downloads/DownloadWorker.kt        |  19 +-
  .../mobile/downloads/DownloadsFragment.kt     |   8 +-
  .../mobile/downloads/DownloadsViewModel.kt    |  16 +-
- .../mobile/downloads/FileDownloader.kt        |  35 +++-
+ .../mobile/downloads/FileDownloader.kt        |  66 ++++-
  .../jellyfin/mobile/player/PlayerViewModel.kt |  14 +-
  .../mobile/player/queue/QueueManager.kt       |   5 +-
  .../player/source/MediaSourceResolver.kt      |   2 +
  .../mobile/player/ui/PlayerFragment.kt        |   7 +-
  .../mobile/settings/SettingsFragment.kt       |   4 +
  .../jellyfin/mobile/setup/ConnectFragment.kt  |   6 +-
- .../org/jellyfin/mobile/utils/SystemUtils.kt  |  26 +--
+ .../org/jellyfin/mobile/utils/SystemUtils.kt  |  26 +-
  .../jellyfin/mobile/webapp/WebViewFragment.kt |   7 +-
- 18 files changed, 291 insertions(+), 91 deletions(-)
+ 18 files changed, 358 insertions(+), 110 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-index e655ecb4..9eeeb8c5 100644
+index e655ecb4..13247474 100644
 --- a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-@@ -20,6 +20,11 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+@@ -20,6 +20,12 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import androidx.lifecycle.withStarted
 +import io.github.jayo38.vidazmo.Actualizaciones
 +import io.github.jayo38.vidazmo.Arranque
++import io.github.jayo38.vidazmo.Autodescargas
 +import io.github.jayo38.vidazmo.AvisosSolicitudes
 +import io.github.jayo38.vidazmo.Descargas
 +import io.github.jayo38.vidazmo.Direcciones
  import kotlinx.coroutines.flow.collectLatest
  import kotlinx.coroutines.launch
  import org.jellyfin.mobile.events.ActivityEventHandler
-@@ -95,7 +100,8 @@ class MainActivity : AppCompatActivity() {
+@@ -95,7 +101,8 @@ class MainActivity : AppCompatActivity() {
      }
  
      override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,7 +56,7 @@ index e655ecb4..9eeeb8c5 100644
          setupKoinFragmentFactory()
          enableEdgeToEdge(
              statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-@@ -103,6 +109,7 @@ class MainActivity : AppCompatActivity() {
+@@ -103,6 +110,7 @@ class MainActivity : AppCompatActivity() {
          )
          super.onCreate(savedInstanceState)
          setContentView(R.layout.activity_main)
@@ -63,7 +64,7 @@ index e655ecb4..9eeeb8c5 100644
  
          // Check WebView support
          if (!isWebViewSupported()) {
-@@ -139,6 +146,12 @@ class MainActivity : AppCompatActivity() {
+@@ -139,6 +147,13 @@ class MainActivity : AppCompatActivity() {
              }
          }
  
@@ -72,11 +73,12 @@ index e655ecb4..9eeeb8c5 100644
 +        Actualizaciones.vigilar(this)
 +        AvisosSolicitudes.programar(this)
 +        AvisosSolicitudes.alAbrir(this, intent)
++        Autodescargas.programarSiActivas(this)
 +
          // Handle back presses
          onBackPressedDispatcher.addCallback(this, onBackPressed = onBackPressedCallback)
  
-@@ -146,6 +159,12 @@ class MainActivity : AppCompatActivity() {
+@@ -146,6 +161,12 @@ class MainActivity : AppCompatActivity() {
          chromecast.initializePlugin(this)
      }
  
@@ -236,16 +238,17 @@ index 9a7a03e0..edaf8bd3 100644
          fun fromInt(value: Int): DownloadMethod? = entries.find { it.intValue == value }
      }
 diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt
-index 4dd3282a..c4b58a83 100644
+index 4dd3282a..d609b7e2 100644
 --- a/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/downloads/DownloadQueue.kt
-@@ -2,9 +2,15 @@ package org.jellyfin.mobile.downloads
+@@ -2,9 +2,16 @@ package org.jellyfin.mobile.downloads
  
  import android.content.Context
  import android.net.Uri
 +import android.os.ParcelFileDescriptor
  import androidx.core.net.toUri
  import androidx.documentfile.provider.DocumentFile
++import io.github.jayo38.vidazmo.Autodescargas
 +import io.github.jayo38.vidazmo.Descargas
 +import io.github.jayo38.vidazmo.FichaGuardada
 +import io.github.jayo38.vidazmo.Servidores
@@ -255,7 +258,7 @@ index 4dd3282a..c4b58a83 100644
  import okhttp3.OkHttpClient
  import org.jellyfin.mobile.app.ApiClientController
  import org.jellyfin.mobile.app.StorageManager
-@@ -13,9 +19,14 @@ import org.jellyfin.mobile.data.entity.DownloadFileEntity
+@@ -13,9 +20,14 @@ import org.jellyfin.mobile.data.entity.DownloadFileEntity
  import org.jellyfin.mobile.data.entity.DownloadFiles
  import org.jellyfin.sdk.api.client.ApiClient
  import org.jellyfin.sdk.api.client.extensions.imageApi
@@ -270,18 +273,25 @@ index 4dd3282a..c4b58a83 100644
  import java.io.IOException
  
  class DownloadQueue(
-@@ -28,6 +39,10 @@ class DownloadQueue(
+@@ -26,7 +38,16 @@ class DownloadQueue(
+     private val storageManager: StorageManager,
+     okHttpClient: OkHttpClient,
  ) {
-     private data class QueuedFile(val file: DownloadFileEntity, val remoteUri: Uri)
- 
+-    private data class QueuedFile(val file: DownloadFileEntity, val remoteUri: Uri)
++    private data class QueuedFile(
++        val file: DownloadFileEntity,
++        val remoteUri: Uri,
++        val transcoded: Boolean = false,
++        val estimatedTotal: Long = 0L,
++    )
++
 +    private companion object {
 +        const val IMAGE_WIDTH = 800
 +    }
-+
+ 
      private val _downloader = FileDownloader(okHttpClient)
      private val _downloads = mutableListOf<DownloadFiles>()
- 
-@@ -53,11 +68,18 @@ class DownloadQueue(
+@@ -53,11 +74,18 @@ class DownloadQueue(
      }
  
      private suspend fun process(downloadWithFiles: DownloadFiles) {
@@ -302,7 +312,7 @@ index 4dd3282a..c4b58a83 100644
              val queuedFiles = prepareFiles(api, downloadWithFiles)
  
              val notificationProgressCallback = downloadNotificationManager.downloadFile(
-@@ -66,27 +88,88 @@ class DownloadQueue(
+@@ -66,103 +94,206 @@ class DownloadQueue(
              )
  
              for (queuedFile in queuedFiles) {
@@ -403,7 +413,10 @@ index 4dd3282a..c4b58a83 100644
      private suspend fun download(
          api: ApiClient,
          queuedFile: QueuedFile,
-@@ -96,65 +179,82 @@ class DownloadQueue(
+         progressCallback: FileDownloader.ProgressCallback,
+     ) {
+-        val (file, remoteUri) = queuedFile
++        val (file, remoteUri, transcoded, estimatedTotal) = queuedFile
  
          // Verify downloaded files and skip if valid
          if (file.status == DownloadStatus.DOWNLOADED && file.size > 0) {
@@ -431,8 +444,9 @@ index 4dd3282a..c4b58a83 100644
                  api = api,
                  from = remoteUri,
                  to = fileDescriptor,
-+                expected = if (isMain) file.size else 0L,
-+                resume = isMain,
++                expected = if (isMain && !transcoded) file.size else 0L,
++                estimatedTotal = if (isMain) estimatedTotal else 0L,
++                resume = isMain && !transcoded,
 +                onTotal = {
 +                    // De las imágenes no: con tamaño es que ya están enteras
 +                    if (isMain) size = it
@@ -487,20 +501,53 @@ index 4dd3282a..c4b58a83 100644
          api: ApiClient,
          downloadWithFiles: DownloadFiles,
 -        itemLocation: DocumentFile,
-+        itemLocation: () -> DocumentFile,
-     ) = QueuedFile(
-         file = createOrUpdateFile(
-             filter = { it.type == DownloadFileType.ITEM },
-             downloadWithFiles = downloadWithFiles,
-             itemLocation = itemLocation,
-             type = DownloadFileType.ITEM,
+-    ) = QueuedFile(
+-        file = createOrUpdateFile(
+-            filter = { it.type == DownloadFileType.ITEM },
+-            downloadWithFiles = downloadWithFiles,
+-            itemLocation = itemLocation,
+-            type = DownloadFileType.ITEM,
 -            fileName = downloadWithFiles.download.item.path?.replace(Regex("^.*[\\\\/]"), "") ?: error("Missing item path"),
-+            fileName = downloadWithFiles.download.item.path?.replace(Regex("^.*[\\\\/]"), "")?.let(Descargas::nombreValido)
-+                ?: error("Missing item path"),
-         ),
-         remoteUri = api.libraryApi.getDownloadUrl(downloadWithFiles.download.item.id).toUri()
-     )
-@@ -162,7 +262,7 @@ class DownloadQueue(
+-        ),
+-        remoteUri = api.libraryApi.getDownloadUrl(downloadWithFiles.download.item.id).toUri()
+-    )
++        itemLocation: () -> DocumentFile,
++    ): QueuedFile {
++        val item = downloadWithFiles.download.item
++        val preset = Autodescargas.calidadActual()
++        val esVideo = item.mediaType == org.jellyfin.sdk.model.api.MediaType.VIDEO ||
++            item.type == org.jellyfin.sdk.model.api.BaseItemKind.MOVIE ||
++            item.type == org.jellyfin.sdk.model.api.BaseItemKind.EPISODE
++        val fileName = if (esVideo) {
++            Autodescargas.nombreArchivoMp4(item)
++        } else {
++            item.path?.replace(Regex("^.*[\\\\/]"), "")?.let(Descargas::nombreValido)
++                ?: error("Missing item path")
++        }
++        val remoteUri = if (esVideo) {
++            Autodescargas.urlDescarga(api, item, preset)
++        } else {
++            api.libraryApi.getDownloadUrl(item.id).toUri()
++        }
++        val estimated = if (esVideo) {
++            preset.estimarBytes(item.runTimeTicks, item.type == org.jellyfin.sdk.model.api.BaseItemKind.EPISODE)
++        } else {
++            0L
++        }
++        return QueuedFile(
++            file = createOrUpdateFile(
++                filter = { it.type == DownloadFileType.ITEM },
++                downloadWithFiles = downloadWithFiles,
++                itemLocation = itemLocation,
++                type = DownloadFileType.ITEM,
++                fileName = fileName,
++            ),
++            remoteUri = remoteUri,
++            transcoded = esVideo,
++            estimatedTotal = estimated,
++        )
++    }
+ 
      private suspend fun preparePrimaryImageFile(
          api: ApiClient,
          downloadWithFiles: DownloadFiles,
@@ -509,7 +556,7 @@ index 4dd3282a..c4b58a83 100644
      ): QueuedFile? = downloadWithFiles.download.item.imageTags?.get(ImageType.PRIMARY)?.let { imageTag ->
          QueuedFile(
              file = createOrUpdateFile(
-@@ -172,26 +272,29 @@ class DownloadQueue(
+@@ -172,26 +303,29 @@ class DownloadQueue(
                  type = DownloadFileType.IMAGE_PRIMARY,
                  fileName = "primary.webp",
              ),
@@ -671,7 +718,7 @@ index 0c0485a1..7380d053 100644
          viewModelScope.launch {
              downloadManager.delete(download.id, deleteFiles)
 diff --git a/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt b/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt
-index ed27b5bd..7c6c4331 100644
+index ed27b5bd..47a22fc2 100644
 --- a/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/downloads/FileDownloader.kt
 @@ -2,6 +2,7 @@ package org.jellyfin.mobile.downloads
@@ -700,52 +747,98 @@ index ed27b5bd..7c6c4331 100644
  
          return response
      }
-@@ -92,6 +98,7 @@ class FileDownloader(
-         val contentRange = response.getContentRange()
+@@ -78,27 +84,31 @@ class FileDownloader(
+         }
+     }
+ 
+-    private fun Response.getContentRange() = when (code) {
+-        200 -> requireNotNull(header("Content-Length")).let(ContentRange::fromContentLengthHeader)
+-        206, 416 -> requireNotNull(header("Content-Range")).let(ContentRange::fromContentRangeHeader)
++    private fun Response.getContentRangeOrNull(): ContentRange? = when (code) {
++        200 -> header("Content-Length")?.let(ContentRange::fromContentLengthHeader)
++        206, 416 -> header("Content-Range")?.let(ContentRange::fromContentRangeHeader)
+         else -> error("Invalid response code $code")
+     }
+ 
+     private suspend fun save(
+         response: Response,
+         to: ParcelFileDescriptor,
++        estimatedTotal: Long,
+         progressCallback: ProgressCallback,
+     ) = withContext(Dispatchers.IO) {
+-        val contentRange = response.getContentRange()
++        val contentRange = response.getContentRangeOrNull()
++        val start = contentRange?.start ?: 0L
++        val knownTotal = contentRange?.total
  
          val output = ParcelFileDescriptor.AutoCloseOutputStream(to)
-+        output.channel.truncate(contentRange.start)
-         output.channel.position(contentRange.start)
+-        output.channel.position(contentRange.start)
++        output.channel.truncate(start)
++        output.channel.position(start)
  
          val inputStream = response.body?.byteStream() ?: error("Response does not contain a body")
-@@ -108,18 +115,36 @@ class FileDownloader(
+         inputStream.use { inputStream ->
+             output.use { outputFile ->
+                 val buffer = ByteArray(10240)
+-                var totalRead = contentRange.start
++                var totalRead = start
+                 var bytesRead: Int
+                 while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                     coroutineContext.ensureActive()
+@@ -106,20 +116,50 @@ class FileDownloader(
+                     outputFile.write(buffer, 0, bytesRead)
+                     totalRead += bytesRead
  
-                     progressCallback.onProgress(totalRead, contentRange.total)
+-                    progressCallback.onProgress(totalRead, contentRange.total)
++                    val reportTotal = knownTotal ?: maxOf(estimatedTotal, totalRead + 1_048_576L)
++                    progressCallback.onProgress(totalRead, reportTotal)
++                }
++                if (knownTotal != null && totalRead != knownTotal) {
++                    throw IOException("Got $totalRead of $knownTotal bytes")
++                }
++                if (knownTotal == null && totalRead <= 0L) {
++                    throw IOException("Empty transcoded stream")
                  }
-+                if (totalRead != contentRange.total) throw IOException("Got $totalRead of ${contentRange.total} bytes")
              }
          }
      }
  
 +    /**
-+     * Vidazmo: sigue donde se quedó, salvo que el archivo del servidor ya no mida lo que se [expected]:
-+     * entonces es otro y se empieza de cero. [onTotal] avisa de lo que mide antes de bajar nada.
++     * Vidazmo: sigue donde se quedó cuando el servidor devuelve Content-Length/Range.
++     * En descargas transcodificadas (sin Content-Length), escribe el stream MP4 completo hasta EOF.
 +     */
      suspend fun downloadAndSave(
          api: ApiClient,
          from: Uri,
          to: ParcelFileDescriptor,
 +        expected: Long = 0L,
++        estimatedTotal: Long = 0L,
 +        resume: Boolean = true,
 +        onTotal: suspend (Long) -> Unit = {},
          progressCallback: ProgressCallback = ProgressCallback.Empty,
 -    ) {
 -        val rangeStart = to.statSize
 -        val response = download(api, from, rangeStart)
+-        save(response, to, progressCallback)
 +    ) = to.use {
 +        val rangeStart = if (resume) to.statSize else 0L
-+        var response = download(api, from, rangeStart)
-+        val total = response.getContentRange().total
-+        val changed = expected > 0L && total != expected
-+        if (rangeStart > 0L && (changed || rangeStart > total)) {
-+            response.close()
-+            response = download(api, from, 0L)
-+        } else if (response.code == 416) {
-+            response.close()
-+            return@use
++        var response = download(api, from, if (rangeStart > 0L) rangeStart else null)
++        val range = response.getContentRangeOrNull()
++        val total = range?.total
++        if (total != null) {
++            val changed = expected > 0L && total != expected
++            if (rangeStart > 0L && (changed || rangeStart > total)) {
++                response.close()
++                response = download(api, from, 0L)
++            } else if (response.code == 416) {
++                response.close()
++                return@use
++            }
++            onTotal(total)
++        } else if (estimatedTotal > 0L) {
++            onTotal(estimatedTotal)
 +        }
-+        onTotal(total)
-         save(response, to, progressCallback)
++        save(response, to, estimatedTotal, progressCallback)
      }
  }
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
