@@ -11,12 +11,25 @@ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 /** Lo que la web del servidor puede pedirle a la app: window.VidazmoApp. */
 @Suppress("unused")
 class Puente(private val activity: MainActivity) {
+    @Volatile
+    private var lanzandoComprobacion = false
+
     @JavascriptInterface
     fun version(): Int = Actualizaciones.instalada
 
     /** Busca una versión nueva de la app. Si la hay, sale su ventana. */
     @JavascriptInterface
-    fun comprobar() = activity.runOnUiThread { Actualizaciones.comprobar(activity) }
+    fun comprobar() {
+        lanzandoComprobacion = true
+        activity.runOnUiThread {
+            Actualizaciones.comprobar(activity)
+            lanzandoComprobacion = false
+        }
+    }
+
+    /** Si la app se abrió al tocar una notificación de solicitud, devuelve su ID una sola vez. */
+    @JavascriptInterface
+    fun solicitudPendiente(): Int = AvisosSolicitudes.consumirPendiente()
 
     @JavascriptInterface
     fun direcciones() = activity.runOnUiThread { DireccionesFragment.abrir(activity) }
@@ -33,10 +46,13 @@ class Puente(private val activity: MainActivity) {
     fun descarga(item: String): String = item.toUUIDOrNull()?.let(Descargas::paraLaWeb).orEmpty()
 
     @JavascriptInterface
-    fun estado(): String = when (val estado = Actualizaciones.estado.value) {
-        Estado.SinComprobar, Estado.Buscando -> "buscando"
-        Estado.AlDia -> "al_dia"
-        is Estado.Error -> if (estado.version == null) "error" else "nueva"
-        else -> "nueva"
+    fun estado(): String {
+        if (lanzandoComprobacion) return "buscando"
+        return when (val estado = Actualizaciones.estado.value) {
+            Estado.SinComprobar, Estado.Buscando -> "buscando"
+            Estado.AlDia -> "al_dia"
+            is Estado.Error -> if (estado.version == null) "error" else "nueva"
+            else -> "nueva"
+        }
     }
 }

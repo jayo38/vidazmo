@@ -9,7 +9,7 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 ---
- .../java/org/jellyfin/mobile/MainActivity.kt  |  12 +-
+ .../java/org/jellyfin/mobile/MainActivity.kt  |  21 +-
  .../mobile/app/ApiClientController.kt         |   7 +-
  .../org/jellyfin/mobile/app/StorageManager.kt |  10 +-
  .../mobile/downloads/DownloadManager.kt       |  14 +-
@@ -27,24 +27,25 @@ Content-Transfer-Encoding: 8bit
  .../jellyfin/mobile/setup/ConnectFragment.kt  |   6 +-
  .../org/jellyfin/mobile/utils/SystemUtils.kt  |  26 +--
  .../jellyfin/mobile/webapp/WebViewFragment.kt |   7 +-
- 18 files changed, 282 insertions(+), 91 deletions(-)
+ 18 files changed, 291 insertions(+), 91 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-index e655ecb4..300ce1c5 100644
+index e655ecb4..9eeeb8c5 100644
 --- a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
-@@ -20,6 +20,10 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+@@ -20,6 +20,11 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
  import androidx.fragment.app.Fragment
  import androidx.lifecycle.lifecycleScope
  import androidx.lifecycle.withStarted
 +import io.github.jayo38.vidazmo.Actualizaciones
 +import io.github.jayo38.vidazmo.Arranque
++import io.github.jayo38.vidazmo.AvisosSolicitudes
 +import io.github.jayo38.vidazmo.Descargas
 +import io.github.jayo38.vidazmo.Direcciones
  import kotlinx.coroutines.flow.collectLatest
  import kotlinx.coroutines.launch
  import org.jellyfin.mobile.events.ActivityEventHandler
-@@ -95,7 +99,8 @@ class MainActivity : AppCompatActivity() {
+@@ -95,7 +100,8 @@ class MainActivity : AppCompatActivity() {
      }
  
      override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,7 +55,7 @@ index e655ecb4..300ce1c5 100644
          setupKoinFragmentFactory()
          enableEdgeToEdge(
              statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-@@ -103,6 +108,7 @@ class MainActivity : AppCompatActivity() {
+@@ -103,6 +109,7 @@ class MainActivity : AppCompatActivity() {
          )
          super.onCreate(savedInstanceState)
          setContentView(R.layout.activity_main)
@@ -62,17 +63,32 @@ index e655ecb4..300ce1c5 100644
  
          // Check WebView support
          if (!isWebViewSupported()) {
-@@ -139,6 +145,10 @@ class MainActivity : AppCompatActivity() {
+@@ -139,6 +146,12 @@ class MainActivity : AppCompatActivity() {
              }
          }
  
 +        Direcciones.vigilar(this)
 +        Descargas.vigilar(this)
 +        Actualizaciones.vigilar(this)
++        AvisosSolicitudes.programar(this)
++        AvisosSolicitudes.alAbrir(this, intent)
 +
          // Handle back presses
          onBackPressedDispatcher.addCallback(this, onBackPressed = onBackPressedCallback)
  
+@@ -146,6 +159,12 @@ class MainActivity : AppCompatActivity() {
+         chromecast.initializePlugin(this)
+     }
+ 
++    override fun onNewIntent(intent: Intent) {
++        super.onNewIntent(intent)
++        setIntent(intent)
++        AvisosSolicitudes.alAbrir(this, intent)
++    }
++
+     override fun onStart() {
+         super.onStart()
+         orientationListener.enable()
 diff --git a/app/src/main/java/org/jellyfin/mobile/app/ApiClientController.kt b/app/src/main/java/org/jellyfin/mobile/app/ApiClientController.kt
 index 56f5a3f4..62ed9cb7 100644
 --- a/app/src/main/java/org/jellyfin/mobile/app/ApiClientController.kt
