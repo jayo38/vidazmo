@@ -1,0 +1,28 @@
+<resources>
+    <string name="app">Vidazmo TV</string>
+    <string name="direccion_titulo">Dirección del servidor</string>
+    <string name="direccion_ayuda">Solo se escribe una vez. Vale con el número, por ejemplo 192.168.1.10</string>
+    <string name="conectar">Conectar</string>
+    <string name="conectando">Conectando…</string>
+    <string name="direccion_mal">No responde ningún Jellyfin en esa dirección</string>
+    <string name="codigo_titulo">Entra con el móvil</string>
+    <string name="codigo_ayuda">En Vidazmo del móvil: Ajustes → Conectar otro aparato, y escribe este código</string>
+    <string name="codigo_apagado">El servidor tiene apagada la entrada con código. Se enciende en el Panel de control de Jellyfin: General → Conexión rápida</string>
+    <string name="otra_direccion">Cambiar dirección</string>
+    <string name="sin_conexion">Sin conexión con el servidor. Reintentando…</string>
+    <string name="sin_complemento">El servidor no tiene el complemento de Vidazmo que necesita la tele</string>
+    <string name="nada">Este vídeo no se puede abrir</string>
+    <string name="ver">Ver</string>
+    <string name="continuar">Continuar</string>
+    <string name="enviar_info">Enviar info del dispositivo</string>
+    <string name="enviar">Enviar</string>
+    <string name="cancelar">Cancelar</string>
+    <string name="enviada">Info enviada</string>
+    <string name="no_enviada">No se ha podido enviar</string>
+    <string name="salir">Cerrar sesión</string>
+    <string name="salir_pregunta">Habrá que volver a entrar con un código.</string>
+    <string name="esperando">Sin conexión. Sigue sola cuando vuelva</string>
+    <string name="cargando">Cargando…</string>
+    <string name="directo">original</string>
+    <string name="estado">%1$s · guardado %2$d s · red %3$s Mb/s · paradas %4$d</string>
+</resources>
