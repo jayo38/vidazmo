@@ -15,7 +15,7 @@ using Proveedor = MediaBrowser.Model.Entities.MetadataProvider;
 
 namespace Vidazmo.Web;
 
-/// <summary>«Se va pronto»: avisa de las películas que otro programa va a borrar. Lo dice él en un archivo; aquí no se borra nada.</summary>
+/// <summary>«Se va pronto»: avisa de las películas que otro programa va a borrar (lo dice él en un archivo), de lo borrado que aún se puede ver (Borrados.cs) y de lo que está en las carpetas del botón de mover.</summary>
 [ApiController]
 [Authorize]
 [Route("Vidazmo/SeVa")]
@@ -52,10 +52,18 @@ public class SeVaController(IUserManager usuarios, ILibraryManager biblioteca, I
             }
         }
 
-        var lista = pronto.Count == 0 ? [] : Peliculas(usuario, pronto.Keys, null)
-            .Where(x => pronto.ContainsKey(Numero(x)))
-            .Select(x => new { id = x.Id.ToString("N"), fecha = pronto[Numero(x)].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) })
-            .OrderBy(x => x.fecha, StringComparer.Ordinal)
+        // Si está por dos motivos, manda el que se la lleva antes; la cola, sin fecha, la última
+        IEnumerable<(Guid Id, DateOnly? Fecha, string Por)> todo = Borrados.Fechas()
+            .Where(f => biblioteca.GetItemById<BaseItem>(f.Key, usuario) is not null)
+            .Select(f => (Id: f.Key, Fecha: (DateOnly?)f.Value, Por: "borrado"))
+            .Concat(pronto.Count == 0 ? [] : Peliculas(usuario, pronto.Keys, null)
+                .Where(x => pronto.ContainsKey(Numero(x)))
+                .Select(x => (x.Id, (DateOnly?)pronto[Numero(x)], "peticion")))
+            .Concat(ajustes.SeVaCola ? Cola(usuario).Select(x => (x.Id, (DateOnly?)null, "cola")) : []);
+        var lista = todo
+            .OrderBy(x => x.Fecha ?? DateOnly.MaxValue)
+            .DistinctBy(x => x.Id)
+            .Select(x => new { id = x.Id.ToString("N"), fecha = x.Fecha?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), por = x.Por })
             .ToArray();
         return Ok(new { lista, salva = salvador is not null && salvador.Id == usuario.Id });
     }
@@ -75,6 +83,24 @@ public class SeVaController(IUserManager usuarios, ILibraryManager biblioteca, I
 
     private User? Quien()
         => Guid.TryParse(User.FindFirst("Jellyfin-UserId")?.Value, out var id) && id != Guid.Empty ? usuarios.GetUserById(id) : null;
+
+    /// <summary>Lo que hay en las carpetas del botón de mover, si Jellyfin las ve con la misma ruta que Radarr y Sonarr.</summary>
+    private IEnumerable<BaseItem> Cola(User usuario)
+    {
+        var mover = Complemento.Instancia!.Configuration.Mover;
+        var carpetas = new[] { mover.Radarr.Carpeta, mover.Sonarr.Carpeta, mover.Sonarr.CarpetaAnime }
+            .Where(c => c.Length > 0)
+            .Select(c => biblioteca.FindByPath(c.TrimEnd('/', '\\'), true)?.Id)
+            .OfType<Guid>()
+            .Distinct()
+            .ToArray();
+        return carpetas.Length == 0 ? [] : biblioteca.GetItemList(new InternalItemsQuery(usuario)
+        {
+            IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Series],
+            Recursive = true,
+            AncestorIds = carpetas
+        });
+    }
 
     private static int Numero(BaseItem x)
         => int.TryParse(x.GetProviderId(Proveedor.Tmdb), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;

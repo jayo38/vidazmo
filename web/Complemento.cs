@@ -9,6 +9,7 @@ using MediaBrowser.Model.Plugins;
 using MediaBrowser.Model.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Vidazmo.Web;
@@ -47,6 +48,16 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>La cuenta cuyos favoritos salvan una película de «Se va pronto». Vacía: ninguna.</summary>
     public Guid SeVaSalva { get; set; }
 
+    /// <summary>Días que se avisa de una película o serie antes de borrarla de verdad. 0: se borra al momento.</summary>
+    public int SeVaDias { get; set; }
+
+    /// <summary>Avisar también de lo que está en las carpetas del botón de mover.</summary>
+    public bool SeVaCola { get; set; }
+
+    /// <summary>Lo borrado que aún avisa. Se cambia en Vidazmo/Borradas: fuera de aquí, para que otra pantalla no lo pise al guardar.</summary>
+    [JsonIgnore]
+    public Marca[] SeVaMarcas { get; set; } = [];
+
     /// <summary>Bibliotecas cuyos carteles salen en la entrada, a la vista de cualquiera. Vacío: ninguna.</summary>
     public Guid[] PortadaBibliotecas { get; set; } = [];
 
@@ -78,16 +89,20 @@ public class Complemento : BasePlugin<Ajustes>, IHasWebPages
 
     public static Complemento? Instancia { get; private set; }
 
-    /// <summary>Las pantallas de ajustes guardan la configuración entera, pero lo de mover no les llega: se conserva.</summary>
+    /// <summary>Las pantallas de ajustes guardan la configuración entera, pero lo de mover, las solicitudes y lo borrado que avisa no les llega: se conserva.</summary>
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
-        if (configuration is Ajustes nuevos)
+        lock (Borrados.Cerrojo)
         {
-            nuevos.Mover = Configuration.Mover;
-            nuevos.Solicitudes = Configuration.Solicitudes;
-        }
+            if (configuration is Ajustes nuevos)
+            {
+                nuevos.Mover = Configuration.Mover;
+                nuevos.Solicitudes = Configuration.Solicitudes;
+                nuevos.SeVaMarcas = Configuration.SeVaMarcas;
+            }
 
-        base.UpdateConfiguration(configuration);
+            base.UpdateConfiguration(configuration);
+        }
     }
 
     public override string Name => "Vidazmo";
@@ -113,6 +128,9 @@ public class Registro : IPluginServiceRegistrator
         serviceCollection.AddHostedService(s => s.GetRequiredService<Actualizacion>());
         serviceCollection.AddSingleton<Novedades>();
         serviceCollection.AddHostedService(s => s.GetRequiredService<Novedades>());
+        serviceCollection.AddSingleton<Borrados>();
+        serviceCollection.AddHostedService(s => s.GetRequiredService<Borrados>());
+        serviceCollection.Configure<MvcOptions>(o => o.Filters.Add<FiltroBorrar>());
         serviceCollection.AddSingleton<Portada>();
         serviceCollection.AddSingleton<EstadoSolicitudes>();
         serviceCollection.AddSingleton<Tele>();

@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.27.0.0",
+        "changelog": "Borrar con aviso: lo que borres sigue unos días en «Se va pronto» y después se borra solo; en la Papelera lo restauras o lo borras ya. También puede avisar de lo que mueves. Se enciende en Administrador > Se va pronto.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.27.0.0.zip",
+        "checksum": "f1a97e88059a9e4bd3fd1cefdddc4fab",
+        "timestamp": "2027-01-02T18:08:20Z"
+      },
+      {
         "version": "1.26.0.0",
         "changelog": "«Mover a…» manda el anime a su propia carpeta, con el mismo botón. Se elige en Administrador > Mover a otra carpeta > Carpeta para el anime.",
         "targetAbi": "12.4.0.0",

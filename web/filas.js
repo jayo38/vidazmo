@@ -275,6 +275,7 @@
     var seVa = { quien: '', hora: 0, promesa: null, lista: [] };
 
     function cuando(fecha) {
+        if (!fecha) return 'Se va pronto';
         var p = fecha.split('-');
         var hoy = new Date();
         var dias = Math.round((new Date(+p[0], p[1] - 1, +p[2]) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
@@ -299,10 +300,10 @@
         if (s.textContent !== css) s.textContent = css;
     }
 
-    /* Devuelve { salva, de: { id: 'Se va el…' } } y deja puestas las etiquetas */
+    /* Devuelve { salva, de: { id: 'Se va el…' }, por: { id: 'borrado', 'peticion' o 'cola' } } y deja puestas las etiquetas */
     function mirarSeVa(nueva) {
         var a = window.ApiClient;
-        if (!a || !a.getCurrentUserId()) return Promise.resolve({ de: {} });
+        if (!a || !a.getCurrentUserId()) return Promise.resolve({ de: {}, por: {} });
         var quien = a.serverId() + ':' + a.getCurrentUserId();
         // Otra persona puede haberla salvado: no se guarda más de un minuto
         if (!nueva && seVa.promesa && seVa.quien === quien && Date.now() - seVa.hora < 60000) return seVa.promesa;
@@ -314,8 +315,9 @@
             yo.lista = r.lista.filter(function (x) { return /^[0-9a-f]{32}$/.test(x.id); });
             if (seVa === yo) etiquetas(yo.lista);
             var de = {};
-            yo.lista.forEach(function (x) { de[x.id] = cuando(x.fecha); });
-            return { salva: r.salva, de: de };
+            var por = {};
+            yo.lista.forEach(function (x) { de[x.id] = cuando(x.fecha); por[x.id] = x.por; });
+            return { salva: r.salva, de: de, por: por };
         });
         seVa = yo;
         return yo.promesa;
@@ -327,7 +329,7 @@
             var a = window.ApiClient;
             var caja = document.querySelector('.homePage #homeTab > .vidazmo-filas');
             if (!caja) return;
-            var ids = seVa.lista.slice(0, 60).map(function (x) { return x.id; }); // ya van por fecha
+            var ids = seVa.lista.slice(0, 60).map(function (x) { return x.id; }); // ya van por fecha, y al final lo que no tiene
             var firma = JSON.stringify(ids.map(function (i) { return [i, de[i]]; }));
             var hecha = caja.querySelector('.vidazmo-seva-seccion');
             if (hecha && hecha.vidazmoFirma === firma) return;
@@ -470,7 +472,7 @@
         if (movil) fila.classList.add('vidazmo-viendo');
         return t.innerHTML;
     }
-    window.vidazmoFilas = { alDia: ponerAlDia, tarjetas: tarjetas, seVa: mirarSeVa };
+    window.vidazmoFilas = { alDia: ponerAlDia, tarjetas: tarjetas, seVa: mirarSeVa, cuando: cuando };
 
     var pendiente = false;
     function pronto() {

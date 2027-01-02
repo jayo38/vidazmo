@@ -216,13 +216,13 @@ html[data-theme="light"].vidazmo-cabecera header.MuiAppBar-root::before { opacit
 .vidazmo-portada ~ .sections .cardBox { transition: transform .12s cubic-bezier(.2, 0, 0, 1); }
 .vidazmo-portada ~ .sections .card:active .cardBox { transform: scale(.97); }
 
-/* Las filas propias (filas.js), entre las de Jellyfin: dos de «Reciente en…», destacada, Top 10 y el resto */
+/* Las filas propias (filas.js), entre las de Jellyfin: dos de «Reciente en…», «Se va pronto», destacada, Top 10 y el resto */
 .vidazmo-orden.is-active { display: flex; flex-direction: column; padding-bottom: calc(28px + var(--vidazmo-nav, 0px) + env(safe-area-inset-bottom)); }
 .vidazmo-orden > .sections,
 .vidazmo-orden > .sections > div:not(.verticalSection),
 .vidazmo-orden > .vidazmo-filas:not([hidden]) { display: contents; }
 .vidazmo-orden > .sections .verticalSection, .vidazmo-orden > .vidazmo-filas > * { order: 1; min-width: 0; max-width: 100%; }
-.vidazmo-orden > .vidazmo-filas > .vidazmo-seva-seccion { order: 0; }
+.vidazmo-orden > .vidazmo-filas > .vidazmo-seva-seccion { order: 3; }
 .vidazmo-orden > .sections > div:not(.verticalSection) > .verticalSection { order: 2; }
 .vidazmo-orden > .vidazmo-filas > .vidazmo-destacada-seccion { order: 3; }
 .vidazmo-orden > .vidazmo-filas > .vidazmo-top-seccion { order: 4; }

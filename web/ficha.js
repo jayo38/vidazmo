@@ -135,7 +135,8 @@
             if (!info || !r.de[item.Id]) return;
             var caja = el('p', 'vidazmo-ficha-seva');
             caja.appendChild(el('strong', '', r.de[item.Id]));
-            caja.appendChild(el('span', '', r.salva ? 'Se borrará del servidor. Márcala como favorita para que se quede.' : 'Se borrará del servidor.'));
+            caja.appendChild(el('span', '', r.por[item.Id] === 'cola' ? 'Está apartada para quitarla del servidor.'
+                : r.salva && r.por[item.Id] === 'peticion' ? 'Se borrará del servidor. Márcala como favorita para que se quede.' : 'Se borrará del servidor.'));
             info.appendChild(caja);
         });
     }

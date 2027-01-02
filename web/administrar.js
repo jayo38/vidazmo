@@ -455,8 +455,22 @@
 
         function pintar(c, usuarios, estado) {
             cuerpo.textContent = '';
-            var g = grupo(cuerpo);
-            g.appendChild(el('p', 'vidazmo-papelera-texto', 'Avisa a todos 14 días antes de que se borre una película. Vidazmo no borra nada: lo hace otro programa, que deja la lista en un archivo.'));
+            var b = grupo(cuerpo, 'Lo que se borra');
+            fila(b, 'schedule', 'Avisar antes de borrar', c.SeVaDias ? 'Sigue ' + c.SeVaDias + ' días más, y después se borra solo' : 'No: se borra al momento', function () {
+                ventana('Avisar antes de borrar', function (caja, hecho) {
+                    caja.appendChild(el('p', 'vidazmo-hoja-texto', 'Al borrar una película o una serie entera, se puede seguir viendo estos días. En la Papelera se puede restaurar o borrar ya.'));
+                    var l = el('div', 'vidazmo-ajustes-grupo');
+                    caja.appendChild(l);
+                    [3, 7, 14].forEach(function (n) { fila(l, 'schedule', n + ' días', '', function () { hecho(n); }); });
+                    fila(l, 'block', 'No avisar', 'Se borra al momento', function () { hecho(0); });
+                    var no = boton('vidazmo-papelera-boton', function () { window.vidazmoCapas.cerrar(); });
+                    no.textContent = 'Cancelar';
+                    caja.appendChild(el('div', 'vidazmo-ajustes-botones')).appendChild(no);
+                }).then(function (v) { return guardar({ SeVaDias: v }); }).catch(function (e) { falloDe(cuerpo, e); });
+            });
+            interruptor(b, 'Avisar de lo que mueves', 'Lo que está en las carpetas del botón rápido de mover', c.SeVaCola, function (si) { return guardar({ SeVaCola: si }); }, cuerpo);
+            var g = grupo(cuerpo, 'Lo que borra otro programa');
+            g.appendChild(el('p', 'vidazmo-papelera-texto', 'Avisa a todos 14 días antes de que se borre una película. Estas no las borra Vidazmo, sino otro programa que deja la lista en un archivo.'));
             fila(g, 'folder', 'Archivo con la lista', !c.SeVaArchivo ? 'Sin poner: apagado' : estado.error || c.SeVaArchivo + ' · ' + estado.cuantas + (estado.cuantas === 1 ? ' película' : ' películas'), function () {
                 pedir('Archivo con la lista', 'La ruta, tal como la ve Jellyfin. Vacío: apagado.', [{ nombre: 'r', etiqueta: 'Ruta', valor: c.SeVaArchivo }], 'Guardar', function () { return ''; })
                     .then(function (v) { return guardar({ SeVaArchivo: v.r }); }).catch(function (e) { falloDe(cuerpo, e); });

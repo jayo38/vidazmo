@@ -178,13 +178,23 @@
         return /\/(?:User)?PlayedItems\/|\/(?:User)?FavoriteItems\/|\/Sessions\/Playing\/Stopped/i.test(url) || (metodo === 'DELETE' && /\/Items(?:\/|\?)/i.test(url));
     }
 
+    /* Borrar una película o serie puede no quitarla todavía (Borrados.cs): se dice hasta cuándo está */
+    function avisarSeVa(fecha) {
+        if (!fecha || !window.vidazmoFilas) return;
+        window.Dashboard.alert(window.vidazmoFilas.cuando(fecha) + '. Hasta entonces se puede ver. En la Papelera puedes restaurarla o borrarla ya.');
+    }
+
     var pedir = window.fetch;
     if (pedir) {
         window.fetch = function (que, como) {
             var r = pedir.apply(this, arguments);
             try {
                 if (importa((como && como.method) || (que && que.method), String((que && que.url) || que))) {
-                    r.then(function (x) { if (x.ok) cambio(); }, function () {});
+                    r.then(function (x) {
+                        if (!x.ok) return;
+                        cambio();
+                        avisarSeVa(x.headers.get('X-Vidazmo-SeVa'));
+                    }, function () {});
                 }
             } catch (e) { console.debug('Vidazmo', e); }
             return r;
@@ -194,7 +204,11 @@
     XMLHttpRequest.prototype.open = function (metodo, url) {
         try {
             if (importa(metodo, String(url))) {
-                this.addEventListener('load', function () { if (this.status < 300) cambio(); });
+                this.addEventListener('load', function () {
+                    if (this.status >= 300) return;
+                    cambio();
+                    avisarSeVa(this.getResponseHeader('X-Vidazmo-SeVa'));
+                });
             }
         } catch (e) { console.debug('Vidazmo', e); }
         return abrir.apply(this, arguments);

@@ -33,6 +33,9 @@
         });
     }
 
+    /* Lo borrado que aún se puede ver (Borrados.cs). Va aparte del servicio de la papelera */
+    function avisadas() { return api().getJSON(api().getUrl('Vidazmo/Borradas')); }
+
     function el(tipo, clase, texto) {
         var e = document.createElement(tipo);
         if (clase) e.className = clase;
@@ -136,8 +139,14 @@
         var esta = panel;
         var lista = panel.querySelector('.vidazmo-papelera-lista');
         if (!lista.firstChild) lista.appendChild(el('p', 'vidazmo-papelera-texto', 'Cargando…'));
-        return pedir('').then(function (d) {
-            if (panel === esta) pintar(lista, d);
+        return Promise.all([
+            avisadas().catch(function (e) { console.debug('Vidazmo', e); return { dias: 0, lista: [] }; }),
+            pedir('').catch(function (e) { return { fallo: e }; })
+        ]).then(function (r) {
+            if (panel !== esta) return;
+            if (r[1].fallo && !r[0].lista.length) throw r[1].fallo;
+            pintar(lista, r[1], r[0]);
+            if (r[1].fallo) avisar(r[1].fallo.message, true);
         }).catch(function (e) {
             if (panel !== esta) return;
             lista.textContent = '';
@@ -150,16 +159,21 @@
         });
     }
 
-    function pintar(lista, d) {
+    function pintar(lista, d, a) {
         var elementos = d.elementos || [];
         lista.textContent = '';
         panel.querySelector('.vidazmo-papelera-resumen').textContent = elementos.length
             ? elementos.length + (elementos.length === 1 ? ' título' : ' títulos') + ' · ' + tamano(d.tamano) + ' · se guarda ' + d.dias + ' días' : '';
-        if (!elementos.length) {
+        if (a.lista.length) {
+            lista.appendChild(el('h3', 'vidazmo-papelera-grupo', 'Se va pronto: aún se puede ver'));
+            a.lista.forEach(function (x) { lista.appendChild(avisada(x, !d.fallo)); });
+            if (elementos.length) lista.appendChild(el('h3', 'vidazmo-papelera-grupo', 'Ya borrado'));
+        } else if (!elementos.length) {
             var vacia = el('div', 'vidazmo-papelera-vacia');
             vacia.appendChild(el('span', 'material-icons delete_outline'));
             vacia.appendChild(el('strong', '', 'La papelera está vacía'));
-            vacia.appendChild(el('span', '', 'Lo que borres se guarda aquí ' + (d.dias || 7) + ' días.'));
+            vacia.appendChild(el('span', '', a.dias ? 'Lo que borres se puede ver ' + a.dias + ' días más, y luego se guarda aquí otros ' + (d.dias || 7) + '.'
+                : 'Lo que borres se guarda aquí ' + (d.dias || 7) + ' días.'));
             lista.appendChild(vacia);
         }
         elementos.forEach(function (x) { lista.appendChild(ficha(x)); });
@@ -213,6 +227,57 @@
             f.appendChild(sueltos);
         }
         return f;
+    }
+
+    /* Una que aún se puede ver: o se queda, o se va sin esperar */
+    function avisada(x, hayPapelera) {
+        var fila = el('div', 'vidazmo-papelera-fila');
+        var toca = el('div', 'vidazmo-papelera-abrir');
+        var foto = el('div', 'vidazmo-papelera-portada');
+        foto.appendChild(el('span', 'material-icons ' + (x.serie ? 'tv' : 'movie')));
+        var i = el('img');
+        i.alt = '';
+        i.onload = function () { foto.textContent = ''; foto.appendChild(i); };
+        i.src = api().getScaledImageUrl(x.id, { type: 'Primary', maxWidth: 200, quality: 90 });
+        toca.appendChild(foto);
+        var datos = el('div', 'vidazmo-papelera-datos');
+        datos.appendChild(el('strong', '', x.nombre));
+        datos.appendChild(el('span', '', window.vidazmoFilas.cuando(x.fecha) + ' · ' + (x.serie ? 'Serie' : 'Película')));
+        toca.appendChild(datos);
+        fila.appendChild(toca);
+        function decide(texto, ruta, dicho) {
+            var b = boton(texto, 'vidazmo-papelera-boton', function () {
+                // Sin papelera detrás no hay vuelta atrás
+                if (ruta === 'Borrar' && !hayPapelera) window.Dashboard.confirm('No se podrá recuperar.', 'Borrar ' + x.nombre, function (si) { if (si) hazlo(); });
+                else hazlo();
+            });
+            function hazlo() {
+                var esta = panel;
+                var todos = panel.querySelectorAll('.vidazmo-papelera-boton');
+                todos.forEach(function (y) { y.disabled = true; });
+                avisar('');
+                var a = api();
+                a.ajax({ type: 'POST', url: a.getUrl('Vidazmo/Borradas/' + x.id + '/' + ruta) }).then(function () {
+                    if (window.vidazmoFilas) window.vidazmoFilas.alDia();
+                    if (panel !== esta) return;
+                    avisar(dicho);
+                    return cargar();
+                }).catch(function (e) {
+                    (e && e.json ? e.json() : Promise.reject()).then(function (r) { return r.error; }).catch(function () { return ''; }).then(function (m) {
+                        if (panel !== esta) return;
+                        todos.forEach(function (y) { y.disabled = false; });
+                        avisar(m || 'No se ha podido. Prueba en un rato', true);
+                    });
+                });
+            }
+            b.setAttribute('aria-label', texto + ': ' + x.nombre);
+            return b;
+        }
+        var dos = el('div', 'vidazmo-papelera-dos');
+        dos.appendChild(decide('Restaurar', 'Restaurar', 'Se queda: ' + x.nombre + '.'));
+        dos.appendChild(decide('Borrar ya', 'Borrar', 'Borrado: ' + x.nombre + '.' + (hayPapelera ? ' Pasa a «Ya borrado» en unos minutos.' : '')));
+        fila.appendChild(dos);
+        return fila;
     }
 
     function restaurar(texto, id, nombre) {
@@ -290,7 +355,7 @@
         });
     }
 
-    /* Sale si el usuario puede borrar y el servidor tiene papelera (o la ha tenido: si se para, conviene saberlo) */
+    /* Sale si el usuario puede borrar y el servidor avisa antes de borrar o tiene papelera (o la ha tenido: si se para, conviene saberlo) */
     function comprobar() {
         var a = api();
         var id = a && a.accessToken() && a.getCurrentUserId();
@@ -299,9 +364,12 @@
         var clave = 'vidazmo-papelera-' + a.serverId();
         a.getCurrentUser().then(function (u) {
             if (!u.Policy || !u.Policy.EnableContentDeletion) return;
-            return pedir('').then(function () {
-                localStorage.setItem(clave, '1');
-                permitido = id;
+            return avisadas().catch(function () { return { dias: 0, lista: [] }; }).then(function (r) {
+                if (r.dias || r.lista.length) { permitido = id; return; }
+                return pedir('').then(function () {
+                    localStorage.setItem(clave, '1');
+                    permitido = id;
+                });
             }).catch(function (e) {
                 if (e.codigo === 401 || e.codigo === 403) return;
                 if (localStorage.getItem(clave)) { permitido = id; return; }

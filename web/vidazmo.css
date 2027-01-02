@@ -60,6 +60,8 @@ button.vidazmo-papelera-abrir { cursor: pointer; }
 .vidazmo-papelera-sueltos .vidazmo-papelera-fila { min-height: 54px; }
 .vidazmo-papelera-sueltos strong { font-size: 14px; font-weight: 500; }
 .vidazmo-papelera-boton { flex: none; min-height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 18px; background: none; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.vidazmo-papelera-dos { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.vidazmo-papelera-grupo { margin: 18px 0 4px; font-size: 15px; }
 .vidazmo-papelera-boton:active { background: #fff; color: #000; }
 @media (hover: hover) { .vidazmo-papelera-boton:hover { border-color: #fff; } }
 .vidazmo-papelera-boton:disabled { opacity: .5; cursor: default; }
