@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/logo.png",
     "versions": [
       {
+        "version": "1.26.0.0",
+        "changelog": "«Mover a…» manda el anime a su propia carpeta, con el mismo botón. Se elige en Administrador > Mover a otra carpeta > Carpeta para el anime.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/jayo38/vidazmo/main/web/publicado/vidazmo-web_1.26.0.0.zip",
+        "checksum": "2c4d6b151b3745ec4340d200c7a99d31",
+        "timestamp": "2027-01-02T15:58:09Z"
+      },
+      {
         "version": "1.25.0.0",
         "changelog": "Audio en tu idioma y, si no lo hay, en versión original (antes mandaba la pista que marcara el archivo). El que elijas a mano vale para los demás capítulos de esa serie. Se apaga en Administrador > Recordar el audio de cada serie.",
         "targetAbi": "12.4.0.0",

@@ -29,6 +29,9 @@ public class ServicioMover
 
     /// <summary>Carpeta del botón rápido. Vacía: no sale ese botón.</summary>
     public string Carpeta { get; set; } = string.Empty;
+
+    /// <summary>A dónde manda el botón rápido el anime. Solo series. Vacía: con las demás.</summary>
+    public string CarpetaAnime { get; set; } = string.Empty;
 }
 
 public class AjustesMover
@@ -44,10 +47,11 @@ public class AjustesMover
 }
 
 /// <summary>Lo que manda la pantalla de ajustes. Sin clave (null) se queda la que había.</summary>
-public record PedidoServicio(string? Url, string? Clave, string? Carpeta);
+public record PedidoServicio(string? Url, string? Clave, string? Carpeta, string? CarpetaAnime);
 
 public record PedidoAjustesMover(bool Activo, string? Nombre, PedidoServicio? Radarr, PedidoServicio? Sonarr);
 
+/// <summary>Sin carpeta (null), a la del botón rápido.</summary>
 public record PedidoMover(string? Carpeta);
 
 /// <summary>
@@ -102,7 +106,8 @@ public class MoverController(IUserManager usuarios, ILibraryManager biblioteca, 
         var (cual, servicio, encontrado) = await Buscar(id, cancelar).ConfigureAwait(false);
         var carpetas = await Carpetas(servicio, cancelar).ConfigureAwait(false);
         // Solo a una carpeta que ya esté en Radarr o Sonarr, escrita como la tienen ellos
-        var destino = carpetas.FirstOrDefault(c => Misma(c.Ruta, pedido.Carpeta))
+        var pedida = pedido.Carpeta ?? (servicio.CarpetaAnime.Length > 0 && EsAnime(encontrado) ? servicio.CarpetaAnime : servicio.Carpeta);
+        var destino = carpetas.FirstOrDefault(c => Misma(c.Ruta, pedida))
             ?? throw new Pega(StatusCodes.Status400BadRequest, "Esa carpeta no está en " + Nombre(servicio));
         var origen = carpetas.FirstOrDefault(c => Misma(c.Ruta, Texto(encontrado, "rootFolderPath")));
         if (origen == destino)
@@ -176,7 +181,7 @@ public class MoverController(IUserManager usuarios, ILibraryManager biblioteca, 
 
         // Con otra dirección hay que volver a poner la clave: si no, se mandaría la guardada a un sitio que no es el suyo
         var clave = pedido.Clave?.Trim() ?? (url == antes.Url ? antes.Clave : string.Empty);
-        return new ServicioMover { Url = url, Clave = clave, Carpeta = (pedido.Carpeta ?? antes.Carpeta).Trim() };
+        return new ServicioMover { Url = url, Clave = clave, Carpeta = (pedido.Carpeta ?? antes.Carpeta).Trim(), CarpetaAnime = (pedido.CarpetaAnime ?? antes.CarpetaAnime).Trim() };
     }
 
     private async Task<object> Estado(ServicioMover servicio, CancellationToken cancelar)
@@ -195,7 +200,7 @@ public class MoverController(IUserManager usuarios, ILibraryManager biblioteca, 
             }
         }
 
-        return new { url = servicio.Url, tieneClave = servicio.Clave.Length > 0, carpeta = servicio.Carpeta, carpetas, error };
+        return new { url = servicio.Url, tieneClave = servicio.Clave.Length > 0, carpeta = servicio.Carpeta, carpetaAnime = servicio.CarpetaAnime, carpetas, error };
     }
 
     private async Task<(BaseItem Cual, ServicioMover Servicio, JsonElement Encontrado)> Buscar(Guid id, CancellationToken cancelar)
@@ -288,10 +293,14 @@ public class MoverController(IUserManager usuarios, ILibraryManager biblioteca, 
     // Radarr lo da suelto; Sonarr, dentro de sus números
     private static long Ocupa(JsonElement e) => Numero(e, "sizeOnDisk") ?? (e.TryGetProperty("statistics", out var s) ? Numero(s, "sizeOnDisk") : null) ?? 0;
 
+    // Por el tipo de serie o por el género: el tipo lo elige quien la añade y a veces se queda en el normal
+    private static bool EsAnime(JsonElement e) => Texto(e, "seriesType") == "anime"
+        || (e.TryGetProperty("genres", out var g) && g.ValueKind == JsonValueKind.Array && g.EnumerateArray().Any(x => x.GetString() == "Anime"));
+
     private static bool Misma(string una, string? otra) => !string.IsNullOrEmpty(otra) && una.TrimEnd('/', '\\') == otra.TrimEnd('/', '\\');
 
     /// <summary>El nombre que se enseña de una carpeta: el puesto en los ajustes si es la rápida, o el suyo.</summary>
-    private static string Corto(string ruta) => Guardado.Nombre.Length > 0 && (Misma(ruta, Guardado.Radarr.Carpeta) || Misma(ruta, Guardado.Sonarr.Carpeta))
+    private static string Corto(string ruta) => Guardado.Nombre.Length > 0 && (Misma(ruta, Guardado.Radarr.Carpeta) || Misma(ruta, Guardado.Sonarr.Carpeta) || Misma(ruta, Guardado.Sonarr.CarpetaAnime))
         ? Guardado.Nombre
         : ruta.TrimEnd('/', '\\').Split('/', '\\')[^1];
 

@@ -530,6 +530,12 @@
                         return guardar(a, cambios).then(cargar);
                     }).catch(function (e) { falloDe(cuerpo, e); });
                 });
+                if (x[0] !== 'sonarr' || !s.carpeta) return;
+                fila(d, 'folder', 'Carpeta para el anime', s.carpetaAnime || 'Ninguna: va con las demás series', function () {
+                    elegirCarpeta('Carpeta para el anime', s.carpetas, '', 'Va con las demás series').then(function (r) {
+                        return guardar(a, { sonarr: { carpetaAnime: r } }).then(cargar);
+                    }).catch(function (e) { falloDe(cuerpo, e); });
+                });
             });
         }
 
@@ -660,7 +666,7 @@
                 primero.before(b);
                 return b;
             }
-            var uno = s.carpeta && poner('Mover a ' + s.nombre, 'drive_file_move', function () { mover(yo.id, s.carpeta); });
+            var uno = s.carpeta && poner('Mover a ' + s.nombre, 'drive_file_move', function () { mover(yo.id); });
             var otro = poner('Mover a otra carpeta', 'folder_open', function () {
                 traer('Vidazmo/Mover/' + yo.id).then(function (o) {
                     return elegirCarpeta('Mover «' + o.titulo + '»', o.carpetas, o.actual).then(function (c) { mover(yo.id, c); });
@@ -675,6 +681,7 @@
         }).catch(function (e) { console.debug('Vidazmo', e); });
     }
 
+    /* Sin carpeta, el servidor la manda a la del botón rápido (el anime, a la suya) */
     function mover(id, carpeta) {
         mandar('Vidazmo/Mover/' + id, { carpeta: carpeta }).then(function (r) { return r.json ? r.json() : r; }).then(function (r) {
             window.Dashboard.alert('Moviendo «' + r.titulo + '» a ' + r.carpeta + '. Puede tardar varios minutos.');
