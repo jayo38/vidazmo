@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.jayo38.vidazmo.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "tv-v3"
+        versionCode = 4
+        versionName = "tv-v4"
     }
 
     signingConfigs {

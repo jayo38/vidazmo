@@ -53,6 +53,7 @@ object Episodios : KoinComponent {
                 contexto.toast(R.string.vidazmo_episodios_fallo)
                 return@launch panel.dismiss()
             }
+            if (todos.isEmpty()) return@launch panel.dismiss()
             panel.cuerpo.removeView(carga)
             pintar(panel, todos, actual.id) { elegido ->
                 panel.dismiss()

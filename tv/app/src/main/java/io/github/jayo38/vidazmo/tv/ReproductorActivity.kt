@@ -226,7 +226,10 @@ class ReproductorActivity : Pantalla() {
         val seg = introActiva ?: return
         if (!::player.isInitialized) return
         saltando = true
+        // Exacto: el fotograma clave más cercano puede caer dentro de la intro
+        player.setSeekParameters(SeekParameters.EXACT)
         player.seekTo(seg.finMs)
+        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         introActiva = null
         if (mandosVisibles) btnPlay.requestFocus()
         texto(R.id.btn_saltar_intro).visibility = View.GONE
