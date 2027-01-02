@@ -725,6 +725,7 @@
             [
                 ['CalidadEnApp', 'Calidad automática en la app de Jellyfin', 'Sube y baja según la conexión, en Android. La app Vidazmo ya lo hace siempre'],
                 ['CalidadEnTele', 'Calidad automática en la tele', 'Al enviar con Chromecast y en Vidazmo TV'],
+                ['IdiomaPorSerie', 'Recordar el audio de cada serie', 'El que elijas a mano vale para los demás capítulos. Sin tu idioma, empieza en versión original'],
                 ['SubtitulosEnEspanol', 'Subtítulos en español', 'Para los usuarios nuevos que no hayan elegido idioma'],
                 ['ActualizarSolo', 'Actualizar Vidazmo solo', 'Cuando nadie esté viendo ni descargando nada']
             ].forEach(function (x) {

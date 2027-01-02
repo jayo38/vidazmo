@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/player_controls"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/vidazmo_velo">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:theme="@style/ThemeOverlay.App.BackButton"
+        app:subtitleTextColor="#CCFFFFFF"
+        app:subtitleTextAppearance="@style/VidazmoSubtitulo"
+        app:titleTextAppearance="@style/VidazmoTitulo"
+        app:contentInsetStartWithNavigation="0dp"
+        app:layout_constraintEnd_toStartOf="@id/lock_screen_button"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        tools:title="Star Wars: A New Hope" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/lock_screen_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_screen_lock_white_24dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_bloquear"
+        app:layout_constraintEnd_toStartOf="@id/vidazmo_mas"
+        app:layout_constraintTop_toTopOf="@id/vidazmo_mas" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/vidazmo_mas"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_mas"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_mas"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="4dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/previous_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="8dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_skip_previous_black_32dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_anterior"
+        app:layout_constraintEnd_toStartOf="@id/play_pause_container"
+        app:layout_constraintBottom_toBottomOf="@id/play_pause_container"
+        app:layout_constraintTop_toTopOf="@id/play_pause_container" />
+
+    <LinearLayout
+        android:id="@+id/play_pause_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/vidazmo_atras"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/ripple_background_circular"
+            android:clickable="true"
+            android:drawableTop="@drawable/vidazmo_ic_atras"
+            android:drawablePadding="-29dp"
+            android:focusable="true"
+            android:gravity="center_horizontal"
+            android:paddingTop="6dp"
+            android:textColor="@android:color/white"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/exo_play_pause"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:background="@drawable/ripple_background_circular"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:tint="@android:color/white" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/vidazmo_adelante"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/ripple_background_circular"
+            android:clickable="true"
+            android:drawableTop="@drawable/vidazmo_ic_adelante"
+            android:drawablePadding="-29dp"
+            android:focusable="true"
+            android:gravity="center_horizontal"
+            android:paddingTop="6dp"
+            android:textColor="@android:color/white"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/next_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="8dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_skip_next_black_32dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_siguiente"
+        app:layout_constraintStart_toEndOf="@id/play_pause_container"
+        app:layout_constraintBottom_toBottomOf="@id/play_pause_container"
+        app:layout_constraintTop_toTopOf="@id/play_pause_container" />
+
+    <androidx.appcompat.widget.AppCompatTextView
+        android:id="@+id/exo_position"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/exo_player_controls_display_padding"
+        android:textColor="?android:textColorPrimary"
+        app:layout_constraintBottom_toBottomOf="@id/seek_bar_container"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/seek_bar_container"
+        tools:text="33:01" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/seek_bar_container"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="4dp"
+        app:layout_constraintBottom_toTopOf="@id/controls_barrier"
+        app:layout_constraintEnd_toStartOf="@id/exo_duration"
+        app:layout_constraintStart_toEndOf="@id/exo_position">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/chapter_marking_container"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_marginStart="11dp"
+            android:layout_marginEnd="11dp"
+            android:orientation="horizontal"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"></androidx.constraintlayout.widget.ConstraintLayout>
+
+        <androidx.media3.ui.DefaultTimeBar
+            android:id="@+id/exo_progress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:played_color="#1FA2F5"
+            app:scrubber_color="#1FA2F5"
+            app:scrubber_dragged_size="24dp"
+            app:scrubber_enabled_size="14dp"
+            app:unplayed_color="#55FFFFFF" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <androidx.appcompat.widget.AppCompatTextView
+        android:id="@+id/exo_duration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="@dimen/exo_player_controls_display_padding"
+        android:textColor="?android:textColorPrimary"
+        app:layout_constraintBottom_toBottomOf="@id/seek_bar_container"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/seek_bar_container"
+        tools:text="0:49:04" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/controls_barrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="top"
+        app:constraint_referenced_ids="audio_streams_button,subtitles_button,fullscreen_switcher" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/audio_streams_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_audio"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_audio"
+        android:layout_marginBottom="6dp"
+        android:layout_marginStart="8dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/subtitles_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_subtitles_stateful_24dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_subtitulos_boton"
+        android:layout_marginBottom="6dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/audio_streams_button" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/vidazmo_episodios"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_episodios"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_episodios_boton"
+        android:layout_marginBottom="6dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/subtitles_button" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/previous_chapter_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_skip_previous_chapter_black_32dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_escena_anterior"
+        android:layout_marginBottom="6dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/next_chapter_button" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/next_chapter_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_skip_next_chapter_black_32dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_escena_siguiente"
+        android:layout_marginBottom="6dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/fullscreen_switcher" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/fullscreen_switcher"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="10dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_fullscreen_enter_white_32dp"
+        android:tint="@android:color/white"
+        android:contentDescription="@string/vidazmo_girar"
+        android:layout_marginBottom="6dp"
+        android:layout_marginEnd="8dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Estos cuatro están en el menú de los tres puntos -->
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/speed_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_mas"
+        android:tint="@android:color/white"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/quality_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_mas"
+        android:tint="@android:color/white"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/decoder_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_mas"
+        android:tint="@android:color/white"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/info_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/ripple_background_circular"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/vidazmo_ic_mas"
+        android:tint="@android:color/white"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <FrameLayout
+        android:id="@+id/trickplay_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="#282828"
+        android:elevation="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/seek_bar_container"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/trickplay_thumbnail"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/trickplay_thumbnail_height"
+            android:scaleType="fitXY" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="8dp">
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/trickplay_chapter_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:alpha="0.9"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#FF000000"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="6"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/trickplay_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:shadowColor="#FF000000"
+                android:shadowDx="0"
+                android:shadowDy="0"
+                android:shadowRadius="6"
+                android:textColor="@android:color/white"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </FrameLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

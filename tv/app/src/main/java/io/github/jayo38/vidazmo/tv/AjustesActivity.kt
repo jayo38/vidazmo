@@ -46,8 +46,8 @@ class AjustesActivity : Pantalla() {
         fila(getString(R.string.comprobar), "Versión instalada: ${BuildConfig.VERSION_NAME}") { comprobarActualizacion(aMano = true) }
 
         cuerpo.addView(rotulo("Reproducción"))
-        opcion("Audio preferido", "El que se pone al abrir un vídeo", listOf("auto" to "Automático", "vo" to "Versión original", "es" to "Español"), { Tema.audioPreferido }) { Tema.audioPreferido = it }
-        opcion("Subtítulos", "Los que se ponen al abrir un vídeo", listOf("es" to "Español", "forzados" to "Español, solo forzados", "off" to "Desactivados"), { Tema.subtitulosPreferidos }) { Tema.subtitulosPreferidos = it }
+        opcion("Audio preferido", "Automático: el de tu cuenta y, si no está, versión original", listOf("auto" to "Automático", "vo" to "Versión original", "es" to "Español"), { Tema.audioPreferido }) { Tema.audioPreferido = it }
+        opcion("Subtítulos", "Automático: solo si no se oye en tu idioma", listOf("auto" to "Automático", "es" to "Español", "forzados" to "Español, solo forzados", "off" to "Desactivados"), { Tema.subtitulosPreferidos }) { Tema.subtitulosPreferidos = it }
         opcion("Tamaño de los subtítulos", "", listOf("normal" to "Normal", "grande" to "Grande", "enorme" to "Enorme"), { Tema.tamanoSubs }) { Tema.tamanoSubs = it }
         opcion("Saltar intro", "En las series que la tienen marcada en el servidor", listOf("boton" to "Con un botón", "auto" to "Saltar sola", "off" to "No"), { Tema.saltarIntro }) { Tema.saltarIntro = it }
         opcion("Datos técnicos", "Calidad, red y paradas, arriba en el reproductor", listOf("no" to "No", "si" to "Sí"), { if (Tema.datosTecnicos) "si" else "no" }) { Tema.datosTecnicos = it == "si" }

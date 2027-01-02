@@ -412,7 +412,6 @@ public partial class TvController(
                 var s = audioStreams[i];
                 var idioma = s.Language ?? string.Empty;
                 var tituloPista = s.DisplayTitle ?? s.Title ?? (idioma.Length > 0 ? idioma.ToUpperInvariant() : $"Pista {i + 1}");
-                var esVo = i == 0 && !idioma.StartsWith("es", StringComparison.OrdinalIgnoreCase) && !idioma.StartsWith("spa", StringComparison.OrdinalIgnoreCase);
                 pistasAudio.Add(new
                 {
                     indice = s.Index,
@@ -420,8 +419,7 @@ public partial class TvController(
                     titulo = tituloPista,
                     codec = s.Codec ?? string.Empty,
                     canales = s.Channels ?? 0,
-                    predeterminado = s.IsDefault,
-                    esVo
+                    predeterminado = s.IsDefault
                 });
             }
 

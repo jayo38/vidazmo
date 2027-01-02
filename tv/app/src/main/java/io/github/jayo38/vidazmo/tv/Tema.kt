@@ -45,9 +45,9 @@ object Tema {
         get() = prefs.getString("audio", "auto") ?: "auto"
         set(v) = prefs.edit { putString("audio", v) }
 
-    /** "es" | "forzados" | "off" */
+    /** "auto" | "es" | "forzados" | "off" */
     var subtitulosPreferidos: String
-        get() = prefs.getString("subs", "es") ?: "es"
+        get() = prefs.getString("subs", "auto") ?: "auto"
         set(v) = prefs.edit { putString("subs", v) }
 
     /** "normal" | "grande" | "enorme" */

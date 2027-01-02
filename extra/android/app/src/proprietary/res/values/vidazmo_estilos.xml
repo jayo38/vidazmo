@@ -9,4 +9,10 @@
         <item name="android:windowBackground">@drawable/vidazmo_ventana</item>
         <item name="colorAccent">#FFFFFF</item>
     </style>
+    <style name="VidazmoTitulo" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="VidazmoSubtitulo" parent="TextAppearance.AppCompat.Widget.ActionBar.Subtitle">
+        <item name="android:textSize">13sp</item>
+    </style>
 </resources>

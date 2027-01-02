@@ -151,11 +151,32 @@
     <string name="vidazmo_auto_ejecutando" translatable="false">Buscando títulos…</string>
     <string name="vidazmo_auto_necesita_wifi" translatable="false">Conéctate a una red wifi para autodescargar</string>
     <string name="vidazmo_auto_lanzada" translatable="false">Autodescargas en marcha</string>
-    <string name="vidazmo_desplazar_subtitulos" translatable="false">Desplazar subtítulos…</string>
+    <string name="vidazmo_desplazar_subtitulos" translatable="false">Desplazar subtítulos</string>
     <string name="vidazmo_segundos" translatable="false">%1$s s</string>
     <string name="vidazmo_antes" translatable="false">Subtítulos 0,1 segundos antes</string>
     <string name="vidazmo_antes_largo" translatable="false">Subtítulos 1 segundo antes</string>
     <string name="vidazmo_despues" translatable="false">Subtítulos 0,1 segundos después</string>
     <string name="vidazmo_despues_largo" translatable="false">Subtítulos 1 segundo después</string>
     <string name="vidazmo_cerrar_barra" translatable="false">Cerrar</string>
+    <string name="vidazmo_mas" translatable="false">Más opciones</string>
+    <string name="vidazmo_bloquear" translatable="false">Bloquear la pantalla</string>
+    <string name="vidazmo_anterior" translatable="false">Episodio anterior</string>
+    <string name="vidazmo_siguiente" translatable="false">Episodio siguiente</string>
+    <string name="vidazmo_audio" translatable="false">Audio</string>
+    <string name="vidazmo_subtitulos_boton" translatable="false">Subtítulos</string>
+    <string name="vidazmo_episodios_boton" translatable="false">Episodios</string>
+    <string name="vidazmo_escena_anterior" translatable="false">Escena anterior</string>
+    <string name="vidazmo_escena_siguiente" translatable="false">Escena siguiente</string>
+    <string name="vidazmo_girar" translatable="false">Pantalla completa</string>
+    <string name="vidazmo_velocidad" translatable="false">Velocidad</string>
+    <string name="vidazmo_calidad_video" translatable="false">Calidad</string>
+    <string name="vidazmo_decodificador" translatable="false">Decodificador</string>
+    <string name="vidazmo_info_video" translatable="false">Información del vídeo</string>
+    <string name="vidazmo_salto_atras" translatable="false">Atrás %1$d segundos</string>
+    <string name="vidazmo_salto_adelante" translatable="false">Adelante %1$d segundos</string>
+    <string name="vidazmo_temporada" translatable="false">Temporada %1$d</string>
+    <string name="vidazmo_especiales" translatable="false">Especiales</string>
+    <string name="vidazmo_visto" translatable="false">Visto</string>
+    <string name="vidazmo_minutos" translatable="false">%1$d min</string>
+    <string name="vidazmo_episodios_fallo" translatable="false">No se han podido cargar los episodios</string>
 </resources>

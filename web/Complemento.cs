@@ -29,6 +29,9 @@ public class Ajustes : BasePluginConfiguration
     /// <summary>Que la app oficial de Jellyfin para Android cambie de calidad sola. Vidazmo ya lo hace por su cuenta. En la 1.10.0 era CalidadEnMovil, apagado: con otro nombre, lo guardado no cuenta.</summary>
     public bool CalidadEnApp { get; set; } = true;
 
+    /// <summary>Recordar por serie el audio elegido a mano y, si no hay en el idioma del usuario, empezar en versión original.</summary>
+    public bool IdiomaPorSerie { get; set; } = true;
+
     /// <summary>Dirección del servidor para la tele cuando el móvil está en Tailscale. Vacía: la misma que el móvil.</summary>
     public string DireccionTele { get; set; } = string.Empty;
 
@@ -102,6 +105,7 @@ public class Registro : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddTransient<IStartupFilter, Filtro>();
+        PistasConIdioma.Registrar(serviceCollection);
         serviceCollection.AddHostedService<SubtitulosEspanol>();
         serviceCollection.AddHostedService<Administradores>();
         serviceCollection.AddScoped<IEventConsumer<UserUpdatedEventArgs>, Administradores>();

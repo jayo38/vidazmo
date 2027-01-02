@@ -19,16 +19,16 @@ Content-Transfer-Encoding: 8bit
  .../mobile/downloads/DownloadsFragment.kt     |   8 +-
  .../mobile/downloads/DownloadsViewModel.kt    |  16 +-
  .../mobile/downloads/FileDownloader.kt        |  66 ++++-
- .../jellyfin/mobile/player/PlayerViewModel.kt |  17 +-
- .../mobile/player/queue/QueueManager.kt       |   5 +-
+ .../jellyfin/mobile/player/PlayerViewModel.kt |  22 +-
+ .../mobile/player/queue/QueueManager.kt       |  21 +-
  .../player/source/MediaSourceResolver.kt      |   2 +
- .../mobile/player/ui/PlayerFragment.kt        |   7 +-
- .../jellyfin/mobile/player/ui/PlayerMenus.kt  |  16 +-
+ .../mobile/player/ui/PlayerFragment.kt        |  21 +-
+ .../jellyfin/mobile/player/ui/PlayerMenus.kt  |  50 ++--
  .../mobile/settings/SettingsFragment.kt       |   4 +
  .../jellyfin/mobile/setup/ConnectFragment.kt  |   6 +-
  .../org/jellyfin/mobile/utils/SystemUtils.kt  |  26 +-
  .../jellyfin/mobile/webapp/WebViewFragment.kt |   7 +-
- 19 files changed, 370 insertions(+), 117 deletions(-)
+ 19 files changed, 421 insertions(+), 135 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 index e655ecb4..13247474 100644
@@ -843,7 +843,7 @@ index ed27b5bd..47a22fc2 100644
      }
  }
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
-index 0083d486..e9be0d66 100644
+index 0083d486..554dfdac 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/PlayerViewModel.kt
 @@ -27,6 +27,10 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -869,7 +869,26 @@ index 0083d486..e9be0d66 100644
      val queueManager = QueueManager(this)
      val mediaSourceOrNull: JellyfinMediaSource?
          get() = queueManager.getCurrentMediaSourceOrNull()
-@@ -239,7 +245,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -163,7 +169,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+     }
+     private val mediaSessionCallback = PlayerMediaSessionCallback(this)
+ 
+-    private var displayPreferences = DisplayPreferences()
++    val saltos = MutableLiveData(DisplayPreferences())
++    private val displayPreferences get() = saltos.value!!
+     private var autoPlayNextEpisodeEnabled: Boolean = false
+ 
+     init {
+@@ -185,7 +192,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+                 Timber.e(e, "Failed to load display preferences from API")
+             }
+ 
+-            displayPreferences = DisplayPreferences(
++            saltos.value = DisplayPreferences(
+                 skipBackLength = customPrefs?.get(Constants.DISPLAY_PREFERENCES_SKIP_BACK_LENGTH)?.toLongOrNull()
+                     ?: Constants.DEFAULT_SEEK_TIME_MS,
+                 skipForwardLength = customPrefs?.get(Constants.DISPLAY_PREFERENCES_SKIP_FORWARD_LENGTH)?.toLongOrNull()
+@@ -239,7 +246,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
                  .build()
              else -> DefaultLoadControl()
          }
@@ -878,7 +897,7 @@ index 0083d486..e9be0d66 100644
              setEnableDecoderFallback(true) // Fallback only works if initialization fails, not decoding at playback time
              val rendererMode = when {
                  fallbackPreferExtensionRenderers -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
-@@ -276,6 +282,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -276,6 +283,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
          _player.value = ExoPlayer.Builder(getApplication(), renderersFactory, get()).apply {
              setUsePlatformDiagnostics(false)
              setTrackSelector(trackSelector)
@@ -886,7 +905,7 @@ index 0083d486..e9be0d66 100644
              setAnalyticsCollector(analyticsCollector)
              setLoadControl(loadControl)
              setWakeMode(C.WAKE_MODE_NETWORK)
-@@ -283,6 +290,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -283,6 +291,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
          }.build().apply {
              addListener(this@PlayerViewModel)
              applyDefaultAudioAttributes(C.AUDIO_CONTENT_TYPE_MOVIE)
@@ -895,7 +914,7 @@ index 0083d486..e9be0d66 100644
          }
      }
  
-@@ -511,6 +520,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -511,6 +521,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
  
      suspend fun stopTranscoding(mediaSource: RemoteJellyfinMediaSource) {
          if (mediaSource.playMethod == PlayMethod.TRANSCODE) {
@@ -903,7 +922,7 @@ index 0083d486..e9be0d66 100644
              withContext(Dispatchers.IO) {
                  hlsSegmentApi.stopEncodingProcess(
                      deviceId = apiClient.deviceInfo.id,
-@@ -665,6 +675,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -665,6 +676,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
      }
  
      suspend fun changeBitrate(bitrate: Int?): Boolean {
@@ -911,7 +930,7 @@ index 0083d486..e9be0d66 100644
          return queueManager.changeBitrate(bitrate)
      }
  
-@@ -789,7 +800,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
+@@ -789,7 +801,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application),
              fallbackRetryJob = viewModelScope.launch {
                  val retried = queueManager.restartPlaybackWithFallback(startPosition)
                  if (!retried) {
@@ -921,10 +940,24 @@ index 0083d486..e9be0d66 100644
              }
          }
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt b/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt
-index c8443809..424073e8 100644
+index c8443809..3a7e7ec2 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/queue/QueueManager.kt
-@@ -83,8 +83,8 @@ class QueueManager(
+@@ -28,11 +28,13 @@ import org.jellyfin.sdk.api.client.ApiClient
+ import org.jellyfin.sdk.api.client.extensions.systemApi
+ import org.jellyfin.sdk.api.client.extensions.videosApi
+ import org.jellyfin.sdk.api.operations.VideosApi
++import org.jellyfin.sdk.model.api.BaseItemDto
+ import org.jellyfin.sdk.model.api.MediaProtocol
+ import org.jellyfin.sdk.model.api.MediaStream
+ import org.jellyfin.sdk.model.api.MediaStreamProtocol
+ import org.jellyfin.sdk.model.api.MediaStreamType
+ import org.jellyfin.sdk.model.api.PlayMethod
++import org.jellyfin.sdk.model.extensions.ticks
+ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+ import org.koin.core.component.KoinComponent
+ import org.koin.core.component.get
+@@ -83,8 +85,8 @@ class QueueManager(
              withContext(Dispatchers.IO) {
                  runCatching {
                      val endpoint by apiClient.systemApi.getEndpointInfo()
@@ -935,7 +968,28 @@ index c8443809..424073e8 100644
                  }
              }.getOrNull()
          }
-@@ -398,6 +398,7 @@ class QueueManager(
+@@ -295,6 +297,20 @@ class QueueManager(
+         return true
+     }
+ 
++    /** Otro episodio de la lista, por donde se dejó. La cola pasa a ser la serie entera. */
++    suspend fun irA(episodios: List<BaseItemDto>, indice: Int) {
++        val actual = getCurrentMediaSourceOrNull() as? RemoteJellyfinMediaSource ?: return
++        resetPlaybackFallback()
++        currentQueue = episodios.map { it.id }
++        currentQueueIndex = indice
++        startRemotePlayback(
++            itemId = currentQueue[indice],
++            mediaSourceId = null,
++            maxStreamingBitrate = actual.maxStreamingBitrate,
++            startTime = episodios[indice].userData?.playbackPositionTicks?.takeIf { it > 0 }?.ticks,
++        )
++    }
++
+     suspend fun next(): Boolean {
+         if (!hasNext()) return false
+ 
+@@ -398,6 +414,7 @@ class QueueManager(
              .setSubtitleConfigurations(externalSubtitleConfigurations)
              .build()
  
@@ -963,19 +1017,21 @@ index 90e5ba3d..5663cdcc 100644
  
              response.mediaSources.let { sources ->
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
-index c307fd62..5d26b8f0 100644
+index c307fd62..21a6c22a 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
-@@ -27,6 +27,8 @@ import androidx.fragment.app.viewModels
+@@ -27,6 +27,10 @@ import androidx.fragment.app.viewModels
  import androidx.lifecycle.lifecycleScope
  import androidx.media3.common.Player
  import androidx.media3.ui.PlayerView
 +import io.github.jayo38.vidazmo.Calidad
++import io.github.jayo38.vidazmo.Episodios
++import io.github.jayo38.vidazmo.Mandos
 +import io.github.jayo38.vidazmo.Subtitulos
  import kotlinx.coroutines.Job
  import kotlinx.coroutines.launch
  import org.jellyfin.mobile.R
-@@ -99,6 +101,7 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+@@ -99,6 +103,7 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
          // Observe ViewModel
          viewModel.player.observe(this) { player ->
              playerView.player = player
@@ -983,7 +1039,20 @@ index c307fd62..5d26b8f0 100644
              // Automatically close fragment, unless we're in PiP mode
              if (player == null && !(AndroidVersion.isAtLeastN && requireActivity().isInPictureInPictureMode)) {
                  parentFragmentManager.popBackStack()
-@@ -139,10 +142,10 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+@@ -126,9 +131,11 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+             }
+ 
+             // Update title and player menus
+-            toolbar.title = mediaSource.getName(requireContext())
++            Mandos.titular(toolbar, mediaSource, requireContext())
+             playerMenus?.onQueueItemChanged(mediaSource, viewModel.queueManager.hasNext())
+         }
++        viewModel.saltos.observe(this) { playerMenus?.saltos(it.skipBackLength, it.skipForwardLength)
++        }
+ 
+         // Handle fragment arguments, extract playback options and start playback
+         lifecycleScope.launch {
+@@ -139,10 +146,10 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
                  context.toast(R.string.player_error_invalid_play_options)
                  return@launch
              }
@@ -996,19 +1065,68 @@ index c307fd62..5d26b8f0 100644
                  null -> Unit // success
              }
          }
+@@ -292,6 +299,14 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+     fun isLandscape(configuration: Configuration = resources.configuration) =
+         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+ 
++    fun abrirEpisodios() {
++        val actual = viewModel.mediaSourceOrNull?.item ?: return
++        suppressControllerAutoHide(true)
++        Episodios.abrir(requireContext(), lifecycleScope, actual, { suppressControllerAutoHide(false) }) { todos, i ->
++            lifecycleScope.launch { viewModel.queueManager.irA(todos, i) }
++        }
++    }
++
+     fun onRewind() = viewModel.rewind()
+ 
+     fun onFastForward() = viewModel.fastForward()
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt
-index af67f76b..5a3f6e00 100644
+index af67f76b..75cfa39e 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt
-@@ -17,6 +17,7 @@ import androidx.core.view.size
- import androidx.core.view.updateLayoutParams
+@@ -14,9 +14,11 @@ import androidx.constraintlayout.widget.ConstraintLayout
+ import androidx.core.view.get
+ import androidx.core.view.isVisible
+ import androidx.core.view.size
+-import androidx.core.view.updateLayoutParams
  import androidx.media3.ui.DefaultTimeBar
  import androidx.media3.ui.TimeBar
++import io.github.jayo38.vidazmo.Hoja
++import io.github.jayo38.vidazmo.Mandos
 +import io.github.jayo38.vidazmo.Subtitulos
  import org.jellyfin.mobile.R
  import org.jellyfin.mobile.databinding.ExoPlayerControlViewBinding
  import org.jellyfin.mobile.databinding.FragmentPlayerBinding
-@@ -119,12 +120,6 @@ class PlayerMenus(
+@@ -44,7 +46,6 @@ class PlayerMenus(
+ 
+     private val context = playerBinding.root.context
+     private val qualityOptionsProvider: QualityOptionsProvider by inject()
+-    private val playPauseContainer: View by playerControlsBinding::playPauseContainer
+     private val previousButton: View by playerControlsBinding::previousButton
+     private val nextButton: View by playerControlsBinding::nextButton
+     private val previousChapterButton: View by playerControlsBinding::previousChapterButton
+@@ -59,9 +60,9 @@ class PlayerMenus(
+     private val playbackInfo: TextView by playerBinding::playbackInfo
+     private val audioStreamsMenu: PopupMenu = createAudioStreamsMenu()
+     private val subtitlesMenu: PopupMenu = createSubtitlesMenu()
+-    private val speedMenu: PopupMenu = createSpeedMenu()
+-    private val qualityMenu: PopupMenu = createQualityMenu()
+-    private val decoderMenu: PopupMenu = createDecoderMenu()
++    private val speedMenu: Hoja = createSpeedMenu()
++    private val qualityMenu: Hoja = createQualityMenu()
++    private val decoderMenu: Hoja = createDecoderMenu()
+     private val chapterMarkingContainer: ConstraintLayout by playerControlsBinding::chapterMarkingContainer
+     private val exoProgress: DefaultTimeBar by playerControlsBinding::exoProgress
+     private val seekBarContainer: View by playerControlsBinding::seekBarContainer
+@@ -71,6 +72,7 @@ class PlayerMenus(
+     private val trickplayTime: AppCompatTextView by playerControlsBinding::trickplayTime
+     private val skipSegmentButton: Button by playerBinding::skipSegmentButton
+ 
++    private val mandos = Mandos(playerControlsBinding.root)
+     private var subtitleCount = 0
+     private var subtitlesEnabled = false
+ 
+@@ -119,12 +121,6 @@ class PlayerMenus(
          subtitlesButton.setOnClickListener {
              when (subtitleCount) {
                  0 -> return@setOnClickListener
@@ -1021,36 +1139,107 @@ index af67f76b..5a3f6e00 100644
                  else -> {
                      fragment.suppressControllerAutoHide(true)
                      subtitlesMenu.show()
-@@ -183,6 +178,10 @@ class PlayerMenus(
+@@ -150,9 +146,23 @@ class PlayerMenus(
+             dismissPlaybackInfo()
+         }
+ 
++        mandos.alSaltar(fragment::onRewind, fragment::onFastForward)
++        mandos.alPulsarEpisodios { fragment.abrirEpisodios() }
++        mandos.alPulsarMas(::masOpciones, { fragment.suppressControllerAutoHide(true) }) { onDismiss(speedMenu) }
++
+         fragment.setPlayerMenuHelper(playerMenuHelper)
+     }
+ 
++    private fun masOpciones() = listOfNotNull(
++        Mandos.Opcion(R.string.vidazmo_desplazar_subtitulos, null) { Subtitulos.desplazar(playerBinding.root) }.takeIf { subtitleCount > 0 },
++        Mandos.Opcion(R.string.vidazmo_velocidad, speedMenu.puesto) { speedButton.performClick() },
++        Mandos.Opcion(R.string.vidazmo_calidad_video, qualityMenu.puesto) { qualityButton.performClick() }.takeIf { qualityMenu.menu.size > 0 },
++        Mandos.Opcion(R.string.vidazmo_decodificador, decoderMenu.puesto) { decoderButton.performClick() },
++        Mandos.Opcion(R.string.vidazmo_info_video, null) { infoButton.performClick() },
++    )
++
++    fun saltos(atrasMs: Long, adelanteMs: Long) = mandos.saltos(atrasMs, adelanteMs)
++
+     fun onQueueItemChanged(mediaSource: JellyfinMediaSource, hasNext: Boolean) {
+         // previousButton is always enabled and will rewind if at the start of the queue
+         nextButton.isEnabled = hasNext
+@@ -183,6 +193,8 @@ class PlayerMenus(
              selectedSubtitleStream,
              true,
          )
 +        Subtitulos.nuevoVideo(mediaSource.itemId)
-+        if (subtitleStreams.isNotEmpty()) {
-+            subtitlesMenu.menu.add(Menu.NONE, DESPLAZAR, Menu.NONE, R.string.vidazmo_desplazar_subtitulos)
-+        }
++        mandos.nuevoVideo(mediaSource, hasNext)
          subtitleCount = subtitleStreams.size
          subtitlesEnabled = selectedSubtitleStream != null
  
-@@ -273,6 +272,10 @@ class PlayerMenus(
+@@ -224,13 +236,9 @@ class PlayerMenus(
  
-     private fun createSubtitlesMenu() = PopupMenu(context, subtitlesButton).apply {
-         setOnMenuItemClickListener { clickedItem ->
-+            if (clickedItem.itemId == DESPLAZAR) {
-+                Subtitulos.desplazar(playerBinding.root)
-+                return@setOnMenuItemClickListener true
-+            }
-             // Immediately apply changes to the menu, necessary when direct playing
-             // When transcoding, the updated media source will cause the menu to be rebuilt
-             clickedItem.isChecked = true
-@@ -424,6 +427,7 @@ class PlayerMenus(
+     private fun updateLayoutConstraints(hasChapters: Boolean) {
+         if (hasChapters) {
+-            previousButton.updateLayoutParams<ConstraintLayout.LayoutParams> { endToStart = previousChapterButton.id }
+-            nextButton.updateLayoutParams<ConstraintLayout.LayoutParams> { startToEnd = nextChapterButton.id }
+             previousChapterButton.isVisible = true
+             nextChapterButton.isVisible = true
+         } else {
+-            previousButton.updateLayoutParams<ConstraintLayout.LayoutParams> { endToStart = playPauseContainer.id }
+-            nextButton.updateLayoutParams<ConstraintLayout.LayoutParams> { startToEnd = playPauseContainer.id }
+             previousChapterButton.isVisible = false
+             nextChapterButton.isVisible = false
+         }
+@@ -271,7 +279,7 @@ class PlayerMenus(
+         "- $title$suffix"
      }
  
-     companion object {
-+        private const val DESPLAZAR = -100
-         private const val SUBTITLES_MENU_GROUP = 0
-         private const val AUDIO_MENU_GROUP = 1
-         private const val SPEED_MENU_GROUP = 2
+-    private fun createSubtitlesMenu() = PopupMenu(context, subtitlesButton).apply {
++    private fun createSubtitlesMenu() = Hoja(context, subtitlesButton, R.string.vidazmo_subtitulos_boton).apply {
+         setOnMenuItemClickListener { clickedItem ->
+             // Immediately apply changes to the menu, necessary when direct playing
+             // When transcoding, the updated media source will cause the menu to be rebuilt
+@@ -288,7 +296,7 @@ class PlayerMenus(
+         setOnDismissListener(this@PlayerMenus)
+     }
+ 
+-    private fun createAudioStreamsMenu() = PopupMenu(context, audioStreamsButton).apply {
++    private fun createAudioStreamsMenu() = Hoja(context, audioStreamsButton, R.string.vidazmo_audio).apply {
+         setOnMenuItemClickListener { clickedItem: MenuItem ->
+             // Immediately apply changes to the menu, necessary when direct playing
+             // When transcoding, the updated media source will cause the menu to be rebuilt
+@@ -301,7 +309,7 @@ class PlayerMenus(
+         setOnDismissListener(this@PlayerMenus)
+     }
+ 
+-    private fun createSpeedMenu() = PopupMenu(context, speedButton).apply {
++    private fun createSpeedMenu() = Hoja(context, speedButton, R.string.vidazmo_velocidad).apply {
+         for (step in SPEED_MENU_STEP_MIN..SPEED_MENU_STEP_MAX) {
+             val newSpeed = step * SPEED_MENU_STEP_SIZE
+             menu.add(SPEED_MENU_GROUP, step, Menu.NONE, "${newSpeed}x").isChecked = newSpeed == 1f
+@@ -315,7 +323,7 @@ class PlayerMenus(
+         setOnDismissListener(this@PlayerMenus)
+     }
+ 
+-    private fun createQualityMenu() = PopupMenu(context, qualityButton).apply {
++    private fun createQualityMenu() = Hoja(context, qualityButton, R.string.vidazmo_calidad_video).apply {
+         setOnMenuItemClickListener { item: MenuItem ->
+             val newBitrate = item.itemId.takeUnless { bitrate -> bitrate == 0 }
+             fragment.onBitrateChanged(newBitrate) {
+@@ -326,7 +334,7 @@ class PlayerMenus(
+         setOnDismissListener(this@PlayerMenus)
+     }
+ 
+-    private fun createDecoderMenu() = PopupMenu(context, qualityButton).apply {
++    private fun createDecoderMenu() = Hoja(context, qualityButton, R.string.vidazmo_decodificador).apply {
+         menu.add(
+             DECODER_MENU_GROUP,
+             DecoderType.HARDWARE.ordinal,
+@@ -368,7 +376,7 @@ class PlayerMenus(
+         }
+         var selectedItem: MenuItem? = itemNone
+         val menuItems = mediaStreams.map { mediaStream ->
+-            val title = mediaStream.displayTitle ?: "${mediaStream.language} (${mediaStream.codec})"
++            val title = Mandos.pista(mediaStream)
+             menu.add(groupId, mediaStream.index, Menu.NONE, title).also { item ->
+                 if (mediaStream === selectedStream) {
+                     selectedItem = item
 diff --git a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt b/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
 index 12753cc4..5f6b9366 100644
 --- a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt

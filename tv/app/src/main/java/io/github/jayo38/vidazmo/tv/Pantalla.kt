@@ -298,6 +298,7 @@ class Panel(private val a: Pantalla, titulo: String, detalle: String = "", cara:
     fun ver(alCerrar: () -> Unit = {}) {
         dialogo.setContentView(ScrollView(a).apply {
             isVerticalScrollBarEnabled = false
+            isFocusable = false // en Android nuevo se quedaba con el foco y la primera pulsación se perdía
             addView(caja)
         })
         dialogo.setOnDismissListener { alCerrar() }
@@ -310,6 +311,7 @@ class Panel(private val a: Pantalla, titulo: String, detalle: String = "", cara:
         }
         dialogo.show()
         primero?.requestFocus()
+        primero?.post { primero?.requestFocus() }
     }
 
     companion object {

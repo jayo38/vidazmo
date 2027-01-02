@@ -154,7 +154,7 @@ class FichaActivity : Pantalla() {
         if (audios.isNotEmpty()) rotulo(getString(R.string.audio))
         for (a in audios) {
             val i = a.getInt("indice")
-            fila(a.texto("titulo") + if (a.optBoolean("esVo")) " (VO)" else "", marcada = audioElegido == i) { audioElegido = i }
+            fila(a.texto("titulo"), marcada = audioElegido == i) { audioElegido = i }
         }
         rotulo(getString(R.string.subtitulos))
         fila(getString(R.string.desactivados), marcada = subElegido == -1) { subElegido = -1 }

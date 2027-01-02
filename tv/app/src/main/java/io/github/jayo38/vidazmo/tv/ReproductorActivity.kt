@@ -24,6 +24,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
@@ -67,7 +69,9 @@ import java.util.Locale
  */
 @OptIn(UnstableApi::class)
 class ReproductorActivity : Pantalla() {
-    private data class PistaAudio(val indice: Int, val idioma: String, val titulo: String, val esVo: Boolean)
+    private data class PistaAudio(val indice: Int, val idioma: String, val titulo: String, val esVo: Boolean) {
+        val espanol get() = idioma.startsWith("es", true) || idioma.startsWith("spa", true)
+    }
     private data class PistaSub(val indice: Int, val idioma: String, val titulo: String, val forzado: Boolean, val codec: String, val url: String, val pegado: Boolean)
     private data class SegmentoIntro(val inicioMs: Long, val finMs: Long)
 
@@ -240,8 +244,7 @@ class ReproductorActivity : Pantalla() {
                 "Audio" -> {
                     val lang = s.texto("Language")
                     val title = s.texto("DisplayTitle").ifEmpty { s.texto("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Audio ${auds.size + 1}" } } }
-                    val esVo = auds.isEmpty() && !lang.startsWith("es", true) && !lang.startsWith("spa", true)
-                    auds += PistaAudio(s.getInt("Index"), lang, title, esVo)
+                    auds += PistaAudio(s.getInt("Index"), lang, title, s.optBoolean("IsOriginal"))
                 }
                 "Subtitle" -> {
                     val lang = s.texto("Language")
@@ -255,12 +258,17 @@ class ReproductorActivity : Pantalla() {
         pistasSubs = subs
 
         if (!pistaElegidaManual) {
-            audioIndex = when (Tema.audioPreferido) {
-                "vo" -> auds.firstOrNull { it.esVo }?.indice ?: auds.firstOrNull()?.indice
-                "es" -> auds.firstOrNull { it.idioma.startsWith("es", true) || it.idioma.startsWith("spa", true) }?.indice ?: auds.firstOrNull()?.indice
-                else -> auds.firstOrNull()?.indice
-            }
-            subIndex = when (Tema.subtitulosPreferidos) {
+            val delServidor = auds.firstOrNull { it.indice == f.optInt("DefaultAudioStreamIndex", -1) } ?: auds.firstOrNull()
+            val elegida = when (Tema.audioPreferido) {
+                "vo" -> auds.firstOrNull { it.esVo }
+                "es" -> auds.firstOrNull { it.espanol }
+                else -> null
+            } ?: delServidor
+            audioIndex = elegida?.indice
+            val comoElServidor = elegida == delServidor
+            val cuales = Tema.subtitulosPreferidos.let { if (it != "auto" || comoElServidor) it else if (elegida?.espanol == true) "forzados" else "es" }
+            subIndex = when (cuales) {
+                "auto" -> f.optInt("DefaultSubtitleStreamIndex", -1)
                 "off" -> -1
                 "forzados" -> subs.firstOrNull { it.forzado && (it.idioma.startsWith("es", true) || it.idioma.startsWith("spa", true)) }?.indice ?: -1
                 else -> subs.firstOrNull { !it.forzado && (it.idioma.startsWith("es", true) || it.idioma.startsWith("spa", true)) }?.indice
@@ -270,7 +278,7 @@ class ReproductorActivity : Pantalla() {
     }
 
     private fun elegirAudio() = Panel.elegir(
-        this, getString(R.string.audio), pistasAudio.map { it.titulo + if (it.esVo) " (VO)" else "" }.ifEmpty { listOf("No hay más") },
+        this, getString(R.string.audio), pistasAudio.map { it.titulo }.ifEmpty { listOf("No hay más") },
         pistasAudio.indexOfFirst { it.indice == audioIndex }, { mostrar() },
     ) { i ->
         val elegida = pistasAudio.getOrNull(i)
@@ -278,22 +286,21 @@ class ReproductorActivity : Pantalla() {
             audioIndex = elegida.indice
             pistaElegidaManual = true
             // En el original están todas las pistas: se cambia sin volver a abrir
-            if (!(directo && aplicarAudioDirecto(elegida.idioma))) abrir()
+            if (directo && aplicarAudioDirecto()) contar("Sessions/Playing/Progress") else abrir()
         }
     }
 
-    private fun aplicarAudioDirecto(idioma: String): Boolean {
-        if (!::player.isInitialized || idioma.isEmpty()) return false
-        val existe = player.currentTracks.groups.any { g ->
-            g.type == C.TRACK_TYPE_AUDIO && (0 until g.length).any { idx ->
-                val lang = g.getTrackFormat(idx).language.orEmpty()
-                lang.equals(idioma, ignoreCase = true) || lang.startsWith(idioma.take(2), ignoreCase = true)
-            }
+    /** Por su sitio en el archivo y no por idioma: puede haber dos en español, castellano y latino. */
+    private fun aplicarAudioDirecto(): Boolean {
+        if (!::player.isInitialized) return false
+        val grupos = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        val grupo = grupos.getOrNull(pistasAudio.indexOfFirst { it.indice == audioIndex }) ?: return false
+        if (grupos.size != pistasAudio.size || !grupo.isTrackSupported(0)) return false
+        if (!grupo.isSelected) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setOverrideForType(TrackSelectionOverride(grupo.mediaTrackGroup, 0))
+                .build()
         }
-        if (!existe) return false
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguage(idioma)
-            .build()
         return true
     }
 
@@ -451,7 +458,6 @@ class ReproductorActivity : Pantalla() {
         val peticion = JSONObject()
             .put("UserId", Servidor.usuario)
             .put("MediaSourceId", id)
-            .put("SubtitleStreamIndex", subIndex)
             .put("StartTimeTicks", aqui() * 10_000)
             .put("MaxStreamingBitrate", cabe)
             .put("EnableDirectPlay", !convertir)
@@ -460,12 +466,17 @@ class ReproductorActivity : Pantalla() {
             .put("AutoOpenLiveStream", true)
             .put("DeviceProfile", Equipo.perfil(this))
         audioIndex?.let { peticion.put("AudioStreamIndex", it) }
+        // La primera vez no se sabe cuáles tocan: los dice el servidor
+        if (pistasSubs.isNotEmpty() || pistaElegidaManual) peticion.put("SubtitleStreamIndex", subIndex)
 
         val r = Servidor.objeto("POST", "Items/$id/PlaybackInfo?userId=${Servidor.usuario}", peticion)
         val f = r.optJSONArray("MediaSources")?.optJSONObject(0)
         if (r.texto("ErrorCode") == "RateLimitExceeded") throw Rechazo(503)
         if (f == null) return rendirse()
+        val pedido = audioIndex ?: f.optInt("DefaultAudioStreamIndex", -1)
         leerPistas(f)
+        // Convertido solo lleva un audio: si en esta tele se prefiere otro, hay que volver a pedirlo
+        if (!f.optBoolean("SupportsDirectPlay") && pedido >= 0 && audioIndex != pedido) return preparar(medido)
         ficha = f
 
         sesion = r.getString("PlaySessionId")
@@ -620,6 +631,10 @@ class ReproductorActivity : Pantalla() {
 
         override fun onVideoSizeChanged(v: VideoSize) = encajar(v)
 
+        override fun onTracksChanged(tracks: Tracks) {
+            if (directo) aplicarAudioDirecto()
+        }
+
         override fun onPlayerError(e: PlaybackException) {
             Log.w(TAG, "error ${e.errorCodeName}: ${e.cause}")
             if (abriendo?.isActive == true) return esperar(R.string.cargando)
@@ -690,6 +705,9 @@ class ReproductorActivity : Pantalla() {
             .put("PositionTicks", aqui() * 10_000)
             .put("IsPaused", !player.isPlaying)
             .put("CanSeek", true).put("PlayMethod", if (directo) "DirectPlay" else "Transcode")
+            .put("SubtitleStreamIndex", subIndex)
+        // Lo que ponga el ajuste de esta tele no cuenta como elegido para la serie
+        if (pistaElegidaManual || Tema.audioPreferido == "auto") cuerpo.put("AudioStreamIndex", audioIndex)
         Avisos.enviar(ruta, cuerpo, if (ruta == "Sessions/Playing") 3 else 1)
     }
 

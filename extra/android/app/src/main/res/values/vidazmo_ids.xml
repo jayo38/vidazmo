@@ -2,4 +2,8 @@
 <resources>
     <item name="vidazmo_subtitulos" type="id" />
     <item name="vidazmo_desplazar" type="id" />
+    <item name="vidazmo_atras" type="id" />
+    <item name="vidazmo_adelante" type="id" />
+    <item name="vidazmo_mas" type="id" />
+    <item name="vidazmo_episodios" type="id" />
 </resources>
