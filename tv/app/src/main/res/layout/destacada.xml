@@ -1,30 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="390dp">
+    android:layout_height="430dp">
 
-    <ImageView
-        android:id="@+id/fondo"
-        android:layout_width="match_parent"
+    <!-- La imagen entera, sin recortar, a la derecha. Por la izquierda y por abajo se deshace en el fondo -->
+    <FrameLayout
+        android:layout_width="764dp"
         android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="centerCrop" />
+        android:layout_gravity="end">
 
-    <View
-        android:layout_width="560dp"
-        android:layout_height="match_parent"
-        android:background="@drawable/sombra_lado" />
+        <ImageView
+            android:id="@+id/fondo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="230dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/sombra_abajo" />
+        <View
+            android:layout_width="480dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/sombra_portada" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="170dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/sombra_abajo" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="500dp"
         android:layout_height="match_parent"
-        android:layout_marginStart="40dp"
+        android:layout_marginStart="20dp"
         android:gravity="bottom"
         android:orientation="vertical"
         android:paddingBottom="40dp">

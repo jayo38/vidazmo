@@ -32,6 +32,16 @@
     <string name="audio">Audio</string>
     <string name="subtitulos">Subtítulos</string>
     <string name="desactivados">Desactivados</string>
+    <string name="viendo_ahora">Viendo</string>
+    <string name="mas_opciones">Más opciones</string>
+    <string name="episodios">Episodios</string>
+    <string name="desplazar_subs">Desplazar subtítulos</string>
+    <string name="ajuste_subs">Subtítulos: %1$s s</string>
+    <string name="ajuste_ayuda">◀ antes  ·  después ▶  ·  OK para terminar</string>
+    <string name="sin_subs">Primero pon unos subtítulos</string>
+    <string name="subs_pegados">Estos subtítulos son una imagen pegada al vídeo y no se pueden mover</string>
+    <string name="info_video">Información del vídeo</string>
+    <string name="cerrar">Cerrar</string>
     <string name="siguiente">Siguiente capítulo</string>
     <string name="inicio">Inicio</string>
     <string name="buscar">Buscar</string>

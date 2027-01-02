@@ -70,11 +70,13 @@ object Tema {
         get() = prefs.getBoolean("datos_tecnicos", false)
         set(v) = prefs.edit { putBoolean("datos_tecnicos", v) }
 
-    fun tamanoSubsSp(): Float = when (tamanoSubs) {
-        "normal" -> 20f
-        "enorme" -> 30f
-        else -> 25f
-    }
+    /** Altura de la letra respecto a la de la pantalla. */
+    val letraSubs: Float
+        get() = when (tamanoSubs) {
+            "normal" -> 0.049f
+            "enorme" -> 0.073f
+            else -> 0.06f
+        }
 
     private fun dp(context: Context, v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 

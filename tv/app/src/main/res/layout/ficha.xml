@@ -141,33 +141,10 @@
                 android:visibility="gone" />
         </FrameLayout>
 
-        <LinearLayout
+        <include
             android:id="@+id/bloque_temporadas"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipChildren="false"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:clipToPadding="false"
-                android:paddingHorizontal="40dp"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/temporadas"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
-
-            <include
-                android:id="@+id/episodios"
-                layout="@layout/fila" />
-        </LinearLayout>
+            layout="@layout/temporadas"
+            android:visibility="gone" />
 
         <include
             android:id="@+id/reparto"

@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.leanback.widget.HorizontalGridView
@@ -143,5 +144,45 @@ class FilaVista(private val a: Pantalla, val vista: View) {
             lista.layoutParams = lista.layoutParams.apply { height = nuevas.altura(lista) + lista.paddingTop + lista.paddingBottom }
         }
         tarjetas?.submitList(cosas)
+    }
+}
+
+/** «T1 E3 · Nombre», de un episodio de la ficha del servidor. */
+fun nombreEpisodio(e: JSONObject) = "T${e.optInt("temporada")} E${e.optInt("numero")} · ${e.texto("titulo")}"
+
+/** Las temporadas de una serie y los episodios de la elegida (temporadas.xml). En la ficha y dentro del reproductor. */
+class TemporadasVista(private val a: Pantalla, val vista: View) {
+    val episodios = FilaVista(a, vista.findViewById(R.id.episodios))
+    private var temporada = -1
+
+    /** Se abre por la temporada y el episodio [actual], que puede llevar una [etiqueta]. */
+    fun poner(temporadas: List<JSONObject>, actual: String, etiqueta: String = "", alPulsar: (JSONObject) -> Unit) {
+        vista.visibility = if (temporadas.isEmpty()) View.GONE else View.VISIBLE
+        if (temporadas.isEmpty()) return
+        fun es(e: JSONObject) = e.texto("id").replace("-", "") == actual.replace("-", "")
+        val porTemporada = temporadas.map { it.optJSONArray("episodios").objetos() }
+        val primera = temporada !in temporadas.indices
+        if (primera) temporada = porTemporada.indexOfFirst { eps -> eps.any(::es) }.coerceAtLeast(0)
+
+        val botones = vista.findViewById<LinearLayout>(R.id.temporadas)
+        fun elegir(cual: Int) {
+            temporada = cual
+            for (i in 0 until botones.childCount) botones.getChildAt(i).isSelected = i == cual
+            val eps = porTemporada[cual]
+            episodios.poner("", eps.map { e ->
+                val dura = e.optInt("duracionMin", 0)
+                Tarjeta(
+                    e.getString("id").replace("-", ""), "Episode", "${e.optInt("numero")}. ${e.texto("titulo")}",
+                    listOf(if (dura > 0) "$dura min" else "", if (e.optBoolean("visto")) a.getString(R.string.visto) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                    e.texto("imagen"), e.optDouble("progreso", 0.0), e.optLong("posicion"), etiqueta = if (es(e)) etiqueta else "",
+                )
+            }, "ancha") { t -> alPulsar(eps.first { it.getString("id").replace("-", "") == t.id }) }
+        }
+        if (botones.childCount != temporadas.size) {
+            botones.removeAllViews()
+            temporadas.forEachIndexed { i, t -> botones.addView(a.boton(t.texto("nombre")) { elegir(i); episodios.lista.scrollToPosition(0) }) }
+        }
+        elegir(temporada)
+        if (primera) episodios.lista.scrollToPosition(porTemporada[temporada].indexOfFirst(::es).coerceAtLeast(0))
     }
 }

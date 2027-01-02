@@ -129,7 +129,8 @@ object Equipo {
                     .put(condicion("VideoBitDepth", "LessThanEqual", if (v.diezBits) 10 else 8))
                     .put(condicion("VideoRangeType", "EqualsAny", rango.joinToString("|"))))
             }))
-            .put("SubtitleProfiles", JSONArray())
+            // Los de texto los pinta la app. Sin esto, el servidor convierte el vídeo entero para pegarlos en la imagen
+            .put("SubtitleProfiles", JSONArray(listOf("srt", "vtt").map { JSONObject().put("Format", it).put("Method", "External") }))
     }
 
     /** Lo que se envía con el botón. Nunca número de serie, MAC, IP, nombre de la wifi ni cuenta. */

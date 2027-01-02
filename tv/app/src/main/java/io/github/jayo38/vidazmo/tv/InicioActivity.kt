@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -16,7 +17,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.leanback.widget.OnChildViewHolderSelectedListener
+import androidx.core.view.children
+import androidx.leanback.widget.HorizontalGridView
 import androidx.leanback.widget.VerticalGridView
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -58,6 +60,7 @@ class InicioActivity : Pantalla() {
     private var tonoAplicado = ""
     private var bibliotecas: List<BibliotecaInfo>? = null
     private var foto = ""
+    private var barraAbierta = false
     private var solicitudes = false
     private var pendientes = 0
 
@@ -71,7 +74,8 @@ class InicioActivity : Pantalla() {
         if (!Servidor.dentro) return salir()
         setContentView(R.layout.inicio)
         prepararLista()
-        prepararBarra()
+        pintarSecciones(emptyList())
+        barra.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ -> abrirBarra(barra.hasFocus()) }
         runCatching { leerInicio(Servidor.inicio) }.onSuccess(::poner)
         if (!actualizacionComprobada) {
             actualizacionComprobada = true
@@ -99,8 +103,7 @@ class InicioActivity : Pantalla() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (lista.selectedPosition > 0 || barra.hasFocus()) {
-            lista.scrollToPosition(0)
-            lista.requestFocus()
+            irArriba()
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
@@ -124,12 +127,6 @@ class InicioActivity : Pantalla() {
         // La fila elegida, hacia la mitad de la pantalla: se ve entera y asoma la siguiente
         lista.windowAlignment = VerticalGridView.WINDOW_ALIGN_LOW_EDGE
         lista.windowAlignmentOffsetPercent = 42f
-        lista.addOnChildViewHolderSelectedListener(object : OnChildViewHolderSelectedListener() {
-            override fun onChildViewHolderSelected(parent: RecyclerView, child: RecyclerView.ViewHolder?, position: Int, subposition: Int) {
-                val y = if (position <= 0) 0f else -dp(60).toFloat()
-                if (barra.translationY != y) if (Equipo.ligero(this@InicioActivity)) barra.translationY = y else barra.animate().translationY(y).setDuration(160).start()
-            }
-        })
     }
 
     private fun poner(datos: InicioDatos) {
@@ -189,50 +186,94 @@ class InicioActivity : Pantalla() {
         }
     }
 
-    // ---- Barra de arriba ----
+    // ---- Barra de la izquierda ----
 
-    private val bajar = View.OnKeyListener { _, tecla, e ->
-        (tecla == KeyEvent.KEYCODE_DPAD_DOWN && e.action == KeyEvent.ACTION_DOWN).also { if (it) lista.requestFocus() }
-    }
-
-    private fun prepararBarra() {
-        pintarSecciones(emptyList())
-        pintarYo()
-        findViewById<View>(R.id.buscar).apply {
-            setOnClickListener { startActivity(Intent(context, BuscarActivity::class.java)) }
-            setOnKeyListener(bajar)
-        }
-        findViewById<View>(R.id.yo).apply {
-            foreground = Tema.marcoFoco(context, 21)
-            setOnClickListener { abrirPanel() }
-            setOnKeyListener(bajar)
+    /** Cerrada, solo iconos. Con el foco dentro se abre por encima de las filas y enseña los nombres. */
+    private fun abrirBarra(si: Boolean) {
+        if (barraAbierta == si) return
+        barraAbierta = si
+        barra.setBackgroundResource(if (si) R.drawable.sombra_barra else R.color.fondo)
+        barra.setPadding(0, 0, if (si) dp(60) else 0, 0)
+        for (v in secciones.children) {
+            v.layoutParams = v.layoutParams.apply { width = dp(if (si) ANCHO_ABIERTA else ANCHO_CERRADA) }
+            if (v is TextView) v.text = if (si) v.contentDescription else ""
         }
     }
 
     private fun pintarSecciones(bibliotecas: List<BibliotecaInfo>) {
+        val foco = secciones.indexOfChild(secciones.focusedChild)
         secciones.removeAllViews()
-        seccion(getString(R.string.inicio), R.drawable.ic_inicio) { lista.requestFocus() }.isSelected = true
+        pintarYo()
+        seccion(getString(R.string.buscar), R.drawable.ic_buscar) { startActivity(Intent(this, BuscarActivity::class.java)) }
+        seccion(getString(R.string.inicio), R.drawable.ic_inicio) { irArriba() }.isSelected = true
         for (b in bibliotecas) {
             seccion(b.nombre, if (b.tipo.equals("movies", true)) R.drawable.ic_peliculas else R.drawable.ic_series) {
                 startActivity(Intent(this, BibliotecaActivity::class.java).putExtra("id", b.id).putExtra("nombre", b.nombre))
             }
         }
+        if (foco >= 0) (secciones.getChildAt(foco) ?: secciones.getChildAt(INICIO)).requestFocus()
     }
 
-    private fun seccion(nombre: String, icono: Int, alPulsar: () -> Unit) = boton(nombre, icono, alPulsar).apply {
+    private fun seccion(nombre: String, icono: Int, alPulsar: () -> Unit) = boton(if (barraAbierta) nombre else "", icono, alPulsar).apply {
+        contentDescription = nombre
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setBackgroundResource(R.drawable.nav)
         setTextColor(getColorStateList(R.color.nav_texto))
         compoundDrawableTintList = getColorStateList(R.color.nav_texto)
-        textSize = 14f
-        setPadding(dp(12), 0, dp(14), 0)
-        layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { marginEnd = dp(4) }
-        setOnKeyListener(bajar)
+        compoundDrawablePadding = dp(14)
+        textSize = 15f
+        setPadding(dp(8), 0, dp(8), 0)
+        layoutParams = LinearLayout.LayoutParams(dp(if (barraAbierta) ANCHO_ABIERTA else ANCHO_CERRADA), dp(40)).apply { bottomMargin = dp(6) }
         secciones.addView(this)
     }
 
-    private fun pintarYo() = findViewById<FrameLayout>(R.id.yo).run {
-        removeAllViews()
-        addView(cara(Servidor.nombreUsuario, foto), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+    /** Uno mismo, lo primero de la barra: abre el panel. */
+    private fun pintarYo() {
+        if (secciones.childCount > 0 && secciones.getChildAt(0) is FrameLayout) secciones.removeViewAt(0)
+        secciones.addView(
+            FrameLayout(this).apply {
+                contentDescription = getString(R.string.perfil)
+                isFocusable = true
+                isClickable = true
+                setOnClickListener { abrirPanel() }
+                addView(
+                    cara(Servidor.nombreUsuario, foto).apply {
+                        foreground = Tema.marcoFoco(context, 20)
+                        isDuplicateParentStateEnabled = true
+                    },
+                    FrameLayout.LayoutParams(dp(40), dp(40)),
+                )
+            },
+            0, LinearLayout.LayoutParams(dp(if (barraAbierta) ANCHO_ABIERTA else ANCHO_CERRADA), dp(40)).apply { bottomMargin = dp(20) },
+        )
+    }
+
+    private fun irArriba() {
+        lista.scrollToPosition(0)
+        lista.requestFocus()
+    }
+
+    /** Izquierda, desde lo primero de cualquier fila, va a la barra; derecha vuelve adonde se estaba. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val dentro = barra.hasFocus()
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (dentro) return true.also { lista.requestFocus() }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (dentro) {
+                val cual = secciones.indexOfChild(secciones.focusedChild) + if (keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                secciones.getChildAt(cual)?.requestFocus()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (dentro) return true
+                val fila = currentFocus?.parent as? HorizontalGridView
+                if (currentFocus?.id == R.id.ver || fila?.selectedPosition == 0) {
+                    // Con la tecla pulsada se para aquí: se venía corriendo por la fila
+                    if (event.repeatCount == 0) secciones.getChildAt(INICIO).requestFocus()
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun abrirPanel() = Panel(this, Servidor.nombreUsuario.ifEmpty { getString(R.string.perfil) }, cara = cara(Servidor.nombreUsuario, foto)).apply {
@@ -293,6 +334,13 @@ class InicioActivity : Pantalla() {
 
     private inner class HuecoFila(v: View) : RecyclerView.ViewHolder(v) {
         val fila = FilaVista(this@InicioActivity, v)
+
+        init {
+            // La barra ya deja hueco a la izquierda
+            val x = dp(20)
+            fila.lista.setPadding(x, fila.lista.paddingTop, fila.lista.paddingRight, fila.lista.paddingBottom)
+            v.findViewById<View>(R.id.titulo_fila).run { layoutParams = (layoutParams as ViewGroup.MarginLayoutParams).apply { marginStart = x } }
+        }
     }
 
     private inner class HuecoPortada(v: View) : RecyclerView.ViewHolder(v) {
@@ -302,22 +350,15 @@ class InicioActivity : Pantalla() {
         private val info = v.findViewById<TextView>(R.id.info)
 
         init {
-            // Hacia los lados, al llegar al borde de los botones, se pasa de portada
-            ver.setOnKeyListener { _, tecla, e -> mando(tecla, e, KeyEvent.KEYCODE_DPAD_LEFT, -1) }
-            info.setOnKeyListener { _, tecla, e -> mando(tecla, e, KeyEvent.KEYCODE_DPAD_RIGHT, 1) }
-        }
-
-        private fun mando(tecla: Int, e: KeyEvent, lado: Int, paso: Int): Boolean {
-            if (e.action != KeyEvent.ACTION_DOWN) return false
-            when (tecla) {
-                lado -> if (portadas.size > 1) {
-                    pasar(paso)
-                    rotar()
+            // A la derecha del último botón se pasa de portada
+            info.setOnKeyListener { _, tecla, e ->
+                (tecla == KeyEvent.KEYCODE_DPAD_RIGHT && e.action == KeyEvent.ACTION_DOWN && portadas.size > 1).also {
+                    if (it) {
+                        pasar(1)
+                        rotar()
+                    }
                 }
-                KeyEvent.KEYCODE_DPAD_UP -> secciones.getChildAt(0).requestFocus()
-                else -> return false
             }
-            return true
         }
 
         fun poner(nuevas: List<Tarjeta>) {
@@ -376,5 +417,8 @@ class InicioActivity : Pantalla() {
 
     private companion object {
         var actualizacionComprobada = false
+        const val ANCHO_CERRADA = 40
+        const val ANCHO_ABIERTA = 200
+        const val INICIO = 2 // detrás de la foto y de Buscar
     }
 }

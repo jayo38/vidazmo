@@ -131,10 +131,11 @@ object Servidor {
     fun nombreCapitulo(c: JSONObject): String =
         (if (c.has("ParentIndexNumber") && c.has("IndexNumber")) "T${c.optInt("ParentIndexNumber")} E${c.optInt("IndexNumber")} · " else "") + c.texto("Name")
 
-    /** El capítulo que va después de este, o null si es el último o es una película. */
-    suspend fun siguiente(id: String): JSONObject? {
-        val serie = objeto("GET", "Items/$id?userId=$usuario").texto("SeriesId")
-        if (serie.isEmpty()) return null
+    /** La serie de este capítulo, o vacío si es una película. */
+    suspend fun serie(id: String): String = objeto("GET", "Items/$id?userId=$usuario").texto("SeriesId").replace("-", "")
+
+    /** El capítulo que va después de este, o null si es el último. */
+    suspend fun siguiente(id: String, serie: String): JSONObject? {
         val cerca = objeto("GET", "Shows/$serie/Episodes?adjacentTo=$id&userId=$usuario").optJSONArray("Items").objetos()
         val aqui = cerca.indexOfFirst { it.texto("Id").replace("-", "") == id.replace("-", "") }
         return if (aqui < 0) null else cerca.getOrNull(aqui + 1)

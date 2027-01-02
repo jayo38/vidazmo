@@ -20,9 +20,8 @@ class FichaActivity : Pantalla() {
     private var visto = false
     private var audioElegido: Int? = null
     private var subElegido: Int? = null
-    private var temporada = -1
 
-    private lateinit var episodios: FilaVista
+    private lateinit var temporadas: TemporadasVista
     private lateinit var reparto: FilaVista
     private lateinit var similares: FilaVista
 
@@ -32,7 +31,7 @@ class FichaActivity : Pantalla() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.ficha)
         texto(R.id.titulo).text = intent.getStringExtra("titulo").orEmpty()
-        episodios = FilaVista(this, findViewById(R.id.episodios))
+        temporadas = TemporadasVista(this, findViewById(R.id.bloque_temporadas))
         reparto = FilaVista(this, findViewById(R.id.reparto))
         similares = FilaVista(this, findViewById(R.id.similares))
         seguirFoco(findViewById(R.id.scroll), findViewById(R.id.bloques))
@@ -137,7 +136,9 @@ class FichaActivity : Pantalla() {
             setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trailer))) }.onFailure { avisar(R.string.sin_trailer) } }
         }
 
-        pintarTemporadas(r.texto("titulo"), r.optJSONArray("temporadas").objetos(), que?.texto("id").orEmpty())
+        temporadas.poner(r.optJSONArray("temporadas").objetos(), que?.texto("id").orEmpty()) { e ->
+            reproducir(e.getString("id").replace("-", ""), r.texto("titulo"), nombreEpisodio(e), e.optLong("posicion"))
+        }
         // El mismo actor puede salir dos veces, con dos papeles
         reparto.poner(getString(R.string.reparto), r.optJSONArray("reparto").objetos().distinctBy { it.texto("id") }.map {
             Tarjeta(it.texto("id"), "Person", it.texto("nombre"), it.texto("papel"), it.texto("imagen"))
@@ -162,39 +163,6 @@ class FichaActivity : Pantalla() {
             fila(s.texto("titulo"), marcada = subElegido == i) { subElegido = i }
         }
     }.ver()
-
-    private fun pintarTemporadas(serie: String, temporadas: List<JSONObject>, actual: String) {
-        findViewById<View>(R.id.bloque_temporadas).visibility = if (temporadas.isEmpty()) View.GONE else View.VISIBLE
-        if (temporadas.isEmpty()) return
-        val porTemporada = temporadas.map { it.optJSONArray("episodios").objetos() }
-        val primera = temporada !in temporadas.indices
-        // Al abrir, la temporada por la que se va
-        if (primera) temporada = porTemporada.indexOfFirst { eps -> eps.any { it.texto("id") == actual } }.coerceAtLeast(0)
-
-        val botones = findViewById<LinearLayout>(R.id.temporadas)
-        fun elegir(cual: Int) {
-            temporada = cual
-            for (i in 0 until botones.childCount) botones.getChildAt(i).isSelected = i == cual
-            val eps = porTemporada[cual]
-            episodios.poner("", eps.map { e ->
-                val dura = e.optInt("duracionMin", 0)
-                Tarjeta(
-                    e.getString("id").replace("-", ""), "Episode", "${e.optInt("numero")}. ${e.texto("titulo")}",
-                    listOf(if (dura > 0) "$dura min" else "", if (e.optBoolean("visto")) getString(R.string.visto) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                    e.texto("imagen"), e.optDouble("progreso", 0.0), e.optLong("posicion"),
-                )
-            }, "ancha") { t ->
-                val e = eps.first { it.getString("id").replace("-", "") == t.id }
-                reproducir(t.id, serie, "T${e.optInt("temporada")} E${e.optInt("numero")} · ${e.texto("titulo")}", t.posicion)
-            }
-        }
-        if (botones.childCount != temporadas.size) {
-            botones.removeAllViews()
-            temporadas.forEachIndexed { i, t -> botones.addView(boton(t.texto("nombre")) { elegir(i); episodios.lista.scrollToPosition(0) }) }
-        }
-        elegir(temporada)
-        if (primera) episodios.lista.scrollToPosition(porTemporada[temporada].indexOfFirst { it.texto("id") == actual }.coerceAtLeast(0))
-    }
 
     private fun reproducir(cual: String, titulo: String, detalle: String, posicion: Long) {
         val intent = Intent(this, ReproductorActivity::class.java)

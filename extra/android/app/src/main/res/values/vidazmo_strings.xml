@@ -151,4 +151,11 @@
     <string name="vidazmo_auto_ejecutando" translatable="false">Buscando títulos…</string>
     <string name="vidazmo_auto_necesita_wifi" translatable="false">Conéctate a una red wifi para autodescargar</string>
     <string name="vidazmo_auto_lanzada" translatable="false">Autodescargas en marcha</string>
+    <string name="vidazmo_desplazar_subtitulos" translatable="false">Desplazar subtítulos…</string>
+    <string name="vidazmo_segundos" translatable="false">%1$s s</string>
+    <string name="vidazmo_antes" translatable="false">Subtítulos 0,1 segundos antes</string>
+    <string name="vidazmo_antes_largo" translatable="false">Subtítulos 1 segundo antes</string>
+    <string name="vidazmo_despues" translatable="false">Subtítulos 0,1 segundos después</string>
+    <string name="vidazmo_despues_largo" translatable="false">Subtítulos 1 segundo después</string>
+    <string name="vidazmo_cerrar_barra" translatable="false">Cerrar</string>
 </resources>

@@ -11,20 +11,10 @@
         android:layout_height="match_parent"
         android:layout_gravity="center" />
 
-    <TextView
+    <io.github.jayo38.vidazmo.tv.SubtitulosView
         android:id="@+id/subtitulo"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginHorizontal="64dp"
-        android:layout_marginBottom="36dp"
-        android:background="#A6000000"
-        android:gravity="center"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="6dp"
-        android:textColor="@color/texto"
-        android:textStyle="bold"
-        android:visibility="gone" />
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/espera"
@@ -162,13 +152,35 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp">
 
-                <TextView
-                    android:id="@+id/acaba"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="start|center_vertical"
-                    android:textColor="@color/suave"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/btn_mas"
+                        style="@style/Mando"
+                        android:layout_marginStart="0dp"
+                        android:contentDescription="@string/mas_opciones"
+                        android:src="@drawable/ic_mas" />
+
+                    <ImageView
+                        android:id="@+id/btn_episodios"
+                        style="@style/Mando"
+                        android:contentDescription="@string/episodios"
+                        android:src="@drawable/ic_episodios"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/acaba"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:textColor="@color/suave"
+                        android:textSize="13sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -237,4 +249,61 @@
         android:drawableStart="@drawable/ic_siguiente"
         android:text="@string/saltar_intro"
         android:visibility="gone" />
+
+    <!-- Desplazar los subtítulos: arriba, para verlos abajo mientras se ajustan -->
+    <LinearLayout
+        android:id="@+id/ajuste_subs"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="36dp"
+        android:background="@drawable/caja"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="26dp"
+        android:paddingVertical="14dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/ajuste_valor"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/texto"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/ajuste_ayuda"
+            android:textColor="@color/suave"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/capa_episodios"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#CC000000"
+        android:clipChildren="false"
+        android:gravity="bottom"
+        android:orientation="vertical"
+        android:paddingBottom="24dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="40dp"
+            android:text="@string/episodios"
+            android:textColor="@color/texto"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <include
+            android:id="@+id/bloque_temporadas"
+            layout="@layout/temporadas" />
+    </LinearLayout>
 </FrameLayout>

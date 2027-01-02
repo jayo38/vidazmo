@@ -1,8 +1,10 @@
 package io.github.jayo38.vidazmo.tv
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
@@ -31,9 +33,12 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ForwardingRenderer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
@@ -63,7 +68,7 @@ import java.util.Locale
 @OptIn(UnstableApi::class)
 class ReproductorActivity : Pantalla() {
     private data class PistaAudio(val indice: Int, val idioma: String, val titulo: String, val esVo: Boolean)
-    private data class PistaSub(val indice: Int, val idioma: String, val titulo: String, val forzado: Boolean, val codec: String, val url: String)
+    private data class PistaSub(val indice: Int, val idioma: String, val titulo: String, val forzado: Boolean, val codec: String, val url: String, val pegado: Boolean)
     private data class SegmentoIntro(val inicioMs: Long, val finMs: Long)
 
     private val id by lazy { intent.getStringExtra("id").orEmpty() }
@@ -98,6 +103,12 @@ class ReproductorActivity : Pantalla() {
     private var introActiva: SegmentoIntro? = null
     private var introSaltadaAuto = false
     private var siguiente: JSONObject? = null
+    private var serie = ""
+    private var ficha = JSONObject()
+    private lateinit var temporadas: TemporadasVista
+
+    /** Cuánto más tarde salen los subtítulos. Lo lee el hilo del reproductor. */
+    @Volatile private var desfaseMs = 0L
 
     /** Hasta dónde había vídeo guardado en los últimos segundos. */
     private val llegado = ArrayDeque<Long>()
@@ -236,7 +247,7 @@ class ReproductorActivity : Pantalla() {
                     val lang = s.texto("Language")
                     val title = s.texto("DisplayTitle").ifEmpty { s.texto("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Subtítulo ${subs.size + 1}" } } }
                     val url = s.texto("DeliveryUrl")
-                    subs += PistaSub(s.getInt("Index"), lang, title, s.optBoolean("IsForced"), s.texto("Codec"), url)
+                    subs += PistaSub(s.getInt("Index"), lang, title, s.optBoolean("IsForced"), s.texto("Codec"), url, s.texto("DeliveryMethod") == "Encode")
                 }
             }
         }
@@ -292,10 +303,11 @@ class ReproductorActivity : Pantalla() {
     ) { i ->
         val nuevo = if (i == 0) -1 else pistasSubs[i - 1].indice
         if (nuevo != subIndex) {
+            val eraPegado = subActivo?.pegado == true
             subIndex = nuevo
             pistaElegidaManual = true
-            texto(R.id.subtitulo).visibility = View.GONE
-            if (nuevo == -1 && ::player.isInitialized) {
+            subtitulos.mostrar(emptyList())
+            if (nuevo == -1 && ::player.isInitialized && !eraPegado) {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
             } else {
                 abrir()
@@ -308,7 +320,10 @@ class ReproductorActivity : Pantalla() {
     private fun buscarSiguiente() {
         tareas.launch {
             try {
-                siguiente = Servidor.siguiente(id)
+                serie = Servidor.serie(id)
+                if (serie.isEmpty()) return@launch
+                findViewById<View>(R.id.btn_episodios).visibility = View.VISIBLE
+                siguiente = Servidor.siguiente(id, serie)
                 findViewById<View>(R.id.btn_siguiente).visibility = if (siguiente == null) View.GONE else View.VISIBLE
             } catch (e: CancellationException) {
                 throw e
@@ -320,6 +335,10 @@ class ReproductorActivity : Pantalla() {
 
     private fun verSiguiente() {
         val c = siguiente ?: return
+        abrirCapitulo(c.getString("Id"), Servidor.nombreCapitulo(c), c.optJSONObject("UserData")?.optLong("PlaybackPositionTicks") ?: 0)
+    }
+
+    private fun abrirCapitulo(cual: String, detalle: String, posicion: Long) {
         // Antes de abrir el otro: los aparatos justos no pueden con dos vídeos a la vez
         parar()
         abriendo?.cancel()
@@ -327,13 +346,78 @@ class ReproductorActivity : Pantalla() {
         if (::player.isInitialized) player.release()
         startActivity(
             Intent(this, ReproductorActivity::class.java)
-                .putExtra("id", c.getString("Id").replace("-", ""))
+                .putExtra("id", cual.replace("-", ""))
                 .putExtra("titulo", intent.getStringExtra("titulo"))
-                .putExtra("detalle", Servidor.nombreCapitulo(c))
-                .putExtra("posicion", (c.optJSONObject("UserData")?.optLong("PlaybackPositionTicks") ?: 0) / 10_000),
+                .putExtra("detalle", detalle)
+                .putExtra("posicion", posicion / 10_000),
         )
         finish()
     }
+
+    private fun verEpisodios() {
+        tareas.launch {
+            try {
+                val lista = Servidor.objeto("GET", "Vidazmo/Tv/Ficha/$serie").optJSONArray("temporadas").objetos()
+                temporadas.poner(lista, id, getString(R.string.viendo_ahora)) { e ->
+                    capaEpisodios.visibility = View.GONE
+                    if (e.getString("id").replace("-", "") == id) mostrar(btnPlay) else abrirCapitulo(e.getString("id"), nombreEpisodio(e), e.optLong("posicion"))
+                }
+                ocultar()
+                capaEpisodios.visibility = View.VISIBLE
+                // Cuando la fila ya tenga tarjetas
+                temporadas.episodios.lista.post { temporadas.episodios.lista.requestFocus() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                avisar(R.string.sin_conexion)
+            }
+        }
+    }
+
+    // ---- Más opciones ----
+
+    private fun verMas() = Panel(this, getString(R.string.mas_opciones)).apply {
+        fila(getString(R.string.desplazar_subs), R.drawable.ic_subtitulos) { ajustarSubtitulos() }
+        fila(getString(R.string.info_video), R.drawable.ic_info) { verInfo() }
+    }.ver { if (ajuste.visibility != View.VISIBLE) mostrar() }
+
+    private fun ajustarSubtitulos() {
+        val s = subActivo ?: return avisar(R.string.sin_subs)
+        if (s.pegado) return avisar(R.string.subs_pegados)
+        ocultar()
+        moverSubtitulos(0)
+        ajuste.visibility = View.VISIBLE
+    }
+
+    private fun moverSubtitulos(ms: Long) {
+        desfaseMs = (desfaseMs + ms).coerceIn(-MAXIMO_DESFASE_MS, MAXIMO_DESFASE_MS)
+        texto(R.id.ajuste_valor).text = getString(R.string.ajuste_subs, String.format(Locale.getDefault(), if (desfaseMs == 0L) "%.1f" else "%+.1f", desfaseMs / 1000.0))
+    }
+
+    /** Qué se está viendo y por qué el servidor lo convierte, si lo convierte. */
+    private fun verInfo() = Panel(this, getString(R.string.info_video)).apply {
+        fun dato(nombre: String, vararg valores: String) {
+            val v = valores.filter { it.isNotEmpty() }
+            if (v.isEmpty()) return
+            rotulo(nombre)
+            texto(v.joinToString("\n"))
+        }
+        val video = ficha.optJSONArray("MediaStreams").objetos().firstOrNull { it.texto("Type") == "Video" }
+        val ahora = calidad
+        val sub = subActivo
+        val motivos = Uri.parse(ficha.texto("TranscodingUrl")).getQueryParameter("TranscodeReasons").orEmpty().split(',').filter { it.isNotEmpty() }
+        dato(
+            "Cómo llega",
+            if (directo) "Original, sin convertir" else "Convertido por el servidor",
+            if (directo) "" else motivos.map { MOTIVOS[it] ?: it }.distinct().joinToString(", ").ifEmpty { if (convertir) "el original no se abría" else "" }.let { if (it.isEmpty()) "" else "Motivo: $it" },
+            if (ahora == null || ahora.width <= 0) "" else "Viendo ${ahora.width}x${ahora.height}" + (ahora.bitrate.takeIf { it > 0 && !directo }?.let { " · ${mega(it.toLong())} Mb/s" } ?: ""),
+        )
+        dato("Archivo", video?.texto("DisplayTitle").orEmpty(), listOf(ficha.texto("Container").uppercase(Locale.ROOT), if (ocupa > 0) mega(ocupa) + " Mb/s" else "").filter { it.isNotEmpty() }.joinToString(" · "))
+        dato("Sonido", pistasAudio.firstOrNull { it.indice == audioIndex }?.titulo.orEmpty())
+        dato("Subtítulos", sub?.titulo ?: getString(R.string.desactivados), if (sub?.pegado == true) "Pegados a la imagen" else "")
+        if (::medidor.isInitialized) dato("Conexión", "${mega(medidor.bitrateEstimate)} Mb/s · ${player.totalBufferedDuration / 1000} s guardados · $paradas paradas")
+        fila(getString(R.string.cerrar)) {}
+    }.ver { mostrar() }
 
     // ---- Abrir y volver a abrir ----
 
@@ -382,6 +466,7 @@ class ReproductorActivity : Pantalla() {
         if (r.texto("ErrorCode") == "RateLimitExceeded") throw Rechazo(503)
         if (f == null) return rendirse()
         leerPistas(f)
+        ficha = f
 
         sesion = r.getString("PlaySessionId")
         fuente = f.getString("Id")
@@ -405,13 +490,13 @@ class ReproductorActivity : Pantalla() {
             .setUri(url)
             .setMimeType(if (directo) null else MimeTypes.APPLICATION_M3U8)
 
-        // Si hay subtítulo seleccionado, adjuntamos su pista WebVTT desde Jellyfin para mostrarla en el TextView
-        val subActivo = pistasSubs.firstOrNull { it.indice == subIndex }
-        if (subActivo != null) {
-            val subUrl = if (subActivo.url.isNotEmpty()) {
-                if (subActivo.url.startsWith("http")) subActivo.url else Servidor.direccion + subActivo.url
+        // Si hay subtítulo seleccionado, adjuntamos su pista desde Jellyfin. Si va pegado a la imagen, ya está puesto
+        val sub = subActivo?.takeIf { !it.pegado }
+        if (sub != null) {
+            val subUrl = if (sub.url.isNotEmpty()) {
+                if (sub.url.startsWith("http")) sub.url else Servidor.direccion + sub.url
             } else {
-                "${Servidor.direccion}/Videos/$id/$fuente/Subtitles/${subActivo.indice}/0/Stream.vtt"
+                "${Servidor.direccion}/Videos/$id/$fuente/Subtitles/${sub.indice}/0/Stream.vtt"
             }
             val mime = when {
                 subUrl.contains(".srt", true) -> MimeTypes.APPLICATION_SUBRIP
@@ -422,7 +507,7 @@ class ReproductorActivity : Pantalla() {
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUrl))
                         .setMimeType(mime)
-                        .setLanguage(subActivo.idioma.ifEmpty { "es" })
+                        .setLanguage(sub.idioma.ifEmpty { "es" })
                         .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build(),
                 ),
@@ -432,7 +517,7 @@ class ReproductorActivity : Pantalla() {
         player.setMediaItem(itemBuilder.build(), posicion)
         // Aplicar idioma de audio y estado de subtítulos en ExoPlayer
         val params = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subIndex == -1)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, sub == null)
         pistasAudio.firstOrNull { it.indice == audioIndex }?.idioma?.takeIf { it.isNotEmpty() }?.let {
             params.setPreferredAudioLanguage(it)
         }
@@ -449,7 +534,7 @@ class ReproductorActivity : Pantalla() {
             .setConnectTimeoutMs(CORTE_MS).setReadTimeoutMs(CORTE_MS)
             .setDefaultRequestProperties(mapOf("Authorization" to Servidor.cabecera))
         val reserva = Equipo.reserva(this)
-        val salidas = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
+        val salidas = Salidas().setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         player = ExoPlayer.Builder(this, salidas)
             .setBandwidthMeter(medidor)
@@ -476,6 +561,17 @@ class ReproductorActivity : Pantalla() {
         Log.i(TAG, "reproductor con ${reserva / 1_048_576} MB de reserva")
     }
 
+    /** Los subtítulos van con el reloj adelantado o atrasado; el resto, igual. */
+    private inner class Salidas : DefaultRenderersFactory(this) {
+        override fun buildTextRenderers(context: Context, output: TextOutput, outputLooper: Looper, extensionRendererMode: Int, out: ArrayList<Renderer>) {
+            val antes = out.size
+            super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, out)
+            for (i in antes until out.size) out[i] = object : ForwardingRenderer(out[i]) {
+                override fun render(positionUs: Long, elapsedRealtimeUs: Long) = super.render(positionUs - desfaseMs * 1_000, elapsedRealtimeUs)
+            }
+        }
+    }
+
     private class Insistir : DefaultLoadErrorHandlingPolicy() {
         override fun getMinimumLoadableRetryCount(dataType: Int) = Int.MAX_VALUE
 
@@ -488,14 +584,7 @@ class ReproductorActivity : Pantalla() {
 
     private val escucha = object : Player.Listener {
         override fun onCues(cueGroup: CueGroup) {
-            val tv = texto(R.id.subtitulo)
-            val txt = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
-            if (txt.isEmpty() || subIndex == -1) {
-                tv.visibility = View.GONE
-            } else {
-                tv.text = txt
-                tv.visibility = View.VISIBLE
-            }
+            subtitulos.mostrar(if (subIndex == -1) emptyList() else cueGroup.cues)
         }
 
         override fun onPlaybackStateChanged(estado: Int) {
@@ -636,19 +725,25 @@ class ReproductorActivity : Pantalla() {
 
     private val controles get() = findViewById<View>(R.id.controles)
     private val mandosVisibles get() = controles.visibility == View.VISIBLE
+    private val subtitulos get() = findViewById<SubtitulosView>(R.id.subtitulo)
+    private val subActivo get() = pistasSubs.firstOrNull { it.indice == subIndex }
+    private val ajuste get() = findViewById<View>(R.id.ajuste_subs)
+    private val capaEpisodios get() = findViewById<View>(R.id.capa_episodios)
     private val barra get() = findViewById<SeekBar>(R.id.barra)
     private val btnPlay get() = findViewById<ImageView>(R.id.btn_play)
     private val enMarcha get() = !::player.isInitialized || player.playWhenReady
 
     private fun prepararMandos() {
         barra.progressDrawable = Tema.barraProgreso(this)
-        texto(R.id.subtitulo).textSize = Tema.tamanoSubsSp()
+        temporadas = TemporadasVista(this, findViewById(R.id.bloque_temporadas))
         texto(R.id.estado).visibility = if (Tema.datosTecnicos) View.VISIBLE else View.GONE
         texto(R.id.btn_saltar_intro).setOnClickListener { saltarIntroAhora() }
         btnPlay.setOnClickListener { pausa(enMarcha) }
         findViewById<View>(R.id.btn_atras).setOnClickListener { mover(-ATRAS_MS) }
         findViewById<View>(R.id.btn_adelante).setOnClickListener { mover(ADELANTE_MS) }
         findViewById<View>(R.id.btn_siguiente).setOnClickListener { verSiguiente() }
+        findViewById<View>(R.id.btn_mas).setOnClickListener { verMas() }
+        findViewById<View>(R.id.btn_episodios).setOnClickListener { verEpisodios() }
         findViewById<View>(R.id.btn_audio).setOnClickListener { elegirAudio() }
         findViewById<View>(R.id.btn_subs).setOnClickListener { elegirSubtitulos() }
         mostrar(btnPlay)
@@ -658,7 +753,7 @@ class ReproductorActivity : Pantalla() {
     private fun mostrar(foco: View? = null) {
         controles.visibility = View.VISIBLE
         foco?.requestFocus()
-        texto(R.id.subtitulo).translationY = -dp(SUBE_SUBS).toFloat()
+        subtitulos.subir = dp(SUBE_SUBS)
         pintar()
         esconder?.cancel()
         esconder = tareas.launch {
@@ -670,7 +765,7 @@ class ReproductorActivity : Pantalla() {
     private fun ocultar() {
         esconder?.cancel()
         controles.visibility = View.GONE
-        texto(R.id.subtitulo).translationY = 0f
+        subtitulos.subir = 0
         texto(R.id.btn_saltar_intro).let { if (it.visibility == View.VISIBLE) it.requestFocus() }
     }
 
@@ -721,7 +816,15 @@ class ReproductorActivity : Pantalla() {
         }
         val ok = e.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
         val flecha = lado != 0L || e.keyCode == KeyEvent.KEYCODE_DPAD_UP || e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-        if (!ok && !flecha) return super.dispatchKeyEvent(e)
+        if (!ok && !flecha || capaEpisodios.visibility == View.VISIBLE) return super.dispatchKeyEvent(e)
+        if (ajuste.visibility == View.VISIBLE) {
+            if (!baja) return true
+            // Con la tecla pulsada, más deprisa
+            val paso = PASO_SUBS_MS * if (e.repeatCount > 5) 5 else 1
+            if (lado != 0L) moverSubtitulos(if (lado < 0) -paso else paso)
+            if (ok && e.repeatCount == 0) ajuste.visibility = View.GONE
+            return true
+        }
 
         if (!mandosVisibles) {
             if (!baja) return true
@@ -768,7 +871,12 @@ class ReproductorActivity : Pantalla() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (mandosVisibles && visto) {
+        if (ajuste.visibility == View.VISIBLE) {
+            ajuste.visibility = View.GONE
+        } else if (capaEpisodios.visibility == View.VISIBLE) {
+            capaEpisodios.visibility = View.GONE
+            mostrar(findViewById(R.id.btn_episodios))
+        } else if (mandosVisibles && visto) {
             ocultar()
         } else {
             finish()
@@ -776,6 +884,16 @@ class ReproductorActivity : Pantalla() {
     }
 
     private companion object {
+        const val MAXIMO_DESFASE_MS = 60_000L
+        const val PASO_SUBS_MS = 100L
+
+        /** Por qué convierte Jellyfin, en cristiano. */
+        val MOTIVOS = mapOf(
+            "ContainerNotSupported" to "tipo de archivo", "VideoCodecNotSupported" to "formato del vídeo", "AudioCodecNotSupported" to "formato del sonido",
+            "SubtitleCodecNotSupported" to "subtítulos de imagen", "ContainerBitrateExceedsLimit" to "no cabe en la conexión", "VideoBitrateNotSupported" to "no cabe en la conexión",
+            "VideoResolutionNotSupported" to "resolución", "VideoBitDepthNotSupported" to "color de 10 bits", "VideoRangeTypeNotSupported" to "HDR", "AudioChannelsNotSupported" to "canales de sonido",
+            "VideoProfileNotSupported" to "formato del vídeo", "VideoLevelNotSupported" to "formato del vídeo", "DirectPlayError" to "el original no se abría",
+        )
         const val AVISO_S = 5
         const val CORTE_MS = 8_000
         const val PARADA_MS = 5_000L
@@ -783,7 +901,7 @@ class ReproductorActivity : Pantalla() {
         const val MIRAR_S = 5
         const val POCO_MS = 12_000L
         const val CONTROLES_MS = 4_500L
-        const val SUBE_SUBS = 112
+        const val SUBE_SUBS = 148
         const val ATRAS_MS = 10_000L
         const val ADELANTE_MS = 30_000L
         const val MAXIMO_FALLOS = 5
