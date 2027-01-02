@@ -22,13 +22,13 @@ Content-Transfer-Encoding: 8bit
  .../jellyfin/mobile/player/PlayerViewModel.kt |  22 +-
  .../mobile/player/queue/QueueManager.kt       |  21 +-
  .../player/source/MediaSourceResolver.kt      |   2 +
- .../mobile/player/ui/PlayerFragment.kt        |  21 +-
- .../jellyfin/mobile/player/ui/PlayerMenus.kt  |  50 ++--
+ .../mobile/player/ui/PlayerFragment.kt        |  22 +-
+ .../jellyfin/mobile/player/ui/PlayerMenus.kt  |  60 +++--
  .../mobile/settings/SettingsFragment.kt       |   4 +
  .../jellyfin/mobile/setup/ConnectFragment.kt  |   6 +-
  .../org/jellyfin/mobile/utils/SystemUtils.kt  |  26 +-
  .../jellyfin/mobile/webapp/WebViewFragment.kt |   7 +-
- 19 files changed, 421 insertions(+), 135 deletions(-)
+ 19 files changed, 427 insertions(+), 140 deletions(-)
 
 diff --git a/app/src/main/java/org/jellyfin/mobile/MainActivity.kt b/app/src/main/java/org/jellyfin/mobile/MainActivity.kt
 index e655ecb4..13247474 100644
@@ -1017,7 +1017,7 @@ index 90e5ba3d..5663cdcc 100644
  
              response.mediaSources.let { sources ->
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
-index c307fd62..21a6c22a 100644
+index c307fd62..fe967910 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerFragment.kt
 @@ -27,6 +27,10 @@ import androidx.fragment.app.viewModels
@@ -1065,7 +1065,13 @@ index c307fd62..21a6c22a 100644
                  null -> Unit // success
              }
          }
-@@ -292,6 +299,14 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+@@ -287,11 +294,20 @@ class PlayerFragment : Fragment(), BackPressInterceptor {
+      */
+     fun suppressControllerAutoHide(suppress: Boolean) {
+         playerView.controllerShowTimeoutMs = if (suppress) -1 else DEFAULT_CONTROLS_TIMEOUT_MS
++        playerControlsView.alpha = if (suppress) 0f else 1f // con un panel abierto, los mandos estorban
+     }
+ 
      fun isLandscape(configuration: Configuration = resources.configuration) =
          configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
  
@@ -1081,7 +1087,7 @@ index c307fd62..21a6c22a 100644
  
      fun onFastForward() = viewModel.fastForward()
 diff --git a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt
-index af67f76b..75cfa39e 100644
+index af67f76b..b79350f0 100644
 --- a/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt
 +++ b/app/src/main/java/org/jellyfin/mobile/player/ui/PlayerMenus.kt
 @@ -14,9 +14,11 @@ import androidx.constraintlayout.widget.ConstraintLayout
@@ -1151,11 +1157,11 @@ index af67f76b..75cfa39e 100644
      }
  
 +    private fun masOpciones() = listOfNotNull(
-+        Mandos.Opcion(R.string.vidazmo_desplazar_subtitulos, null) { Subtitulos.desplazar(playerBinding.root) }.takeIf { subtitleCount > 0 },
-+        Mandos.Opcion(R.string.vidazmo_velocidad, speedMenu.puesto) { speedButton.performClick() },
-+        Mandos.Opcion(R.string.vidazmo_calidad_video, qualityMenu.puesto) { qualityButton.performClick() }.takeIf { qualityMenu.menu.size > 0 },
-+        Mandos.Opcion(R.string.vidazmo_decodificador, decoderMenu.puesto) { decoderButton.performClick() },
-+        Mandos.Opcion(R.string.vidazmo_info_video, null) { infoButton.performClick() },
++        Mandos.Opcion(R.string.vidazmo_desplazar_subtitulos, R.drawable.ic_subtitles_white_24dp) { Subtitulos.desplazar(playerBinding.root) }.takeIf { subtitleCount > 0 },
++        Mandos.Opcion(R.string.vidazmo_velocidad, R.drawable.ic_slow_motion_video_white_24dp, speedMenu),
++        Mandos.Opcion(R.string.vidazmo_calidad_video, R.drawable.ic_video_settings_white_24dp, qualityMenu).takeIf { qualityMenu.menu.size > 0 },
++        Mandos.Opcion(R.string.vidazmo_decodificador, R.drawable.vidazmo_ic_chip, decoderMenu),
++        Mandos.Opcion(R.string.vidazmo_info_video, R.drawable.ic_info_white_24dp) { infoButton.performClick() },
 +    )
 +
 +    fun saltos(atrasMs: Long, adelanteMs: Long) = mandos.saltos(atrasMs, adelanteMs)
@@ -1204,7 +1210,7 @@ index af67f76b..75cfa39e 100644
          setOnMenuItemClickListener { clickedItem: MenuItem ->
              // Immediately apply changes to the menu, necessary when direct playing
              // When transcoding, the updated media source will cause the menu to be rebuilt
-@@ -301,7 +309,7 @@ class PlayerMenus(
+@@ -301,10 +309,10 @@ class PlayerMenus(
          setOnDismissListener(this@PlayerMenus)
      }
  
@@ -1212,7 +1218,11 @@ index af67f76b..75cfa39e 100644
 +    private fun createSpeedMenu() = Hoja(context, speedButton, R.string.vidazmo_velocidad).apply {
          for (step in SPEED_MENU_STEP_MIN..SPEED_MENU_STEP_MAX) {
              val newSpeed = step * SPEED_MENU_STEP_SIZE
-             menu.add(SPEED_MENU_GROUP, step, Menu.NONE, "${newSpeed}x").isChecked = newSpeed == 1f
+-            menu.add(SPEED_MENU_GROUP, step, Menu.NONE, "${newSpeed}x").isChecked = newSpeed == 1f
++            menu.add(SPEED_MENU_GROUP, step, Menu.NONE, if (newSpeed == 1f) "Normal" else "${newSpeed}x").isChecked = newSpeed == 1f
+         }
+         menu.setGroupCheckable(SPEED_MENU_GROUP, true, true)
+         setOnMenuItemClickListener { clickedItem: MenuItem ->
 @@ -315,7 +323,7 @@ class PlayerMenus(
          setOnDismissListener(this@PlayerMenus)
      }
@@ -1222,7 +1232,7 @@ index af67f76b..75cfa39e 100644
          setOnMenuItemClickListener { item: MenuItem ->
              val newBitrate = item.itemId.takeUnless { bitrate -> bitrate == 0 }
              fragment.onBitrateChanged(newBitrate) {
-@@ -326,7 +334,7 @@ class PlayerMenus(
+@@ -326,18 +334,18 @@ class PlayerMenus(
          setOnDismissListener(this@PlayerMenus)
      }
  
@@ -1231,6 +1241,19 @@ index af67f76b..75cfa39e 100644
          menu.add(
              DECODER_MENU_GROUP,
              DecoderType.HARDWARE.ordinal,
+             Menu.NONE,
+-            context.getString(R.string.menu_item_hardware_decoding),
++            context.getString(R.string.vidazmo_deco_hardware),
+         )
+         menu.add(
+             DECODER_MENU_GROUP,
+             DecoderType.SOFTWARE.ordinal,
+             Menu.NONE,
+-            context.getString(R.string.menu_item_software_decoding),
++            context.getString(R.string.vidazmo_deco_software),
+         )
+         menu.setGroupCheckable(DECODER_MENU_GROUP, true, true)
+ 
 @@ -368,7 +376,7 @@ class PlayerMenus(
          }
          var selectedItem: MenuItem? = itemNone
@@ -1240,6 +1263,24 @@ index af67f76b..75cfa39e 100644
              menu.add(groupId, mediaStream.index, Menu.NONE, title).also { item ->
                  if (mediaStream === selectedStream) {
                      selectedItem = item
+@@ -392,7 +400,7 @@ class PlayerMenus(
+         options.forEach { option ->
+             val title = when (val bitrate = option.bitrate) {
+                 0 -> context.getString(R.string.menu_item_auto)
+-                else -> "${option.maxHeight}p - ${formatBitrate(bitrate.toDouble())}"
++                else -> "${option.maxHeight}p\n\n${formatBitrate(bitrate.toDouble())}"
+             }
+             menu.add(QUALITY_MENU_GROUP, option.bitrate, Menu.NONE, title)
+         }
+@@ -419,7 +427,7 @@ class PlayerMenus(
+         }
+ 
+         // Remove unnecessary trailing zeros
+-        val formatted = "%.2f".format(Locale.getDefault(), value).removeSuffix(".00")
++        val formatted = "%.2f".format(Locale.getDefault(), value).removeSuffix(".00").removeSuffix(",00")
+         return formatted + unit
+     }
+ 
 diff --git a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt b/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt
 index 12753cc4..5f6b9366 100644
 --- a/app/src/main/java/org/jellyfin/mobile/settings/SettingsFragment.kt

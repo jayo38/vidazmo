@@ -171,6 +171,8 @@
     <string name="vidazmo_velocidad" translatable="false">Velocidad</string>
     <string name="vidazmo_calidad_video" translatable="false">Calidad</string>
     <string name="vidazmo_decodificador" translatable="false">Decodificador</string>
+    <string name="vidazmo_deco_hardware" translatable="false">Hardware\nGasta menos batería</string>
+    <string name="vidazmo_deco_software" translatable="false">Software\nSi el vídeo se ve mal o no arranca</string>
     <string name="vidazmo_info_video" translatable="false">Información del vídeo</string>
     <string name="vidazmo_salto_atras" translatable="false">Atrás %1$d segundos</string>
     <string name="vidazmo_salto_adelante" translatable="false">Adelante %1$d segundos</string>

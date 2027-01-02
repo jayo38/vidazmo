@@ -71,7 +71,7 @@ object Episodios : KoinComponent {
         val contexto = panel.context
         val temporadas = todos.groupBy { it.parentIndexNumber ?: 0 }.toSortedMap(compareBy { if (it == 0) Int.MAX_VALUE else it })
         val lista = ListView(contexto).apply { divider = null }
-        val botones = LinearLayout(contexto).apply { setPadding(panel.dp(16), 0, panel.dp(16), panel.dp(8)) }
+        val botones = LinearLayout(contexto).apply { setPadding(panel.dp(8), 0, panel.dp(8), panel.dp(8)) }
 
         fun poner(temporada: Int) {
             val suyos = temporadas.getValue(temporada)
@@ -133,13 +133,16 @@ object Episodios : KoinComponent {
                 isVisible = visto in 1..99
                 progress = visto
             }
-            fila.setBackgroundColor(if (e.id == actual) Color.parseColor("#1FFFFFFF") else Color.TRANSPARENT)
+            fila.background = GradientDrawable().apply {
+                cornerRadius = panel.dp(12).toFloat()
+                setColor(if (e.id == actual) Color.parseColor("#299EC9FF") else Color.TRANSPARENT)
+            }
             return fila
         }
 
         private fun nueva() = LinearLayout(panel.context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(panel.dp(16), panel.dp(8), panel.dp(16), panel.dp(8))
+            setPadding(panel.dp(8), panel.dp(8), panel.dp(8), panel.dp(8))
             addView(
                 ImageView(context).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP

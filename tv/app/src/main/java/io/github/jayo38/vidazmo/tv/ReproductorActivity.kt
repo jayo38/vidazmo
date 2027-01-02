@@ -69,10 +69,10 @@ import java.util.Locale
  */
 @OptIn(UnstableApi::class)
 class ReproductorActivity : Pantalla() {
-    private data class PistaAudio(val indice: Int, val idioma: String, val titulo: String, val esVo: Boolean) {
+    private data class PistaAudio(val indice: Int, val idioma: String, val titulo: String, val nombre: String, val esVo: Boolean) {
         val espanol get() = idioma.startsWith("es", true) || idioma.startsWith("spa", true)
     }
-    private data class PistaSub(val indice: Int, val idioma: String, val titulo: String, val forzado: Boolean, val codec: String, val url: String, val pegado: Boolean)
+    private data class PistaSub(val indice: Int, val idioma: String, val titulo: String, val nombre: String, val forzado: Boolean, val codec: String, val url: String, val pegado: Boolean)
     private data class SegmentoIntro(val inicioMs: Long, val finMs: Long)
 
     private val id by lazy { intent.getStringExtra("id").orEmpty() }
@@ -247,13 +247,13 @@ class ReproductorActivity : Pantalla() {
                 "Audio" -> {
                     val lang = s.texto("Language")
                     val title = s.texto("DisplayTitle").ifEmpty { s.texto("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Audio ${auds.size + 1}" } } }
-                    auds += PistaAudio(s.getInt("Index"), lang, title, s.optBoolean("IsOriginal"))
+                    auds += PistaAudio(s.getInt("Index"), lang, title, nombrePista(s, title), s.optBoolean("IsOriginal"))
                 }
                 "Subtitle" -> {
                     val lang = s.texto("Language")
                     val title = s.texto("DisplayTitle").ifEmpty { s.texto("Title").ifEmpty { lang.uppercase(Locale.ROOT).ifEmpty { "Subtítulo ${subs.size + 1}" } } }
                     val url = s.texto("DeliveryUrl")
-                    subs += PistaSub(s.getInt("Index"), lang, title, s.optBoolean("IsForced"), s.texto("Codec"), url, s.texto("DeliveryMethod") == "Encode")
+                    subs += PistaSub(s.getInt("Index"), lang, title, nombrePista(s, title), s.optBoolean("IsForced"), s.texto("Codec"), url, s.texto("DeliveryMethod") == "Encode")
                 }
             }
         }
@@ -281,8 +281,8 @@ class ReproductorActivity : Pantalla() {
     }
 
     private fun elegirAudio() = Panel.elegir(
-        this, getString(R.string.audio), pistasAudio.map { it.titulo }.ifEmpty { listOf("No hay más") },
-        pistasAudio.indexOfFirst { it.indice == audioIndex }, { mostrar() },
+        this, getString(R.string.audio), pistasAudio.map { it.nombre }.ifEmpty { listOf("No hay más") },
+        pistasAudio.indexOfFirst { it.indice == audioIndex }, { mostrar(findViewById(R.id.btn_audio)) },
     ) { i ->
         val elegida = pistasAudio.getOrNull(i)
         if (elegida != null && elegida.indice != audioIndex) {
@@ -308,8 +308,8 @@ class ReproductorActivity : Pantalla() {
     }
 
     private fun elegirSubtitulos() = Panel.elegir(
-        this, getString(R.string.subtitulos), listOf(getString(R.string.desactivados)) + pistasSubs.map { it.titulo },
-        pistasSubs.indexOfFirst { it.indice == subIndex } + 1, { mostrar() },
+        this, getString(R.string.subtitulos), listOf(getString(R.string.desactivados)) + pistasSubs.map { it.nombre },
+        pistasSubs.indexOfFirst { it.indice == subIndex } + 1, { mostrar(findViewById(R.id.btn_subs)) },
     ) { i ->
         val nuevo = if (i == 0) -1 else pistasSubs[i - 1].indice
         if (nuevo != subIndex) {
@@ -386,10 +386,16 @@ class ReproductorActivity : Pantalla() {
 
     // ---- Más opciones ----
 
-    private fun verMas() = Panel(this, getString(R.string.mas_opciones)).apply {
-        fila(getString(R.string.desplazar_subs), R.drawable.ic_subtitulos) { ajustarSubtitulos() }
-        fila(getString(R.string.info_video), R.drawable.ic_info) { verInfo() }
-    }.ver { if (ajuste.visibility != View.VISIBLE) mostrar() }
+    private fun verMas() {
+        var info = false
+        Panel(this, getString(R.string.mas_opciones)).apply {
+            fila(getString(R.string.desplazar_subs), R.drawable.ic_subtitulos) { ajustarSubtitulos() }
+            fila(getString(R.string.info_video), R.drawable.ic_info) {
+                info = true
+                verInfo()
+            }
+        }.ver { if (!info && ajuste.visibility != View.VISIBLE) mostrar(findViewById(R.id.btn_mas)) }
+    }
 
     private fun ajustarSubtitulos() {
         val s = subActivo ?: return avisar(R.string.sin_subs)
@@ -427,7 +433,7 @@ class ReproductorActivity : Pantalla() {
         dato("Subtítulos", sub?.titulo ?: getString(R.string.desactivados), if (sub?.pegado == true) "Pegados a la imagen" else "")
         if (::medidor.isInitialized) dato("Conexión", "${mega(medidor.bitrateEstimate)} Mb/s · ${player.totalBufferedDuration / 1000} s guardados · $paradas paradas")
         fila(getString(R.string.cerrar)) {}
-    }.ver { mostrar() }
+    }.ver { mostrar(findViewById(R.id.btn_mas)) }
 
     // ---- Abrir y volver a abrir ----
 
@@ -763,10 +769,10 @@ class ReproductorActivity : Pantalla() {
         findViewById<View>(R.id.btn_atras).setOnClickListener { mover(-ATRAS_MS) }
         findViewById<View>(R.id.btn_adelante).setOnClickListener { mover(ADELANTE_MS) }
         findViewById<View>(R.id.btn_siguiente).setOnClickListener { verSiguiente() }
-        findViewById<View>(R.id.btn_mas).setOnClickListener { verMas() }
+        findViewById<View>(R.id.btn_mas).setOnClickListener { ocultar(); verMas() } // con un panel abierto, los mandos estorban
         findViewById<View>(R.id.btn_episodios).setOnClickListener { verEpisodios() }
-        findViewById<View>(R.id.btn_audio).setOnClickListener { elegirAudio() }
-        findViewById<View>(R.id.btn_subs).setOnClickListener { elegirSubtitulos() }
+        findViewById<View>(R.id.btn_audio).setOnClickListener { ocultar(); elegirAudio() }
+        findViewById<View>(R.id.btn_subs).setOnClickListener { ocultar(); elegirSubtitulos() }
         mostrar(btnPlay)
     }
 

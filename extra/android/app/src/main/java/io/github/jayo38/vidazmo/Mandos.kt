@@ -1,11 +1,6 @@
 package io.github.jayo38.vidazmo
 
 import android.content.Context
-import android.graphics.Color
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
@@ -30,8 +25,18 @@ class Mandos(private val raiz: View) {
     fun alPulsarMas(opciones: () -> List<Opcion>, alAbrir: () -> Unit, alCerrar: () -> Unit) {
         boton(R.id.vidazmo_mas)?.setOnClickListener {
             alAbrir()
-            val panel = Panel(contexto, contexto.getString(R.string.vidazmo_mas))
-            opciones().forEach { o -> panel.cuerpo.addView(panel.fila(contexto.getString(o.nombre), o.valor, null, o.alPulsar)) }
+            val panel = Panel(contexto, "")
+            fun raiz() {
+                val filas = opciones().map { o ->
+                    panel.fila(contexto.getString(o.nombre), false, o.icono, o.hoja?.let { it.puesto ?: "" }) {
+                        if (o.hoja != null) return@fila o.hoja.pintar(panel, ::raiz)
+                        panel.dismiss()
+                        o.alPulsar()
+                    }
+                }
+                panel.poner(contexto.getString(R.string.vidazmo_mas), filas)
+            }
+            raiz()
             panel.setOnDismissListener { alCerrar() }
             panel.show()
         }
@@ -65,12 +70,12 @@ class Mandos(private val raiz: View) {
 
     private fun boton(id: Int): View? = raiz.findViewById(id)
 
-    class Opcion(val nombre: Int, val valor: CharSequence?, val alPulsar: () -> Unit)
+    /** Con [hoja] abre ese menú en el mismo panel; si no, cierra y hace [alPulsar]. */
+    class Opcion(val nombre: Int, val icono: Int, val hoja: Hoja? = null, val alPulsar: () -> Unit = {})
 
     companion object {
         private const val MS = 1_000L
         private const val APAGADO = 0.35f
-        private val GRIS = Color.parseColor("#A0A0A0")
         private val VO = Regex("""(^|[^\p{L}])(VO|Original)($|[^\p{L}])""")
         private val CODECS = mapOf("ac3" to "Dolby Digital", "eac3" to "Dolby Digital+", "truehd" to "Dolby TrueHD", "dts" to "DTS", "pgssub" to "PGS", "subrip" to "SRT")
 
@@ -86,8 +91,8 @@ class Mandos(private val raiz: View) {
             ).joinToString(" · ")
         }
 
-        /** «Japonés (VO)» y debajo, en gris, lo técnico. La VO la marca el servidor en el nombre de la pista. */
-        fun pista(s: MediaStream): CharSequence {
+        /** «Japonés (VO)», lo que la distingue y el formato, una línea cada cosa (las coloca [Panel.fila]). La VO la marca el servidor en el nombre de la pista. */
+        fun pista(s: MediaStream): String {
             val entero = s.displayTitle.orEmpty()
             val codigo = s.language.orEmpty()
             val idioma = Locale.forLanguageTag(codigo).displayLanguage
@@ -99,16 +104,11 @@ class Mandos(private val raiz: View) {
                 s.title?.trim()?.takeUnless { it.isEmpty() || it.equals(idioma, true) },
                 "Forzados".takeIf { s.isForced },
                 "Para sordos".takeIf { s.isHearingImpaired },
-                s.codec?.let { CODECS[it.lowercase()] ?: it.uppercase() },
                 s.channelLayout?.replace("stereo", "estéreo")?.takeIf { audio },
             ).joinToString(" · ")
-            return SpannableStringBuilder(idioma).apply {
-                if (audio && VO.containsMatchIn(entero)) append(" (VO)")
-                val desde = length
-                append("\n").append(detalle)
-                setSpan(RelativeSizeSpan(0.8f), desde, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(ForegroundColorSpan(GRIS), desde, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
+            val formato = s.codec?.let { CODECS[it.lowercase()] ?: it.uppercase() }.orEmpty()
+            val vo = if (audio && VO.containsMatchIn(entero)) " (VO)" else ""
+            return "$idioma$vo\n$detalle\n$formato"
         }
     }
 }

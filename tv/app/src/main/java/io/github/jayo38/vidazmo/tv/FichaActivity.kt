@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /** Ficha de película o serie: reproducir, visto, audio y subtítulos, tráiler, capítulos, reparto y parecidas. */
@@ -127,7 +128,19 @@ class FichaActivity : Pantalla() {
         val subs = r.optJSONArray("pistasSubtitulos").objetos()
         texto(R.id.btn_pistas).apply {
             visibility = if (audios.size > 1 || subs.isNotEmpty()) View.VISIBLE else View.GONE
-            setOnClickListener { elegirPistas(audios, subs) }
+            setOnClickListener {
+                tareas.launch {
+                    // La ficha no trae con qué distinguirlas. Si tarda, se enseñan con el nombre del servidor
+                    val nombres = try {
+                        withTimeoutOrNull(ESPERA_PISTAS_MS) { Servidor.objeto("GET", "Items/${que?.getString("id")}?userId=${Servidor.usuario}").optJSONArray("MediaStreams").objetos() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }.orEmpty().associate { it.optInt("Index") to nombrePista(it, it.texto("DisplayTitle")) }
+                    elegirPistas(audios, subs, nombres)
+                }
+            }
         }
 
         val trailer = r.texto("trailerUrl")
@@ -150,17 +163,17 @@ class FichaActivity : Pantalla() {
         texto(R.id.btn_visto).isSelected = visto
     }
 
-    private fun elegirPistas(audios: List<JSONObject>, subs: List<JSONObject>) = Panel(this, getString(R.string.audio_y_subtitulos)).apply {
+    private fun elegirPistas(audios: List<JSONObject>, subs: List<JSONObject>, nombres: Map<Int, String>) = Panel(this, getString(R.string.audio_y_subtitulos)).apply {
         if (audios.isNotEmpty()) rotulo(getString(R.string.audio))
         for (a in audios) {
             val i = a.getInt("indice")
-            fila(a.texto("titulo"), marcada = audioElegido == i) { audioElegido = i }
+            fila(nombres[i] ?: a.texto("titulo"), marcada = audioElegido == i) { audioElegido = i }
         }
         rotulo(getString(R.string.subtitulos))
         fila(getString(R.string.desactivados), marcada = subElegido == -1) { subElegido = -1 }
         for (s in subs) {
             val i = s.getInt("indice")
-            fila(s.texto("titulo"), marcada = subElegido == i) { subElegido = i }
+            fila(nombres[i] ?: s.texto("titulo"), marcada = subElegido == i) { subElegido = i }
         }
     }.ver()
 
@@ -170,5 +183,9 @@ class FichaActivity : Pantalla() {
         audioElegido?.let { intent.putExtra("audioIndex", it) }
         subElegido?.let { intent.putExtra("subIndex", it) }
         startActivity(intent)
+    }
+
+    private companion object {
+        const val ESPERA_PISTAS_MS = 1_500L
     }
 }

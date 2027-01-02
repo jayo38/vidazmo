@@ -33,11 +33,35 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 /** El texto de un campo. Con [JSONObject.optString], un campo vacío del servidor sale como la palabra «null». */
 fun JSONObject.texto(campo: String, sin: String = ""): String = if (isNull(campo)) sin else optString(campo, sin)
 
 fun JSONArray?.objetos(): List<JSONObject> = this?.let { a -> (0 until a.length()).map(a::getJSONObject) }.orEmpty()
+
+private val CODECS = mapOf("ac3" to "Dolby Digital", "eac3" to "Dolby Digital+", "truehd" to "Dolby TrueHD", "dts" to "DTS", "pgssub" to "PGS", "subrip" to "SRT")
+private val VO = Regex("""(^|[^\p{L}])(VO|Original)($|[^\p{L}])""")
+
+/** Como en el móvil: «Japonés (VO)», lo que la distingue y el formato, una línea cada cosa (las coloca [Panel.fila]). */
+fun nombrePista(s: JSONObject, sin: String): String {
+    val entero = s.texto("DisplayTitle")
+    val codigo = s.texto("Language")
+    val idioma = Locale.forLanguageTag(codigo).getDisplayLanguage(Locale.forLanguageTag("es"))
+        .takeUnless { codigo.isEmpty() || it.equals(codigo, true) || codigo.lowercase(Locale.ROOT) in setOf("und", "mis", "mul", "zxx") }
+        ?.replaceFirstChar(Char::uppercase)
+        ?: return entero.ifEmpty { s.texto("Title").ifEmpty { codigo.uppercase(Locale.ROOT).ifEmpty { sin } } }
+    val audio = s.texto("Type") == "Audio"
+    val detalle = listOfNotNull(
+        s.texto("Title").trim().takeUnless { it.isEmpty() || it.equals(idioma, true) },
+        "Forzados".takeIf { s.optBoolean("IsForced") },
+        "Para sordos".takeIf { s.optBoolean("IsHearingImpaired") },
+        s.texto("ChannelLayout").replace("stereo", "estéreo").takeIf { audio && it.isNotEmpty() },
+    ).joinToString(" · ")
+    val formato = s.texto("Codec").let { CODECS[it.lowercase(Locale.ROOT)] ?: it.uppercase(Locale.ROOT) }
+    val vo = if (audio && (s.optBoolean("IsOriginal") || VO.containsMatchIn(entero))) " (VO)" else ""
+    return "$idioma$vo\n$detalle\n$formato"
+}
 
 /** Lo común a todas las pantallas: mismas medidas en cualquier tele, tareas que se paran al cerrar y actualizaciones. */
 abstract class Pantalla : Activity() {
@@ -237,12 +261,12 @@ abstract class Pantalla : Activity() {
     }
 }
 
-/** Panel que entra por la derecha, como el de la web. Hace de menú, de lista para elegir y de pregunta. */
+/** Tarjeta que entra por la derecha. Hace de menú, de lista para elegir y de pregunta. */
 class Panel(private val a: Pantalla, titulo: String, detalle: String = "", cara: View? = null) {
     private val dialogo = Dialog(a, R.style.Panel)
     private val caja = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(a.dp(16), a.dp(24), a.dp(16), a.dp(20))
+        setPadding(a.dp(10), a.dp(18), a.dp(10), a.dp(10))
     }
     private var primero: View? = null
 
@@ -271,19 +295,49 @@ class Panel(private val a: Pantalla, titulo: String, detalle: String = "", cara:
 
     fun vista(v: View, alto: Int) = caja.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, alto).apply { bottomMargin = a.dp(14) })
 
-    /** Con [marcada], además lleva el foco al abrir. */
+    private fun letra(v: LinearLayout, texto: String, tamano: Float, color: Int) = linea(texto, tamano, 0).apply {
+        setTextColor(a.getColorStateList(color))
+        isDuplicateParentStateEnabled = true
+        v.addView(this)
+    }
+
+    private fun dibujo(v: LinearLayout, cual: Int) = v.addView(
+        ImageView(a).apply {
+            setImageResource(cual)
+            imageTintList = a.getColorStateList(R.color.boton_texto)
+            isDuplicateParentStateEnabled = true
+        },
+        LinearLayout.LayoutParams(a.dp(22), a.dp(22)).apply { if (v.childCount == 0) marginEnd = a.dp(14) else marginStart = a.dp(12) },
+    )
+
+    /** [texto] trae hasta tres líneas: el nombre, lo que lo distingue (debajo) y una etiqueta corta (a la derecha). Con [marcada], además lleva el foco al abrir. */
     fun fila(texto: String, icono: Int = 0, marcada: Boolean = false, alPulsar: () -> Unit) {
-        val v = TextView(a, null, 0, R.style.Boton).apply {
-            text = texto
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        val partes = texto.split("\n")
+        val v = LinearLayout(a).apply {
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.fila_panel)
-            typeface = Typeface.DEFAULT
-            maxLines = 2
-            minHeight = a.dp(44)
-            setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8))
-            compoundDrawablePadding = a.dp(14)
+            minimumHeight = a.dp(46)
+            setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6))
+            isFocusable = true
             isSelected = marcada
-            setCompoundDrawablesRelativeWithIntrinsicBounds(icono, 0, if (marcada) R.drawable.ic_visto else 0, 0)
+            contentDescription = partes.filter { it.isNotEmpty() }.joinToString(", ")
+            if (icono != 0) dibujo(this, icono)
+            addView(
+                LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL
+                    isDuplicateParentStateEnabled = true
+                    letra(this, partes[0], 15f, R.color.boton_texto).maxLines = 2
+                    partes.getOrNull(1)?.takeIf { it.isNotEmpty() }?.let { letra(this, it, 12.5f, R.color.detalle_texto).maxLines = 2 }
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            partes.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let {
+                letra(this, it, 11f, R.color.detalle_texto).apply {
+                    setBackgroundResource(R.drawable.ficha_formato)
+                    setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2))
+                }
+            }
+            if (marcada) dibujo(this, R.drawable.ic_visto)
             setOnClickListener {
                 dialogo.dismiss()
                 alPulsar()
@@ -296,16 +350,27 @@ class Panel(private val a: Pantalla, titulo: String, detalle: String = "", cara:
     fun cerrar() = dialogo.dismiss()
 
     fun ver(alCerrar: () -> Unit = {}) {
-        dialogo.setContentView(ScrollView(a).apply {
-            isVerticalScrollBarEnabled = false
-            isFocusable = false // en Android nuevo se quedaba con el foco y la primera pulsación se perdía
-            addView(caja)
+        // Hay teles que se comen los bordes: la tarjeta también se aparta
+        val m = a.resources.displayMetrics
+        val x = a.dp(16) + m.widthPixels * Tema.margen / 100
+        val y = a.dp(16) + m.heightPixels * Tema.margen / 100
+        dialogo.setContentView(FrameLayout(a).apply {
+            addView(
+                ScrollView(a).apply {
+                    setBackgroundResource(R.drawable.panel)
+                    clipToOutline = true
+                    isVerticalScrollBarEnabled = false
+                    isFocusable = false // en Android nuevo se quedaba con el foco y la primera pulsación se perdía
+                    addView(caja)
+                },
+                FrameLayout.LayoutParams(a.dp(330), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply { setMargins(0, y, x, y) },
+            )
         })
         dialogo.setOnDismissListener { alCerrar() }
         dialogo.window?.apply {
             setGravity(Gravity.END)
-            setLayout(a.dp(330), ViewGroup.LayoutParams.MATCH_PARENT)
-            setDimAmount(0.6f)
+            setLayout(a.dp(330) + x, ViewGroup.LayoutParams.MATCH_PARENT)
+            setDimAmount(0.45f)
             addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             if (Equipo.ligero(a)) setWindowAnimations(0)
         }
